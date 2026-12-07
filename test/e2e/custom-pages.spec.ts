@@ -21,6 +21,17 @@ const library = (house: House) =>
 const live = (house: House) => house.root().locator('.app > .sr[role="status"]');
 const pane = (house: House) => house.root().locator('#pane-page');
 const heading = (house: House) => pane(house).locator('hp-custom-page h2');
+/** the page's heading, with the page on screen: on a phone the page's menu is reached from More, which is a page that hides it, so a tile of More's brings it back */
+const headingShown = async (house: House) => {
+  if (phone() && !(await pane(house).isVisible())) {
+    const tile = house.root().locator(`#morelist hp-stat-tile[key="page:${KITCHEN.id}"] button`);
+    if (!(await tile.isVisible())) await house.root().locator('#moretab').click();
+    await tile.click();
+  }
+  return heading(house);
+};
+/** where a page that was deleted leaves the person: Home, and on a phone that deleted it from More's cell, More itself */
+const afterDelete = (house: House) => house.root().locator(phone() ? '#pane-more' : '#pane-home');
 /** a dock button by its key (`page:<id>`: the id of the element has a colon, so it is found by the attribute) */
 const button = (house: House, key: string) => house.root().locator(`.rtab[data-tab="${key}"]`);
 
@@ -73,12 +84,12 @@ const addItem = async (house: House, key: string) => {
     .toContain(key);
 };
 
-/** the page's menu, from the button that has it (the tablet's dock) or the More sheet's cell (the phone's) */
+/** the page's menu, from the button that has it (the tablet's dock) or the More page's cell (the phone's) */
 const openPageMenu = async (house: House, id: string) => {
   if (await button(house, `page:${id}`).isVisible()) await button(house, `page:${id}`).locator('.dockmenu').click();
   else {
-    const cell = house.root().locator(`hp-more-sheet .morecell[data-key="page:${id}"] .moremenu`);
-    // More stays open behind the editor of a rename
+    const cell = house.root().locator(`hp-more-page .morecell[data-key="page:${id}"] .moremenu`);
+    // More stays on screen behind the editor of a rename
     if (!(await cell.isVisible())) await house.root().locator('#moretab').click();
     await cell.click();
   }
@@ -337,7 +348,7 @@ test.describe('a page that is saved', () => {
     await fields(house).getByLabel('Name').fill('<b>x</b>&<img src=x>');
     await save(house).click();
     await expect.poll(() => saved(house)?.pages?.[0].name).toBe('<b>x</b>&<img src=x>');
-    await expect(heading(house)).toHaveText('<b>x</b>&<img src=x>');
+    await expect(await headingShown(house)).toHaveText('<b>x</b>&<img src=x>');
     await expect(heading(house).locator('b, img')).toHaveCount(0);
   });
 
@@ -393,7 +404,7 @@ test.describe('renaming and deleting', () => {
     });
 
     test('a section’s button has no menu', async ({house}) => {
-      test.skip(phone(), 'the phone’s bar and its More sheet are checked in the page’s cells');
+      test.skip(phone(), 'the phone’s bar and its More page are checked in the page’s cells');
       await expect(button(house, 'lights').locator('.dockmenu')).toHaveCount(0);
     });
 
@@ -410,7 +421,7 @@ test.describe('renaming and deleting', () => {
       await save(house).click();
       await expect.poll(() => saved(house)?.pages?.[0]).toEqual({id: 'ab12cd34', name: 'Pantry', icon: 'moon'});
       expect(saved(house)!.pages![1]).toEqual({id: 'ef56ab78', name: 'Hall', icon: 'door'});
-      await expect(heading(house)).toHaveText('Pantry');
+      await expect(await headingShown(house)).toHaveText('Pantry');
       await expect(live(house)).toHaveText('Page renamed: Pantry');
       await expect(bar(house)).toBeVisible();
     });
@@ -422,7 +433,7 @@ test.describe('renaming and deleting', () => {
       await editor(house).getByRole('button', {name: 'Cancel'}).click();
       await expect(editor(house)).toBeHidden();
       expect(writes(house)).toBe(0);
-      await expect(heading(house)).toHaveText('Kitchen wall');
+      await expect(await headingShown(house)).toHaveText('Kitchen wall');
     });
 
     test('Delete asks first; Cancel keeps the page', async ({house}) => {
@@ -433,7 +444,7 @@ test.describe('renaming and deleting', () => {
       await ask.getByRole('button', {name: 'Cancel'}).click();
       await expect(ask).toBeHidden();
       expect(writes(house)).toBe(0);
-      await expect(heading(house)).toHaveText('Kitchen wall');
+      await expect(await headingShown(house)).toHaveText('Kitchen wall');
     });
 
     test('Delete removes the page, its layouts and its place in the dock in one save, and Home shows', async ({
@@ -447,7 +458,7 @@ test.describe('renaming and deleting', () => {
       expect(saved(house)!.pages).toEqual([{id: 'ef56ab78', name: 'Hall', icon: 'door'}]);
       expect(Object.keys(saved(house)!.layouts ?? {})).not.toContain('page:ab12cd34');
       expect(JSON.stringify(saved(house)!.dock ?? {})).not.toContain('page:ab12cd34');
-      await expect(house.root().locator('#pane-home')).toBeVisible();
+      await expect(afterDelete(house)).toBeVisible();
       await expect(pane(house)).toBeHidden();
       await expect(button(house, 'page:ab12cd34')).toHaveCount(0);
       await expect(live(house)).toHaveText('Page deleted: Kitchen wall');
@@ -595,7 +606,7 @@ test.describe('a save Home Assistant refuses', () => {
         .getByRole('button', {name: 'Delete'})
         .click();
       await expect(live(house)).toHaveText('The page was not deleted: Kitchen wall');
-      await expect(heading(house)).toHaveText('Kitchen wall');
+      await expect(await headingShown(house)).toHaveText('Kitchen wall');
     });
 
     test('a rename is said, and the page keeps its name', async ({house}) => {
@@ -605,7 +616,7 @@ test.describe('a save Home Assistant refuses', () => {
       await house.failNext('set_system_data');
       await save(house).click();
       await expect(live(house)).toHaveText('The page was not renamed: Pantry');
-      await expect(heading(house)).toHaveText('Kitchen wall');
+      await expect(await headingShown(house)).toHaveText('Kitchen wall');
     });
 
     test('the name is text the browser’s translation leaves alone: the dock button, and the name in the question', async ({
@@ -668,7 +679,7 @@ test.describe('the keyboard and the edit mode', () => {
     await openPageMenu(house, id);
     await choose(house, 'Delete');
     await house.root().getByRole('dialog', {name: 'Delete Short lived?'}).getByRole('button', {name: 'Delete'}).click();
-    await expect(house.root().locator('#pane-home')).toBeVisible();
+    await expect(afterDelete(house)).toBeVisible();
     await expect(undo).toBeDisabled();
     // the focus went to a control that is drawn and works, not to the disabled button
     await expect
@@ -708,7 +719,7 @@ test.describe('deleting from More on a phone', () => {
       .getByRole('button', {name: 'Delete'})
       .click();
     await expect.poll(() => saved(house)?.pages).toEqual([]);
-    // the focused button itself, through every shadow root: More is still open over the page and holds the focus (#834), so it is a tile of More's, a host of `display: contents` away
+    // the focused button itself, through every shadow root: More is still the page on screen, so the focus is a tile of More's
     await expect
       .poll(() =>
         house.root().evaluate(el => {
@@ -718,6 +729,6 @@ test.describe('deleting from More on a phone', () => {
         }),
       )
       .toBe(true);
-    await expect(house.root().locator('hp-more-sheet').getByRole('dialog')).toBeVisible();
+    await expect(house.root().locator('#pane-more')).toBeVisible();
   });
 });

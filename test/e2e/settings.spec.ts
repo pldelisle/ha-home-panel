@@ -77,14 +77,42 @@ test("the modules: Appearance and Text size pills, Sleep now (a phone's) or This
   await expect(popup(house).locator('[data-open="text"]')).toContainText('Text size');
   await expect(popup(house).locator('[data-open="text"]')).toContainText('Auto');
   if (isPhone(house)) {
-    await expect(popup(house).getByRole('button', {name: 'Sleep now'})).toHaveAttribute('title', 'Sleep now');
+    await expect(popup(house).getByRole('button', {name: 'Sleep now'})).toBeVisible();
     await expect(popup(house).locator('[data-open="screen"]')).toHaveCount(0);
   } else {
     await expect(popup(house).locator('[data-sleep]')).toHaveCount(0);
     await expect(popup(house).locator('[data-open="screen"]')).toContainText('This screen');
   }
-  await expect(popup(house).getByRole('button', {name: 'Design'})).toHaveAttribute('title', 'Design');
+  await expect(popup(house).locator('[data-open="design"]')).toContainText('Design');
+  await expect(popup(house).locator('[data-open="design"]')).toContainText('Liquid Glass');
   await expect(popup(house).locator('[data-open="glass"]')).toContainText('Glass');
+});
+
+// #1025 (audit 2026-12-06): every module that is one action is a full-width row like Appearance and Text size: its icon, its name and, where it has one, its value line;
+// Sleep now and Design were two half-width tiles on a phone and Design a bare icon beside Appearance on a tablet
+test('Appearance, Design, Text size and (a phone’s) Sleep now are rows of one width, each with an icon and a visible name', async ({
+  house,
+}) => {
+  await open(house);
+  const rows = ['[data-open="appearance"]', '[data-open="design"]', '[data-open="text"]'];
+  if (isPhone(house)) rows.push('[data-sleep]');
+  const module = (selector: string) => popup(house).locator(`.ccm:has(${selector}), .ccm${selector}`).first();
+  const boxes = [];
+  for (const selector of rows) {
+    const row = module(selector);
+    await expect(row.locator('svg, .ccaa').first(), `${selector} has an icon`).toBeVisible();
+    // the name is drawn, not only a tooltip or a label: a visible text box of its own
+    const name = row.locator('b').first();
+    await expect(name).toBeVisible();
+    expect((await name.boundingBox())!.width, `${selector}'s name is drawn`).toBeGreaterThan(20);
+    boxes.push((await row.boundingBox())!);
+  }
+  for (const box of boxes) {
+    expect(box.width, 'a row is as wide as the first').toBeCloseTo(boxes[0].width, 0);
+    expect(box.x).toBeCloseTo(boxes[0].x, 0);
+  }
+  // no module is a bare icon: Design has its value line, and Sleep now (which has none) its name
+  await expect(module('[data-open="design"]').locator('small')).toHaveText('Liquid Glass');
 });
 
 test('a choice is kept, applied and shown by the popup', async ({house}) => {
@@ -341,8 +369,7 @@ test.describe('in French', () => {
     await open(house);
     await expect(popup(house).getByText('Taille du texte')).toBeVisible();
     await expect(popup(house).getByRole('radiogroup', {name: 'Verre'}).getByRole('radio').first()).toHaveText('Aucun');
-    if (isPhone(house))
-      await expect(popup(house).locator('[data-sleep]')).toHaveAttribute('aria-label', 'Dormir maintenant');
+    if (isPhone(house)) await expect(popup(house).locator('[data-sleep]')).toContainText('Dormir maintenant');
     else await expect(popup(house).locator('[data-open="screen"]')).toContainText('Cet écran');
     await expect(popup(house).locator('.ccv')).toHaveText(
       /^Home panel v\d+\.\d+\.\d+ · statistiques actualisées aux 15 minutes$/,

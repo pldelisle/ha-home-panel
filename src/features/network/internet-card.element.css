@@ -1,0 +1,98 @@
+/*
+ * <hp-internet-card>'s own rules (spec 27, Network 11; spec 44): its host, a block that is a cell of the page grid (the card is as tall as its lines, `data-fit`), and the card on the glass recipe: a head (a badge, the title with the
+ * headline under it as the kit's status text, and the response time at the right with its caption) over a list of the lines the house has a reading for, a row each with its label and its value. The surface is the recipe's
+ * (`class="hp-glass"`); Material draws its tonal container and no blur.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+.in-card {
+  box-sizing: border-box;
+  display: grid;
+  row-gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--shape-card);
+  color: var(--fg);
+  font-family: var(--f-body);
+}
+.in-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  aspect-ratio: 1;
+  border-radius: var(--shape-tile-badge);
+  background: color-mix(in srgb, var(--m-teal) 22%, transparent);
+  color: var(--fg);
+}
+.words {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  row-gap: 2px;
+}
+.name {
+  margin: 0;
+  font-size: calc(17px * var(--tx, 1));
+  font-weight: 800;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.words .status {
+  min-width: 0;
+}
+.response {
+  flex: none;
+  display: grid;
+  justify-items: end;
+  white-space: nowrap;
+}
+.figure b {
+  font-size: calc(26px * var(--tx, 1));
+  font-weight: 800;
+}
+.unit {
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx, 1));
+  font-weight: 600;
+}
+.cap {
+  color: var(--fg2);
+  font-size: calc(12px * var(--tx, 1));
+  font-weight: 600;
+}
+.rows {
+  margin: 0;
+  display: grid;
+}
+.row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+dt {
+  flex: none;
+  color: var(--fg2);
+  font-size: calc(14px * var(--tx, 1));
+  font-weight: 600;
+}
+dd {
+  margin: 0;
+  min-width: 0;
+  text-align: right;
+  font-size: calc(15px * var(--tx, 1));
+  font-weight: 700;
+}

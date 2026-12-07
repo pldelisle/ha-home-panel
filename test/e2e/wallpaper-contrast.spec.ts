@@ -1,7 +1,7 @@
 // Contrast over the wallpaper (spec 30, "Testing Decisions"; ADR 0042): a surface that shows the wallpaper through it has the contrast of what is
 // behind it, which axe cannot read, so this measures the pixels. Every pane is drawn over a plain white and a plain black picture (the lightest
 // and the darkest wallpaper there can be, test/e2e/wallpapers/), in light and in dark, under Live, Light and Off, on the tablet and on the phone. "Every pane" is
-// the tabs of the dock or bar, on a phone the ones More lists too, and a room's own view; the sheets and popups over them (the rooms or More sheet, the settings
+// the tabs of the dock or bar, on a phone the ones More lists too, and a room's own view; the sheets and popups over them (the rooms sheet, the settings
 // popup and its Glass submenu, a light's sheet) and the idle clock are measured as well. The text is taken out of the
 // page (made transparent), the page is photographed, and each text's own box is read for the colour that was behind it; the text's colour, over
 // that, must hold 4.5:1, or 3:1 for a large figure (24 px, or 18.66 px in bold). A text's contrast is its tenth-percentile pixel, so a corner of a
@@ -11,13 +11,20 @@
 // side with and without its names, and the Settings popup's Appearance submenu that chooses it.
 // Not measured: text drawn inside a chart's SVG (the chart's own colours are tested with the chart), a disabled control and decoration hidden from
 // screen readers (WCAG exempts both) and text that is not on screen.
-import {test, expect, eachShownTab, isPhone, type House} from './fixtures';
+import {test, expect, eachShownTab, fontsLoaded, isPhone, slowerInWebKit, type House} from './fixtures';
 import {AFTERNOON, PINS_CFG, PHONE_TABS} from './houses';
 import {openOfficeSheet} from './lights';
 import {goIdle} from './idle';
 import {openFrontDoor, openPopup, pill, stopCharging} from './live';
 import {openRoom} from './rooms-nav';
 import {openSettings, openSubmenu} from './settings-controls';
+
+// WebKit takes two to three times Chromium's time over these tests (#1007): on the arm64 runner it draws every frame in software, and each test reads a page back as a
+// photograph, a pane at a time, from the Automations flows to twenty sheets; a pane's test takes 9 to 20 s in Chromium and 19 to 50 s there, the device sheets' 20 s and 32 to 96 s.
+// The 30 s every test is given ran out inside whichever action was waiting. It is only the time: they pass with more of it, so it is given in WebKit alone, four times over.
+test.beforeEach(() =>
+  slowerInWebKit(4, 'WebKit draws and photographs the page in software: two to three times Chromium\u2019s time'),
+);
 
 const PICTURES = {lightest: '/wallpapers/lightest.svg', darkest: '/wallpapers/darkest.svg'};
 type Blur = 'live' | 'light' | 'off';
@@ -227,8 +234,20 @@ const collectEditMarks = (house: House) =>
         if (!button || !svg.checkVisibility()) continue;
         const r = svg.getBoundingClientRect();
         if (r.left < 0 || r.top < 0 || r.right > view.w || r.bottom > view.h) continue;
-        // a button the dock or the edit bar floats over (the page scrolls under them) is not shown: whatever is on top of its centre is not it
-        if (!button.contains(topAt(r.x + r.width / 2, r.y + r.height / 2))) continue;
+        // a button the dock or the edit bar floats over (the page scrolls under them) is not shown: whatever is on top of its centre is not it;
+        // nor one the bar covers in part (its mark half under the bar's edge), whose pixels would be the bar's: each corner of the mark is the button's own
+        const seen = (x: number, y: number) => button.contains(topAt(x, y));
+        const [x0, y0, x1, y1] = [r.left + 1, r.top + 1, r.right - 1, r.bottom - 1];
+        if (
+          ![
+            [r.x + r.width / 2, r.y + r.height / 2],
+            [x0, y0],
+            [x1, y0],
+            [x0, y1],
+            [x1, y1],
+          ].every(([x, y]) => seen(x, y))
+        )
+          continue;
         // and one in the dock's scroll edge, where what scrolls under the dock dissolves (the band is a veil over the page, its fade is not a ground to read against)
         if (r.y + r.height / 2 > view.h - edge) continue;
         out.push({
@@ -313,13 +332,38 @@ const shortfalls = (house: House, texts: Seen[], png: Buffer) =>
 const settled = (house: House) =>
   house.page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
 
+/** where each thing read is, to the pixel, and what it is: a colour moves with a transition, a place only with the layout */
+const placed = (read: Seen[][]) =>
+  JSON.stringify(read.flat().map(s => [s.text, s.where, ...Object.values(s.rect).map(Math.round)]));
+
+/**
+ * The reading of the page and the photograph that is read against it, taken so that they are of the same page: the text is hidden and the page photographed (in WebKit that takes a few
+ * hundred milliseconds), and the page is read again; if anything moved in the meantime (a layout still settling: the Automations timeline, a page shifted by the side dock's width as its names
+ * arrive in their face) a text read at one place was photographed at another, and its ratio is false (WebKit read a badge at 1.01:1 that way), so both are taken again, five times at most.
+ */
+const photographed = async <T extends Seen[][]>(house: House, read: () => Promise<T>) => {
+  for (let attempt = 1; ; attempt++) {
+    await settled(house);
+    const before = await read();
+    const png = await withoutText(house);
+    if (attempt === 5 || placed(before) === placed(await read())) return {read: before, png};
+  }
+};
+
 /** photographs a pane as it is and returns the texts and the dock's icons that fall short of their contrast: every text on screen, the pane's own among them */
 const measurePane = async (house: House, tab: string) => {
-  await settled(house);
-  const texts = await collect(house, `#pane-${tab}`);
+  // the flows of the Automations pane are drawn after the pane is
+  if (tab === 'auto')
+    await expect(house.root().locator('#pane-auto .augraph:not([data-drawn])')).toHaveCount(0, {timeout: 10_000});
+  // the dock's icons are marks, not texts: 3:1 over what is behind them (WCAG 1.4.11), the pill's glass and the page it floats over; edit mode's round buttons are marks too:
+  // the page in edit mode has them, and any other has none
+  const {
+    read: [texts, icons, marks],
+    png,
+  } = await photographed(house, () =>
+    Promise.all([collect(house, `#pane-${tab}`), collectDockIcons(house), collectEditMarks(house)]),
+  );
   expect(texts.filter(t => t.inPane).length, `the ${tab} pane shows some text`).toBeGreaterThanOrEqual(1);
-  // the dock's icons are marks, not texts: 3:1 over what is behind them (WCAG 1.4.11), the pill's glass and the page it floats over
-  const icons = await collectDockIcons(house);
   expect(icons.length, `the dock shows its icons over the ${tab} pane`).toBeGreaterThanOrEqual(3);
   // the open section's icon is the one in the accent's blue, the likeliest to fall short: it is among the marks measured whenever the pane is one of the dock's or the bar's
   if (tab !== 'room' && (!isPhone(house) || PHONE_TABS.includes(tab)))
@@ -327,17 +371,17 @@ const measurePane = async (house: House, tab: string) => {
       icons.filter(i => i.where.endsWith('(open)')).map(i => i.text),
       `the open icon of the ${tab} pane is measured`,
     ).toEqual([`icon ${await house.root().locator('#rail .rtab[aria-selected="true"]').first().getAttribute('id')}`]);
-  // edit mode's round buttons are marks too: the page in edit mode has them, and any other has none
-  const marks = await collectEditMarks(house);
-  return shortfalls(house, [...texts, ...icons, ...marks], await withoutText(house));
+  return shortfalls(house, [...texts, ...icons, ...marks], png);
 };
 
 /** the same for what lies over a pane (a sheet, a popup, the idle clock): the texts of `scope` alone, since what is behind a sheet's scrim is not read */
 const measureOver = async (house: House, scope: string) => {
-  await settled(house);
-  const texts = (await collect(house, scope)).filter(t => t.inPane);
+  const {
+    read: [texts],
+    png,
+  } = await photographed(house, async () => [(await collect(house, scope)).filter(t => t.inPane)]);
   expect(texts.length, `${scope} shows some text`).toBeGreaterThanOrEqual(1);
-  return shortfalls(house, texts, await withoutText(house));
+  return shortfalls(house, texts, png);
 };
 
 /** a phone's pane that the bar does not hold, which More lists: opened through the sheet, as a person does */
@@ -392,6 +436,8 @@ const setBlur = async (house: House, blur: Blur, glassT?: number) => {
   if (glassT !== undefined) await expect(app).toHaveCSS('--g-m', glassT === 0 ? '1.800' : '0.200');
   await expect(app).toHaveAttribute('data-house', '');
   if (blur === 'light') await expect(app).toHaveCSS('--hp-frost-img', /^url\("blob:/);
+  // the text is drawn in the fallback face until each weight arrives, and the layout moves when it does (the side dock's width follows its names): read after it
+  await fontsLoaded(house);
 };
 
 for (const [wallpaper, picture] of Object.entries(PICTURES))
@@ -420,11 +466,6 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
               expect(held.length, 'More lists the other panes').toBe(8); // the seven the bar did not hold, and Network
               for (const tab of held) {
                 await openFromMore(house, tab);
-                // the flows of the Automations pane are drawn after the pane is
-                if (tab === 'auto')
-                  await expect(house.root().locator('#pane-auto .augraph:not([data-drawn])')).toHaveCount(0, {
-                    timeout: 10_000,
-                  });
                 await check(tab);
                 opened.push(tab);
               }
@@ -486,10 +527,6 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
                   (await collectEditMarks(house)).length,
                   `${tab} in edit mode shows its round buttons`,
                 ).toBeGreaterThan(3);
-                if (tab === 'room')
-                  await house.page.screenshot({
-                    path: `/tmp/claude-0/-home-user/d8d6e8b7-c7b7-5514-9620-291b9f3baafc/scratchpad/dbg-${process.env.DBG}-${Date.now()}.png`,
-                  });
                 const bad = await measurePane(house, tab);
                 if (bad.length) failing[`${tab} in edit mode`] = bad;
                 await stopEditing(house);
@@ -497,12 +534,7 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
               await edited('home', () => house.tab('home'));
               await edited('lights', () => house.tab('lights'));
               await edited('climate', () => house.tab('climate'));
-              await edited('auto', async () => {
-                await toTab(house, 'auto');
-                await expect(house.root().locator('#pane-auto .augraph:not([data-drawn])')).toHaveCount(0, {
-                  timeout: 10_000,
-                });
-              });
+              await edited('auto', () => toTab(house, 'auto'));
               await edited('devices', () => toTab(house, 'devices'));
               await edited('room', () => openRoom(house, 'living_room'));
               await edited('room', () => openRoom(house, 'office'));
@@ -635,7 +667,7 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
             await expect(editor).toBeHidden();
             if (isPhone(house)) {
               await root.locator('#moretab').click();
-              await root.locator(`hp-more-sheet .morecell[data-key="${PAGE}"] .moremenu`).click();
+              await root.locator(`hp-more-page .morecell[data-key="${PAGE}"] .moremenu`).click();
             } else await root.locator(`.rtab[data-tab="${PAGE}"] .dockmenu`).click();
             await expect(root.locator('hp-page-menu').getByRole('menu')).toBeVisible();
             await check('the page menu', 'hp-page-menu');
@@ -653,17 +685,18 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
             const bad = await measureOver(house, scope);
             if (bad.length) failing[what] = bad;
           };
-          // the sheet that lists the sections the bar does not hold (a phone's More) or the rooms (a tablet's dock)
+          // the page that lists the sections the bar does not hold (a phone's More) or the sheet that lists the rooms (a tablet's dock)
           if (isPhone(house)) {
             await house.root().locator('#moretab').click();
-            await expect(house.root().locator('hp-more-sheet .sheet')).toBeVisible();
-            await check('the More sheet', 'hp-more-sheet');
+            await expect(house.root().locator('#pane-more')).toBeVisible();
+            await check('the More page', 'hp-more-page');
           } else {
             await house.root().locator('#roomstab').click();
             await expect(house.root().locator('hp-rooms-sheet .sheet')).toBeVisible();
             await check('the Rooms sheet', 'hp-rooms-sheet');
           }
           await house.page.keyboard.press('Escape');
+          if (isPhone(house)) await house.root().locator('#tab-home').click(); // More is a page: the tab leaves it
           // the settings popup: the modules, then the Glass submenu that holds the Blur setting
           await openSettings(house);
           await check('the settings popup', 'hp-settings-popup');

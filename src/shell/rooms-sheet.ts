@@ -1,7 +1,7 @@
 // <hp-rooms-sheet>: the tablet's Rooms sheet, one row for each room of the house, in its own shadow root; the dock's Rooms entry opens it (ADR 0043).
-// Pattern: humble object (Meszaros, xUnit Test Patterns) composing the kit's <hp-sheet> for its chrome, as <hp-more-sheet> does; properties down, events up
+// Pattern: humble object (Meszaros, xUnit Test Patterns) composing the kit's <hp-sheet> for its chrome; properties down, events up
 // (Lit docs, Events): a row's tap becomes the kit's `TabSelectEvent` for the room, the sheet's `sheet-close` passes through.
-// It lists what the shell hands it (`roomList`: the rooms that have a tile, sorted by name) and draws a row as the More sheet's rooms are drawn: the kit's list rows (`.arow`).
+// It lists what the shell hands it (`roomList`: the rooms that have a tile, sorted by name) and draws a row as the More page's rooms are drawn: the kit's list rows (`.arow`).
 // Must not: draw a sheet's chrome, choose the tab, listen for Escape or know which sheet is open (the shell and its host do), or import a feature.
 import {LitElement, css, html, nothing} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
@@ -66,7 +66,7 @@ export class RoomsSheet extends LitElement {
     </hp-sheet>`;
   }
 
-  // The rows exist only while the sheet is open, as the More sheet's tiles do.
+  // The rows exist only while the sheet is open.
   private renderRooms() {
     return html`<div class="att" id="roomslist" role="group" aria-label=${this.store.store.t('nav.rooms')}>
       ${repeat(

@@ -1,8 +1,8 @@
 // networkFeature: the descriptor of the Network subject, which the registry lists and the shell draws the dock button, the page and the More word from.
 // Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data, and its elements are linked by importing this module. Network is a dashboard (spec 44, ADR 0047): `dashboard` is the bar (`networkBar`) and
 // the default layout (`networkLayout`) and the sheets (`<hp-switch-sheet>`: a gateway's or a switch's ports as on its front panel, ADR 0021), and its `items` are the kinds the page is made of (kinds.ts); the shell draws the bar and the page grid;
-// the bar carries the firmware chip. The sheet is over the screen on every shape (`overSheets`, no `detailSheet`), and exists only while the sheet host has it open, so `pane` is only the sheets again.
-// The subject is shown while the house has an enabled entity of the UniFi integration, and not otherwise; it is under More on a phone. The More word is `networkBrief`, the bar's line.
+// the bar says whether the internet works (`networkBar`'s sub-line) and carries the firmware chip. The sheet is over the screen on every shape (`overSheets`, no `detailSheet`), and exists only while the sheet host has it open, so `pane` is only the sheets again.
+// The subject is shown while the house has an enabled entity of the UniFi integration or the health bridge's sensors, and not otherwise; it is under More on a phone. The More word is `networkBrief`, the bar's line without the devices ("Online · 12 ms").
 // Must not: draw or hold state, import another feature, or read an entity itself (the brief and the found line read the store they are given).
 import {html} from 'lit';
 import type {FeatureDescriptor, FeatureEnv} from '../../ui/feature.ts';
@@ -29,8 +29,11 @@ export const networkFeature: FeatureDescriptor = {
   icon: 'wifi',
   color: 'var(--m-teal)',
   phoneBar: false,
-  // the tab is for a house that has the UniFi Network integration (the same read that fills the page); until the first states arrive it is shown, as the Car's is
-  available: ({store}) => !store.hass || !!networkOf(store)?.unifi,
+  // the tab is for a house that has the UniFi Network integration or the health bridge (the same read that fills the page); until the first states arrive it is shown, as the Car's is
+  available: ({store}) => {
+    const inputs = networkOf(store);
+    return !store.hass || !!(inputs?.unifi || inputs?.health);
+  },
   // what the welcome sheet lists (spec 42, Install 14): the network and its access points
   found: ({store}) => {
     const unifi = networkOf(store)?.unifi;
@@ -39,18 +42,18 @@ export const networkFeature: FeatureDescriptor = {
   },
   summary: ({store}) => {
     const inputs = networkOf(store);
-    return inputs ? networkBrief(inputs, store.t) : null;
+    return inputs ? networkBrief(inputs, {t: store.t, fmt: store.fmt, now: Date.now()}) : null;
   },
   // the sheet is over the screen whichever page asked for it
   overSheets: [SWITCH_SHEET],
   items: networkKinds,
   dashboard: {
-    header: ({store}) => networkBar(networkOf(store) ?? NOTHING, store),
+    header: ({store}) => networkBar(networkOf(store) ?? NOTHING, {t: store.t, fmt: store.fmt, now: Date.now()}),
     defaultLayout: (_cls, {store}) => {
       const inputs = networkOf(store);
       return inputs ? networkLayout(inputs) : [];
     },
-    // the bar and the order of the items read the integration's entities and nothing else
+    // the bar and the order of the items read the integration's entities and the bridge's sensors, and nothing else
     ids: store => networkIds(store),
     sheets,
   },

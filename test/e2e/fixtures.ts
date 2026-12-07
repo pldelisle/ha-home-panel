@@ -621,6 +621,14 @@ export const tabletOnly = () => test.skip(test.info().project.name.startsWith('p
 export const phoneOnly = () => test.skip(!test.info().project.name.startsWith('phone'), 'phone layout');
 // skip a test that needs a Chromium-only protocol (CDP), and say why; the one place an engine is named in a spec (ADR 0066)
 export const chromiumOnly = (reason: string) => test.skip(test.info().project.use.browserName === 'webkit', reason);
+// give a test that WebKit runs slowly more time, in WebKit alone, and say why: the one other place an engine is named in a spec's setup (ADR 0066). It multiplies the time the test has, so a test that
+// is `test.slow()` already (Chromium's own allowance) keeps that and gets the factor on top of it
+export const slowerInWebKit = (factor: number, reason: string) => {
+  const info = test.info();
+  if (info.project.use.browserName !== 'webkit') return;
+  test.setTimeout(info.timeout * factor);
+  info.annotations.push({type: 'slower in WebKit', description: reason});
+};
 
 // the panel shows its idle clock after this long without a touch
 export const IDLE_AFTER_MS = 5 * 60_000;
@@ -664,6 +672,20 @@ export const nestedInteractive = (house: House): Promise<string[]> =>
   });
 
 export {expect};
+
+/**
+ * Clicks a text box that lives in a shadow root (the entity picker's, a field's). WebKit's `elementsFromPoint` answers the page's host
+ * first, so Playwright's hit-target check ends on `<home-panel>` and says it "intercepts pointer events" (#996): in WebKit the box is
+ * checked to be visible and enabled, then clicked with the real mouse and no hit-target check; Chromium keeps the whole check.
+ */
+export const clickTextBox = async (box: Locator): Promise<void> => {
+  const webkit = box.page().context().browser()?.browserType().name() === 'webkit';
+  if (webkit) {
+    await expect(box).toBeVisible();
+    await expect(box).toBeEnabled();
+  }
+  await box.click({force: webkit});
+};
 
 /**
  * Counts, in every shadow root made from now on, the elements with a class that are added to it: what a draw writes, so a second

@@ -127,6 +127,7 @@ export class DashboardPane extends RegistryPane {
         .heading=${bar.heading}
         .sub=${bar.sub}
         .chips=${bar.chips}
+        .chipsLabel=${env.store.t('bar.chips')}
         .period=${bar.period}
         >${bar.pills ?? nothing}${
           bar.ranges

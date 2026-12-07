@@ -1,21 +1,34 @@
-// networkModel: the UniFi network in, the strings, figures and tones the Network bar, its Wi-Fi tiles, its access point tiles, its equipment cards, its map and its Devices card place out; switchSheetModel: the same for one switch's or gateway's sheet of ports.
+// networkModel: the network in (the UniFi integration's and the health bridge's), the strings, figures and tones the Network bar, its health tiles, its Wi-Fi tiles, its access point tiles, its equipment cards, its map and its Devices card place out; switchSheetModel: the same for one switch's or gateway's sheet of ports.
 // Pattern: a pure view-model function, a humble object's other half (Meszaros, Fowler): it reads no clock (`deps.now` is the instant), no `hass` and no store, words every message through `deps.t` and every number through `deps.fmt`.
-// The block that a later ticket fills (the Internet) is null here, so the element never meets a block the model does not word.
+// The Internet card's block is null for a house with no sign of the internet (no bridge sensor and no line latency), and each line of it is absent when its input is, so the element never meets a block the model does not word.
 // Must not: import the DOM, Lit or the shell, read the clock, or hold text the household reads (a catalog key says it).
 import type {MessageKey} from '../../core/i18n/en.ts';
 import {percent, temperature, whole, type Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
+import {internetState, type InternetStatus} from '../../providers/home-health.ts';
 import type {UnifiInputs, UnifiState} from '../../providers/unifi-network.ts';
 import type {IconName} from '../../ui/icons.ts';
 import type {NetworkInputs} from './inputs.ts';
 import {mapLayout, type MapGeometry} from './map.ts';
 import {PORT_COLORS, portLayout, type PortCell, type PortSpeed} from './ports.ts';
-import {adminHints, firmwareCount, uptimeSpan, type WatchState} from './rules.ts';
+import {
+  adminHints,
+  cannotCheck,
+  downFor,
+  firmwareCount,
+  healthTiles,
+  lineInUse,
+  responseTime,
+  uptimeSpan,
+  type HealthTileView,
+  type WatchState,
+} from './rules.ts';
 
 /** What the model's words are made with, and the instant the uptimes are counted to (the model reads no clock). */
 export interface NetworkModelDeps {
   t: Translate;
   fmt: Formatters;
+  /** The clock the page reads, in milliseconds: how long an issue has stood and how long a device has been up are told against it. */
   now: number;
   /** The person is an admin: a card opens its sheet for the hint on a device with no port sensors, and the sheet says it. */
   isAdmin: boolean;
@@ -110,15 +123,40 @@ export interface EquipmentView {
   map: MapGeometry | null;
 }
 
+/** One line of the Internet card: its label and its value, each worded. */
+export interface InternetRow {
+  id: 'line' | 'download' | 'upload' | 'speedTest' | 'drops';
+  label: string;
+  value: string;
+}
+
+/** The Internet card: the headline in its colour, the response time now, and the lines the house has a reading for. */
+export interface InternetView {
+  title: string;
+  state: InternetStatus;
+  /** "Online", "Slow", "On the backup line", "Down for 4 min" or "Can't check right now". */
+  headline: string;
+  /** The headline's dot, the kit's status tones: `ok`, `warn` (slow, on the backup line, can't check) or `bad` (down). */
+  tone: 'ok' | 'warn' | 'bad';
+  /** How fast the internet answers now, the figure and its unit ("12", "ms"); null when nothing reads a number. */
+  response: {figure: string; unit: string; label: string} | null;
+  /** The lines of the card with a reading, in order: the line in use, the download and the upload now, the last speed test against the plan, the drops this month. */
+  rows: InternetRow[];
+  /** What a screen reader says of the card's name: "Internet: Online". */
+  aria: string;
+}
+
 export interface NetworkViewModel {
-  /** The bar's sub-line ("9 devices"), and the More word; empty when the house cannot say how many devices are on the network. */
+  /** The bar's sub-line ("Online · 9 devices · 12 ms"), which says "Can't check the network right now" when every area of the bridge is unknown, and holds only what the house can say (the devices alone for a house with no sign of the internet, empty when it has none either). */
   line: string;
+  /** The four health tiles (Internet, DNS, Network, Ad blocking), each for an area the house's rules have; empty for a house with no bridge. */
+  health: HealthTileView[];
   /** The Wi-Fi networks and the access points; null for a house with no UniFi. */
   wifi: WifiView | null;
   /** The gateway's and the switches' cards and the firmware count; null for a house with no UniFi. */
   equipment: EquipmentView | null;
-  // the blocks of the tickets that follow, which the page does not draw yet
-  internet: null;
+  /** The Internet card; null for a house with no sign of the internet (`hasInternet`). */
+  internet: InternetView | null;
   /** The Devices card; null for a house with no UniFi, or with no tracker and nothing watched (`hasDevices`). */
   devices: DevicesView | null;
 }
@@ -134,13 +172,72 @@ const WATCH_TONES: Record<WatchState, DeviceRow['tone']> = {online: 'ok', offlin
 export const hasDevices = ({unifi, watch}: NetworkInputs): boolean =>
   !!unifi && (unifi.clients.total > 0 || watch.length > 0);
 
+/** What the line and the Internet card's words are made with: the instant too, since "down for 4 min" and "2 h ago" are told against it. */
+type LineDeps = Pick<NetworkModelDeps, 't' | 'fmt' | 'now'>;
+
+/** Whether the house has any sign of the internet: a bridge sensor of it (a web check, a speed, the Internet scope) or the integration's line latency. Without one the card is not drawn and the bar says nothing of it. */
+export const hasInternet = ({unifi, health}: NetworkInputs): boolean =>
+  !!health?.internet || !!health?.scopes.internet || (unifi?.latency.length ?? 0) > 0;
+
 /** The count of devices on the network in words, or '' when the house has no tracker to count: "nothing known" is not "0 devices". */
 function lineOf(unifi: UnifiInputs | null, t: Translate): string {
   return unifi && unifi.clients.total > 0 ? t('network.devices', {n: unifi.clients.connected}) : '';
 }
 
-/** The More sheet's word for the subject: the bar's line, or null when the house has none. */
-export const networkBrief = (inputs: NetworkInputs, t: Translate): string | null => lineOf(inputs.unifi, t) || null;
+/** The words of the four states that are one phrase whatever the surface. */
+const STATE_PHRASES: Partial<Record<InternetStatus, MessageKey>> = {
+  online: 'network.internet.online',
+  degraded: 'network.internet.slow',
+  backup: 'network.internet.backup',
+};
+/** The headline's tone, `ok` for good, `bad` for down and `warn` for what needs a look: slow, on the backup line and what cannot be checked. */
+const INTERNET_TONES: Record<InternetStatus, InternetView['tone']> = {
+  online: 'ok',
+  degraded: 'warn',
+  backup: 'warn',
+  down: 'bad',
+  unknown: 'warn',
+};
+
+/** The internet's state, how long it has been down, and its response time now: what the card, the bar and the More word all say, read once. */
+function internetFacts({unifi, health}: NetworkInputs, now: number) {
+  const latency = unifi?.latency ?? [];
+  const state = internetState(health, latency, now);
+  const inUse = lineInUse(health?.internet?.lines ?? []);
+  return {state, down: downFor(state, now), inUse, ms: responseTime(health, latency, inUse)};
+}
+
+/** A response time in words ("12 ms"), the one figure the bar and the More word add to the state. */
+const milliseconds = ({t, fmt}: Pick<NetworkModelDeps, 't' | 'fmt'>, ms: number): string =>
+  t('network.internet.ms', {n: fmt.integer(ms)});
+
+/**
+ * The bar's sub-line: that the house can't check when every area of the bridge is unknown, else the internet's state with the devices on the network and the response time ("Online · 9 devices · 12 ms"; the state alone when
+ * the internet is down, on the backup line or can't be checked: the household reads the fault, not the figures); the devices alone for a house with no sign of the internet; '' when it can say none of it.
+ * `brief` is the More word, the same without the devices ("Online · 12 ms").
+ */
+function lineWith(inputs: NetworkInputs, deps: LineDeps, brief: boolean): string {
+  const {t, now} = deps;
+  if (cannotCheck(inputs.health)) return t('network.cantCheck');
+  const devices = lineOf(inputs.unifi, t);
+  if (!hasInternet(inputs)) return devices;
+  const {state, down, ms} = internetFacts(inputs, now);
+  if (state.state === 'unknown') return t('network.internet.barUnknown');
+  if (state.state === 'down')
+    return down === null
+      ? t('network.internet.barDown')
+      : t('network.internet.barDownFor', {span: deps.fmt.durationShort(down)});
+  const phrase = t(STATE_PHRASES[state.state]!);
+  if (state.state === 'backup') return phrase;
+  return [phrase, brief ? '' : devices, ms === null ? '' : milliseconds(deps, ms)].filter(Boolean).join(' · ');
+}
+
+/** The bar's sub-line (see `lineWith`). */
+export const networkLine = (inputs: NetworkInputs, deps: LineDeps): string => lineWith(inputs, deps, false);
+
+/** The More page's word for the subject: the bar's line without the devices, or null when the house has none. */
+export const networkBrief = (inputs: NetworkInputs, deps: LineDeps): string | null =>
+  lineWith(inputs, deps, true) || null;
 
 /** A link speed in words, for a port and a watched device alike: whole megabits below a gigabit, gigabits with at most one decimal from there ("940 Mb/s", "2.5 Gb/s", "10 Gb/s"). */
 const linkSpeed = (mbps: number, {t, fmt}: Pick<NetworkModelDeps, 't' | 'fmt'>): string =>
@@ -167,6 +264,61 @@ function devicesOf({unifi, watch}: NetworkInputs, deps: NetworkModelDeps): Devic
   };
 }
 
+/** The last speed test as "612 of 1,000 Mb/s · 2 h ago": the download against the plan's (the test's alone without a plan), and when it was run. */
+function speedTestOf({speedtest, plan}: NonNullable<NonNullable<NetworkInputs['health']>['internet']>, deps: LineDeps) {
+  if (!speedtest) return null;
+  const {t, fmt, now} = deps;
+  const down = fmt.integer(speedtest.downMbps);
+  const result = plan
+    ? t('network.internet.testOfPlan', {down, plan: fmt.integer(plan.downMbps)})
+    : t('network.internet.testAlone', {down});
+  return t('network.internet.testAt', {result, when: t('network.internet.ago', {...fmt.ago(speedtest.at, now)})});
+}
+
+/** The Internet card from the inputs; null when the house has no sign of the internet. Each line is absent when its sensor is: a house without the bridge has the headline and the latency it has, and nothing else. */
+function internetOf(inputs: NetworkInputs, deps: NetworkModelDeps): InternetView | null {
+  if (!hasInternet(inputs)) return null;
+  const {t, fmt, now} = deps;
+  const {state, down, inUse, ms} = internetFacts(inputs, now);
+  const block = inputs.health?.internet ?? null;
+  const headline =
+    state.state === 'down'
+      ? down === null
+        ? t('network.internet.down')
+        : t('network.internet.downFor', {span: fmt.durationShort(down)})
+      : t(state.state === 'unknown' ? 'network.internet.unknown' : STATE_PHRASES[state.state]!);
+  const row = (id: InternetRow['id'], label: MessageKey, value: string | null): InternetRow[] =>
+    value === null ? [] : [{id, label: t(label), value}];
+  const rate = (bps: number | null) => (bps === null ? null : fmt.bitRate(bps));
+  const area = t('network.health.internet');
+  return {
+    title: area,
+    state: state.state,
+    headline,
+    tone: INTERNET_TONES[state.state],
+    response:
+      ms === null
+        ? null
+        : {figure: fmt.integer(ms), unit: t('network.internet.msUnit'), label: t('network.internet.response')},
+    rows: [
+      ...row(
+        'line',
+        'network.internet.line',
+        inUse && t(inUse === 'primary' ? 'network.internet.linePrimary' : 'network.internet.lineBackup'),
+      ),
+      ...row('download', 'network.internet.download', rate(block?.bps.down ?? null)),
+      ...row('upload', 'network.internet.upload', rate(block?.bps.up ?? null)),
+      ...row('speedTest', 'network.internet.speedTest', block && speedTestOf(block, deps)),
+      ...row(
+        'drops',
+        'network.internet.drops',
+        block?.dropsMonth == null ? null : t('network.internet.dropsMonth', {n: Math.round(block.dropsMonth)}),
+      ),
+    ],
+    aria: t('network.health.aria', {area, state: headline}),
+  };
+}
+
 /** The Network page's view, from the inputs, in the language `deps.t` words. */
 export function networkModel(inputs: NetworkInputs, deps: NetworkModelDeps): NetworkViewModel {
   const {t, fmt, now, isAdmin} = deps;
@@ -183,7 +335,8 @@ export function networkModel(inputs: NetworkInputs, deps: NetworkModelDeps): Net
       ? {value: undefined, unit: undefined}
       : {value: whole(fmt, clients), unit: `\u00a0${t('network.devicesUnit', {n: Math.round(clients)})}`};
   return {
-    line: lineOf(unifi, t),
+    line: networkLine(inputs, deps),
+    health: healthTiles(inputs.health, now, deps),
     wifi: unifi && {
       networks: unifi.wlans.map(({id, name, clients}) => ({
         id,
@@ -223,7 +376,7 @@ export function networkModel(inputs: NetworkInputs, deps: NetworkModelDeps): Net
       firmware: firmwareCount(unifi),
       map: map.nodes.length ? map : null,
     },
-    internet: null,
+    internet: internetOf(inputs, deps),
     devices: hasDevices(inputs) && unifi ? devicesOf(inputs, deps) : null,
   };
 }

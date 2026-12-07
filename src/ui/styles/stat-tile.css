@@ -109,6 +109,21 @@
   color: var(--warn);
   background: color-mix(in srgb, var(--warn) 18%, var(--card));
 }
+/* a tile whose icon takes the tile's own colour (`color`, `--rc`): the state of a thing, as Network's health tiles show it */
+.stile.tint .ic {
+  color: var(--rc);
+  background: color-mix(in srgb, var(--rc) 18%, var(--card));
+}
+/* its words are a state's word, a little smaller than a figure, and the line under the label may take two lines before it is cut: a reason is a sentence */
+.stile.tint .tv.num {
+  font-size: calc(20px * var(--tx));
+}
+.stile.tint .tx small {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .stile.blue .ic {
   color: var(--m-blue);
   background: color-mix(in srgb, var(--m-blue) 16%, var(--card));
@@ -249,6 +264,9 @@
 }
 .app.gl .stile.bad .ic {
   background: color-mix(in srgb, var(--warn) 22%, var(--g-tile));
+}
+.app.gl .stile.tint .ic {
+  background: color-mix(in srgb, var(--rc) 22%, var(--g-tile));
 }
 .app.gl .stile.blue .ic {
   background: color-mix(in srgb, var(--m-blue) 20%, var(--g-tile));

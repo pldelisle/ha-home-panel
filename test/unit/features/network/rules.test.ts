@@ -1,11 +1,25 @@
-// The Network rules (spec 27, "The rules and the model"): each a named pure function, tested at a known instant.
+// The Network rules (spec 27, "The rules and the model"): each a named pure function, tested at a known instant; `healthTiles` (Network 9) is the four health tiles at the top of the page, each in both languages.
 // The firmware count reads the integration's `update` entities (an `on` one is waiting, an installing one is still on); the uptime is a span cut from the instant the device came up.
 // `watchList` is the config's watched devices as the Devices card lists them: expectations are literals over literal states; the names go through the real resolver, so a rename in the config is read as it is on the tablet.
+// The inputs are literal `HealthInputs`, and one test reads the issues through `homeHealth`, so an issue of a scope the panel drops is proven never to reach a tile.
 import {describe, expect, test} from 'vitest';
 import {createNames} from '../../../../src/core/i18n/names.ts';
-import {adminHints, firmwareCount, uptimeSpan, watchList} from '../../../../src/features/network/rules.ts';
+import {
+  adminHints,
+  cannotCheck,
+  downFor,
+  firmwareCount,
+  healthTiles,
+  ISSUE_IDS,
+  lineInUse,
+  responseTime,
+  uptimeSpan,
+  watchList,
+} from '../../../../src/features/network/rules.ts';
 import type {UnifiDevice, UnifiInputs} from '../../../../src/providers/unifi-network.ts';
+import {HEALTH_IDS, homeHealth, type HealthInputs, type HealthIssue} from '../../../../src/providers/home-health.ts';
 import {entity} from '../../fake-hass.ts';
+import {depsOf, fullHouse, houseOf, storeOf} from '../media/support.ts';
 
 const update = (id: string, available: boolean, installing = false) => ({id, device: id, available, installing});
 const withUpdates = (updates: UnifiInputs['updates']): UnifiInputs => ({
@@ -241,5 +255,371 @@ describe('watchList', () => {
 
   test('nothing watched is an empty list', () => {
     expect(watchList([], house, namesOf(house), null)).toEqual([]);
+  });
+});
+
+const NOW = Date.parse('2026-12-06T12:00:00Z');
+const en = depsOf(fullHouse, 'en');
+const fr = depsOf(fullHouse, 'fr');
+
+type Scopes = HealthInputs['scopes'];
+const health = (scopes: Scopes, issues: HealthIssue[] = []): HealthInputs => ({
+  scopes,
+  issues,
+  issueCount: issues.filter(i => i.phase !== 'maintenance').length,
+  internet: null,
+  dns: null,
+  wifi: null,
+  vpnUsers: null,
+  dhcp: null,
+});
+const at = (state: HealthIssue['phase'] | 'healthy', since: number | null = null) => ({state, since});
+const ALL_OK: Scopes = {internet: at('healthy'), dns: at('healthy'), unifi: at('healthy'), pihole: at('healthy')};
+const issue = (
+  id: string,
+  scope: HealthIssue['scope'],
+  phase: HealthIssue['phase'],
+  ageS: number | null = 240,
+  component = 'Gateway',
+): HealthIssue => ({issue: id, scope, phase, ageS, component});
+
+describe('healthTiles', () => {
+  test('is one tile for each of the four areas, in the order Internet, DNS, Network, Ad blocking', () => {
+    const tiles = healthTiles(health(ALL_OK), NOW, en);
+    expect(tiles.map(t => [t.scope, t.area])).toEqual([
+      ['internet', 'Internet'],
+      ['dns', 'DNS'],
+      ['unifi', 'Network'],
+      ['pihole', 'Ad blocking'],
+    ]);
+  });
+
+  test('is the same four in French, in the same order', () => {
+    expect(healthTiles(health(ALL_OK), NOW, fr).map(t => t.area)).toEqual([
+      'Internet',
+      'DNS',
+      'Réseau',
+      'Blocage des pubs',
+    ]);
+  });
+
+  test('has no tile for a house with no bridge', () => {
+    expect(healthTiles(null, NOW, en)).toEqual([]);
+  });
+
+  test('has no tile for an area the house’s rules lack, and no gap or merge in what remains', () => {
+    const tiles = healthTiles(health({internet: at('problem'), pihole: at('healthy')}), NOW, en);
+    expect(tiles.map(t => [t.scope, t.state])).toEqual([
+      ['internet', 'problem'],
+      ['pihole', 'healthy'],
+    ]);
+  });
+
+  test.each([
+    ['healthy', 'Good', 'var(--ok)'],
+    ['checking', 'Checking', 'var(--fg3)'],
+    ['warning', 'Warning', 'var(--warn)'],
+    ['unknown', "Can't check", 'var(--warn)'],
+    ['problem', 'Problem', 'var(--crit)'],
+  ] as const)('a scope at %s says “%s” in %s', (state, word, color) => {
+    const [tile] = healthTiles(health({internet: at(state)}), NOW, en);
+    expect(tile).toMatchObject({state, word, color});
+  });
+
+  test.each([
+    ['recovering', 'Recovering'],
+    ['maintenance', 'Maintenance'],
+  ] as const)(
+    'a healthy scope whose top issue is %s takes that phase, which the scope’s number cannot say',
+    (phase, word) => {
+      const [tile] = healthTiles(health({dns: at('healthy')}, [issue('dns_slow', 'dns', phase)]), NOW, en);
+      expect(tile).toMatchObject({state: phase, word, color: 'var(--fg3)'});
+      expect(tile.line).toBe('Websites are slow to look up · 4 min');
+    },
+  );
+
+  test('a scope at Warning keeps Warning when its top issue is recovering: the scope’s state is the tile’s', () => {
+    const [tile] = healthTiles(health({dns: at('warning')}, [issue('dns_slow', 'dns', 'recovering')]), NOW, en);
+    expect(tile.state).toBe('warning');
+  });
+
+  test('says the state’s word in French', () => {
+    const words = (['healthy', 'checking', 'warning', 'unknown', 'problem'] as const).map(
+      state => healthTiles(health({internet: at(state)}), NOW, fr)[0].word,
+    );
+    expect(words).toEqual(['Bon', 'Vérification', 'Attention', 'Non vérifiable', 'Problème']);
+  });
+
+  describe('the line', () => {
+    test('is the top issue’s words and how long it has stood', () => {
+      const [tile] = healthTiles(
+        health({internet: at('problem')}, [issue('internet_both', 'internet', 'problem', 240)]),
+        NOW,
+        en,
+      );
+      expect(tile.line).toBe("The internet can't be reached · 4 min");
+    });
+
+    test('is in French with the same age', () => {
+      const [tile] = healthTiles(
+        health({internet: at('problem')}, [issue('wan_down', 'internet', 'problem', 5400)]),
+        NOW,
+        fr,
+      );
+      expect(tile.line).toBe('La ligne Internet est coupée · 1 h 30');
+    });
+
+    test('is empty for a scope with no issue', () => {
+      expect(healthTiles(health(ALL_OK), NOW, en).map(t => t.line)).toEqual(['', '', '', '']);
+    });
+
+    test('is the scope’s own top issue by the severity order, never another scope’s', () => {
+      const issues = [
+        issue('wan_down', 'internet', 'problem', 600),
+        issue('dns_slow', 'dns', 'warning', 120),
+        issue('unifi_web', 'unifi', 'checking', 30),
+        issue('https_google', 'internet', 'warning', 900),
+      ];
+      const tiles = healthTiles(
+        health({internet: at('problem'), dns: at('warning'), unifi: at('checking'), pihole: at('healthy')}, issues),
+        NOW,
+        en,
+      );
+      expect(tiles.map(t => t.line)).toEqual([
+        'The internet line is down · 10 min',
+        'Websites are slow to look up · 2 min',
+        "The network controller isn't answering · 1 min",
+        '',
+      ]);
+    });
+
+    test('is without an age when the rules give none and the scope has no time either', () => {
+      const [tile] = healthTiles(health({dns: at('warning')}, [issue('dns_slow', 'dns', 'warning', null)]), NOW, en);
+      expect(tile.line).toBe('Websites are slow to look up');
+    });
+
+    test('takes the age from when the scope changed when the rules give none', () => {
+      const since = NOW - 7 * 60_000;
+      const [tile] = healthTiles(
+        health({dns: at('warning', since)}, [issue('dns_slow', 'dns', 'warning', null)]),
+        NOW,
+        en,
+      );
+      expect(tile.line).toBe('Websites are slow to look up · 7 min');
+    });
+
+    test('never counts a negative age, whatever the clocks say', () => {
+      const [tile] = healthTiles(
+        health({dns: at('warning', NOW + 60_000)}, [issue('dns_slow', 'dns', 'warning', null)]),
+        NOW,
+        en,
+      );
+      expect(tile.line).toBe('Websites are slow to look up · 1 min');
+    });
+
+    test('reads an issue the panel does not know as its component “needs a look”', () => {
+      const [tile] = healthTiles(
+        health({unifi: at('warning')}, [issue('brand_new_rule', 'unifi', 'warning', 180, 'Attic switch')]),
+        NOW,
+        en,
+      );
+      expect(tile.line).toBe('Attic switch needs a look · 3 min');
+      expect(
+        healthTiles(
+          health({unifi: at('warning')}, [issue('brand_new_rule', 'unifi', 'warning', 180, 'Attic switch')]),
+          NOW,
+          fr,
+        )[0].line,
+      ).toBe('Attic switch demande un coup d’œil · 3 min');
+    });
+
+    test('names the area when an unknown issue has no component', () => {
+      const [tile] = healthTiles(
+        health({pihole: at('warning')}, [issue('brand_new_rule', 'pihole', 'warning', null, '')]),
+        NOW,
+        en,
+      );
+      expect(tile.line).toBe('Ad blocking needs a look');
+    });
+
+    test('words a coverage_ issue of any name with its component', () => {
+      const [tile] = healthTiles(
+        health({unifi: at('unknown')}, [issue('coverage_probe_mesh', 'unifi', 'unknown', 60, 'Garden AP')]),
+        NOW,
+        en,
+      );
+      expect(tile.line).toBe("Garden AP can't be checked · 1 min");
+    });
+
+    test('has no id of the catalog read as “needs a look”, in either language', () => {
+      for (const deps of [en, fr]) {
+        for (const id of ISSUE_IDS) {
+          const [tile] = healthTiles(
+            health({internet: at('warning')}, [issue(id, 'internet', 'warning', 60, 'Zed')]),
+            NOW,
+            deps,
+          );
+          const other = deps.t('network.issue.other', {component: 'Zed'});
+          expect(tile.line, id).not.toBe(`${other} · 1 min`);
+          expect(tile.line, id).not.toMatch(/network\.issue/);
+        }
+      }
+    });
+
+    test('has a string for every id the ticket names and for none of the dropped scopes’', () => {
+      expect([...ISSUE_IDS].sort()).toEqual(
+        [
+          'dns_failure',
+          'dns_failure_v6',
+          'dns_ipv6_unverified',
+          'dns_slow',
+          'https_cloudflare',
+          'https_google',
+          'https_v6_cloudflare',
+          'https_v6_google',
+          'icmp_cloudflare',
+          'icmp_google',
+          'icmp_v6_cloudflare',
+          'icmp_v6_google',
+          'internet_both',
+          'internet_v6',
+          'pihole_api',
+          'unifi_devices',
+          'unifi_web',
+          'wan_down',
+        ].sort(),
+      );
+      expect(ISSUE_IDS.some(id => /^(nas_|disk|storage_|container_|app_)/.test(id))).toBe(false);
+    });
+  });
+
+  test('an issue of a scope the provider drops never reaches a tile', () => {
+    const row = (id: string, scope: string, phase: string) => ({
+      metric: {issue: id, scope, component: 'Box', phase},
+      value: [1_700_000_000, '600'],
+    });
+    const result = [row('nas_raid', 'Synology', 'Problem'), row('container_missing', 'Containers', 'Problem')];
+    const hass = houseOf(
+      [],
+      [entity(HEALTH_IDS.home_health_internet, '0'), entity(HEALTH_IDS.home_health_issues, '2', {result})],
+    );
+    const inputs = homeHealth(hass.states, storeOf(hass).config)!;
+    const tiles = healthTiles(inputs, NOW, en);
+    expect(tiles).toHaveLength(1);
+    expect(tiles[0]).toMatchObject({scope: 'internet', state: 'healthy', line: ''});
+  });
+
+  test('keeps the scope’s state when the issues disagree for a moment, and shows the issue’s line', () => {
+    const [tile] = healthTiles(
+      health({internet: at('healthy')}, [issue('wan_down', 'internet', 'problem', 20)]),
+      NOW,
+      en,
+    );
+    expect(tile).toMatchObject({state: 'healthy', color: 'var(--ok)', line: 'The internet line is down · 1 min'});
+  });
+
+  test('names its area and its state, and the line, for a screen reader', () => {
+    const [tile] = healthTiles(
+      health({internet: at('problem')}, [issue('internet_both', 'internet', 'problem', 240)]),
+      NOW,
+      en,
+    );
+    expect(tile.aria).toBe("Internet: Problem. The internet can't be reached · 4 min");
+    expect(healthTiles(health(ALL_OK), NOW, en)[0].aria).toBe('Internet: Good');
+    expect(healthTiles(health(ALL_OK), NOW, fr)[2].aria).toBe('Réseau\u00a0: Bon');
+  });
+});
+
+describe('cannotCheck', () => {
+  test('is true when every scope is unknown', () => {
+    expect(
+      cannotCheck(health({internet: at('unknown'), dns: at('unknown'), pihole: at('unknown'), unifi: at('unknown')})),
+    ).toBe(true);
+  });
+
+  test('is false when any scope reads a state', () => {
+    expect(cannotCheck(health({internet: at('unknown'), dns: at('healthy')}))).toBe(false);
+  });
+
+  test('is false with no bridge and with no scope at all', () => {
+    expect(cannotCheck(null)).toBe(false);
+    expect(cannotCheck(health({}))).toBe(false);
+  });
+});
+
+// the Internet card's rules (spec 27, Network 11): which line the house is on, how fast it answers, how long it has been down
+describe('lineInUse', () => {
+  const line = (group: string, up: boolean, priority: number | null) => ({group, up, priority});
+
+  test('is the primary while the lowest-priority line is up, even with the backup up too', () => {
+    expect(lineInUse([line('WAN', true, 1), line('WAN2', true, 2)])).toBe('primary');
+    expect(lineInUse([line('WAN', true, 1), line('WAN2', false, 2)])).toBe('primary');
+  });
+
+  test('is the backup when the primary is down and another line is up', () => {
+    expect(lineInUse([line('WAN', false, 1), line('WAN2', true, 2)])).toBe('backup');
+  });
+
+  test('is null when no line is up, and when the house has none', () => {
+    expect(lineInUse([line('WAN', false, 1), line('WAN2', false, 2)])).toBeNull();
+    expect(lineInUse([])).toBeNull();
+  });
+
+  test('is the primary for a house with one line, whatever its priority', () => {
+    expect(lineInUse([line('WAN', true, null)])).toBe('primary');
+    expect(lineInUse([line('WAN', true, 3)])).toBe('primary');
+  });
+});
+
+describe('responseTime', () => {
+  const rtt = (...ms: (number | null)[]) =>
+    ms.map((value, i) => ({target: i ? ('google' as const) : ('cloudflare' as const), ms: value}));
+  const bridge = (...ms: (number | null)[]) => ({internet: {rtt: rtt(...ms)}}) as unknown as HealthInputs;
+  const latency = (line: 'primary' | 'backup', ms: number | null) => ({line, ms});
+
+  test('is the quickest answer of the bridge’s two web targets', () => {
+    expect(responseTime(bridge(14, 12), [], 'primary')).toBe(12);
+  });
+
+  test('skips a target that has no reading', () => {
+    expect(responseTime(bridge(null, 14), [], 'primary')).toBe(14);
+  });
+
+  test('falls back to the integration’s latency on the line in use when the bridge has none', () => {
+    const lines = [latency('primary', 11), latency('primary', 13), latency('backup', 38)];
+    expect(responseTime(null, lines, 'primary')).toBe(11);
+    expect(responseTime(bridge(null, null), lines, 'primary')).toBe(11);
+    expect(responseTime(null, lines, 'backup')).toBe(38);
+  });
+
+  test('uses the primary’s latency when no line is known to be in use', () => {
+    expect(responseTime(null, [latency('primary', 11), latency('backup', 38)], null)).toBe(11);
+  });
+
+  test('uses any reading there is when the line in use has none', () => {
+    expect(responseTime(null, [latency('primary', null), latency('backup', 38)], 'primary')).toBe(38);
+  });
+
+  test('is null when nothing reads a number', () => {
+    expect(responseTime(null, [], 'primary')).toBeNull();
+    expect(responseTime(bridge(null), [latency('primary', null)], 'primary')).toBeNull();
+  });
+});
+
+describe('downFor', () => {
+  const NOW = Date.parse('2026-12-06T12:00:00Z');
+
+  test('is how long the internet has been down, for a down state', () => {
+    expect(downFor({state: 'down', since: NOW - 4 * 60e3}, NOW)).toBe(4 * 60e3);
+  });
+
+  test('is null when the internet is not down, or when no sensor says since when', () => {
+    expect(downFor({state: 'online', since: NOW - 4 * 60e3}, NOW)).toBeNull();
+    expect(downFor({state: 'backup', since: NOW - 4 * 60e3}, NOW)).toBeNull();
+    expect(downFor({state: 'down', since: null}, NOW)).toBeNull();
+  });
+
+  test('is never negative: a sensor ahead of the tablet’s clock reads as now', () => {
+    expect(downFor({state: 'down', since: NOW + 5000}, NOW)).toBe(0);
   });
 });

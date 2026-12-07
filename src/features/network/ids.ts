@@ -1,9 +1,10 @@
-// networkIds, wifiIds, equipmentIds, mapIds, switchIds, deviceIds: the entity ids the Network page reads, so the store tells it only when one changes.
+// networkIds, wifiIds, equipmentIds, mapIds, switchIds, deviceIds, healthTileIds, internetIds: the entity ids the Network page reads, so the store tells it only when one changes.
 // Pattern: the union of what the rules read, with no id twice, after the store's per-element subscription (ADR 0012); it takes the store's public members and walks the registries only, never the states: the store ticks on every
 // state change and the list must stay cheap.
 // Must not: read a state's value or the clock, import a feature or the shell, or name an entity id (the house does).
 import {registriesOf} from '../../core/registry.ts';
 import type {PanelStore} from '../../core/store.ts';
+import {HEALTH_IDS, healthIds, type HealthIdKey} from '../../providers/home-health.ts';
 import {unifiIds} from '../../providers/unifi-network.ts';
 
 /** The translation keys of the entities the Wi-Fi networks' and the access points' tiles read: a network's device count, an access point's state and the devices on it. */
@@ -20,9 +21,44 @@ const EQUIPMENT_KEYS: ReadonlySet<string> = new Set([
 /** The translation keys of the entities the map reads: each device's state, which marks it offline, and the MAC of the device above it, which places it. */
 const MAP_KEYS: ReadonlySet<string> = new Set(['device_state', 'device_uplink_mac']);
 
-/** The ids of every enabled entity of the UniFi integration: what the bar (its device count, which is the trackers') and the order of the page's items read; none before the house has been heard. */
-export function networkIds({hass}: Pick<PanelStore, 'hass'>): string[] {
-  return hass ? unifiIds(registriesOf(hass)) : [];
+/** The scope sensors and the issues sensor of the bridge: all the health tiles read. */
+const TILE_KEYS = [
+  'home_health_internet',
+  'home_health_dns',
+  'home_health_pihole',
+  'home_health_unifi',
+  'home_health_issues',
+] as const;
+
+/** The ids of the health bridge's five sensors the tiles read, where the config puts them: the four scopes and the issues (not the internet's sensors, which no tile reads yet). They need no registry, and a house without the bridge has none of them, so listening to them costs nothing. */
+export function healthTileIds({config}: Pick<PanelStore, 'config'>): string[] {
+  const ids = healthIds(config);
+  return TILE_KEYS.map(key => ids[key]);
+}
+
+/** The bridge's sensors of the internet (a web check, a response time, a speed, the lines, the speed test, the plan and the drops): every one of the package's `network_*` ids. */
+const INTERNET_SENSORS = (Object.keys(HEALTH_IDS) as HealthIdKey[]).filter(key => key.startsWith('network_'));
+
+/**
+ * The ids of every enabled entity of the UniFi integration and the bridge's sensors: what the bar (its device count, which is the trackers', whether the house can check at all, and the internet's state and response time, which
+ * the web checks, the lines and the response times decide) and the order of the page's items (the Internet card is there while any of them is) read; none before the house has been heard.
+ */
+export function networkIds({hass, config}: Pick<PanelStore, 'hass' | 'config'>): string[] {
+  if (!hass) return [];
+  const ids = healthIds(config);
+  return [...unifiIds(registriesOf(hass)), ...healthTileIds({config}), ...INTERNET_SENSORS.map(key => ids[key])];
+}
+
+/**
+ * The ids the Internet card reads: the Internet scope and the issues (the state is the rules'), the bridge's sensors of the internet where the config puts them, and the integration's line latency, which stands in for the bridge
+ * (a house without the package has only those). The bridge's ids need no registry; the latency is found by its translation key, so this reads the registries only, never a state.
+ */
+export function internetIds({hass, config}: Pick<PanelStore, 'hass' | 'config'>): string[] {
+  if (!hass) return [];
+  const ids = healthIds(config);
+  const registries = registriesOf(hass);
+  const latency = unifiIds(registries).filter(id => registries.entities?.[id]?.translation_key === 'wan_latency');
+  return [ids.home_health_internet, ids.home_health_issues, ...INTERNET_SENSORS.map(key => ids[key]), ...latency];
 }
 
 /** The translation key of a wired client's link speed: the one sensor of the integration the Devices card reads besides the trackers. */

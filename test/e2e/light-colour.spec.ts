@@ -3,6 +3,7 @@
 // temperature and hs, and Adaptive Lighting's colour switch for the office is on, so the row is hidden until the test turns that switch off.
 import {test, expect, expectCall, type House} from './fixtures';
 import {FULL_CFG} from './houses';
+import {hsAt} from '../../src/features/lights/colour.ts';
 import {callData, callsMessage, openOfficeSheet} from './lights';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: '2026-11-07T12:00:00-05:00'}});
@@ -139,18 +140,24 @@ test('the wheel sends the hue and saturation under the pointer when it lifts', a
   await free(house);
   await openOfficeSheet(house);
   const wheel = (await row(house).locator('[data-l="wheel"]').boundingBox())!;
-  const x = wheel.x + wheel.width / 2;
-  const y = wheel.y + wheel.height / 2;
-  // half way out to the right: a hue of 90 degrees at half the saturation
-  await house.page.mouse.move(x + wheel.width / 4, y);
+  // half way out to the right: a hue of 90 degrees at half the saturation. The pointer is put on whole pixels: WebKit takes the whole
+  // pixels of a mouse position Playwright sends (it truncates 335.89 to 335), Chromium keeps the fraction, and the wheel's centre is
+  // fractional, so a fractional position would be a different place in each engine. Whole pixels are the same place in both.
+  const x = Math.round(wheel.x + wheel.width / 2 + wheel.width / 4);
+  const y = Math.round(wheel.y + wheel.height / 2);
+  // what is under that pixel, by the wheel's own arithmetic, measured from the centre the page has
+  const under = hsAt(x - wheel.x - wheel.width / 2, y - wheel.y - wheel.height / 2, wheel.width / 2);
+  expect(Math.abs(under[0] - 90), 'a pixel off the line to the right is within a degree of 90').toBeLessThanOrEqual(1);
+  expect(Math.abs(under[1] - 50), 'and within a point of half the saturation').toBeLessThanOrEqual(1);
+  await house.page.mouse.move(x, y);
   await house.page.mouse.down();
-  await house.page.mouse.move(x + wheel.width / 4, y + 1);
+  await house.page.mouse.move(x, y + 1);
   expect(lastColour(house), 'nothing is sent while the pointer is down').toBeUndefined();
-  await house.page.mouse.move(x + wheel.width / 4, y);
+  await house.page.mouse.move(x, y);
   await house.page.mouse.up();
   await expect
     .poll(() => lastColour(house), callsMessage(house, 'the release sends the colour under it'))
-    .toEqual([90, 50]);
+    .toEqual([...under]);
 });
 
 test('while Adaptive Lighting adapts the colour there is no colour row: Auto colour, turned off, brings it', async ({

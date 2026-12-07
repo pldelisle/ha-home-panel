@@ -32,7 +32,9 @@ async function slide(house: House, tile: ReturnType<typeof tileOf>, share: numbe
   const y = box.y + box.height * 0.5;
   await house.page.mouse.move(x, y);
   await house.page.mouse.down();
-  await house.page.mouse.move(x + 14, y, {steps: 3});
+  // past the slop in one move: the slide is decided where this lands, the same pixel in both engines. In steps of a third, WebKit (which takes
+  // the whole pixels of a mouse position: 67.75 is 67, 72.4 is 72) decides it a step early, at 10 pixels, and the level starts 4 pixels further along
+  await house.page.mouse.move(x + 14, y);
   await house.page.mouse.move(x + 14 + box.width * share, y, {steps: 8});
   await house.page.mouse.up();
 }
@@ -46,10 +48,13 @@ test.describe('on a phone', () => {
   test('a slide from 20 to 22 sets the setpoint: shown at once, one call once the hand rests', async ({house}) => {
     await house.setState('climate.bedroom', {attributes: {temperature: 20}});
     const tile = tileOf(grid(house), 'bedroom');
-    await expect(tile.locator('.state')).toHaveText('20°');
+    // the reading is the large state; the setpoint is the slider's value
+    await expect(tile.locator('.state')).toHaveText('20.8°');
+    await expect(tile.getByRole('slider')).toHaveAttribute('aria-valuetext', '20°');
     // 5 to 30 by half a degree: 22 is 0.08 of the width further than 20
     await slide(house, tile, 0.08);
-    await expect(tile.locator('.state')).toHaveText('22°');
+    await expect(tile.getByRole('slider')).toHaveAttribute('aria-valuetext', '22°');
+    await expect(tile.locator('.state')).toHaveText('20.8°');
     await expect(tile.getByRole('slider')).toHaveAccessibleName('Bedroom setpoint');
     expect(setpoints(house), 'nothing is sent while the hand moves').toEqual([]);
     await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.bedroom","temperature":22\}$/);
@@ -80,10 +85,10 @@ test.describe('on a phone', () => {
     await house.page.mouse.move(x - 14, y, {steps: 3});
     // far past the lowest end: Off, and still the hand's
     await house.page.mouse.move(box.x - box.width, y, {steps: 8});
-    await expect(tile.locator('.state')).toHaveText('Off');
+    await expect(tile.getByRole('slider')).toHaveAttribute('aria-valuetext', 'Off');
     // and back to where 20 was
     await house.page.mouse.move(x, y, {steps: 8});
-    await expect(tile.locator('.state')).not.toHaveText('Off');
+    await expect(tile.getByRole('slider')).not.toHaveAttribute('aria-valuetext', 'Off');
     await house.page.mouse.up();
     await house.page.waitForTimeout(1300);
     expect(setpoints(house).length, callsMessage(house, 'one call')).toBe(1);
@@ -96,7 +101,7 @@ test.describe('on a phone', () => {
     await slider.focus();
     await house.page.keyboard.press('ArrowRight');
     await house.page.keyboard.press('ArrowRight');
-    await expect(tile.locator('.state')).toHaveText('22°');
+    await expect(tile.getByRole('slider')).toHaveAttribute('aria-valuetext', '22°');
     await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.bedroom","temperature":22\}$/);
     await expectOneSetpoint(house, 'two keys are one call');
   });
@@ -104,7 +109,10 @@ test.describe('on a phone', () => {
   test('a thermostat that is off says Off, takes no slide and is not filled', async ({house}) => {
     await house.setState('climate.office', {attributes: {temperature: 5}});
     const tile = tileOf(grid(house), 'office');
-    await expect(tile.locator('.state')).toHaveText('Off');
+    // the room's reading stays large; Off is the status line, and the tile's name says the setpoint is Off
+    await expect(tile.locator('.state')).toHaveText('20.4°');
+    await expect(tile.locator('.kind')).toHaveText('Off');
+    await expect(tile.locator('button.tap')).toHaveAccessibleName('Office, 20.4°, setpoint Off, Off');
     await expect(tile).not.toHaveAttribute('washed', '');
     await expect(tile.locator('.wash.fill')).toHaveCount(0);
     await expect(tile.getByRole('slider')).toHaveCount(0);
@@ -170,8 +178,9 @@ test.describe('the heat pump, on a phone', () => {
       },
     });
     const host = grid(house).locator('hp-climate-tile[data-key="hp"]');
-    await expect(tileOf(grid(house), 'hp').locator('.state')).toHaveText('22°');
-    await expect(tileOf(grid(house), 'hp').locator('.kind')).toContainText('19.5° now');
+    await expect(tileOf(grid(house), 'hp').locator('.state')).toHaveText('19.5°');
+    await expect(tileOf(grid(house), 'hp').locator('.kind')).not.toContainText('now');
+    await expect(tileOf(grid(house), 'hp').getByRole('slider')).toHaveAttribute('aria-valuetext', '22°');
     const modes = host.locator('hp-seg');
     await expect(modes).toHaveCount(1);
     await expect(modes).toBeHidden();
@@ -204,7 +213,8 @@ test.describe('on a tablet, in a room view', () => {
     await expect(stepper.locator('.sv b')).toHaveText('21°');
     for (let tap = 0; tap < 5; tap++) await stepper.getByRole('button', {name: 'Raise setpoint'}).click();
     await expect(stepper.locator('.sv b')).toHaveText('23.5°');
-    await expect(tile.locator('.state')).toHaveText('23.5°');
+    await expect(tile.locator('.state')).toHaveText('20.0°');
+    await expect(tile.getByRole('slider')).toHaveAttribute('aria-valuetext', '23.5°');
     await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.living_room","temperature":23\.5\}$/);
     await expectOneSetpoint(house, 'five taps are one call');
   });

@@ -360,7 +360,7 @@ function outsideDetail(outside: OutsideAirInputs, aqhi: number | null, {t, fmt}:
 }
 
 /**
- * The word under Air in the phone's More sheet: the legacy `moreLines`, which says the worst room's level, without the purifier
+ * The word under Air in the phone's More page: the legacy `moreLines`, which says the worst room's level, without the purifier
  * count and the pollutants the pane's sub-line adds, "No data" when no room reads, and "No purifiers" when the house has none.
  */
 export function airBrief(rooms: readonly AirRoomInputs[], t: Translate): string {
