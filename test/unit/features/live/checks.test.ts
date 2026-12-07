@@ -28,6 +28,9 @@ import {
   sensorOffline,
   thermostatsNotReporting,
   tirePressureLow,
+  HA_BACKUPS_PATH,
+  HA_REPAIRS_PATH,
+  HA_UPDATES_PATH,
   upkeepBackup,
   upkeepRepairs,
   upkeepUpdates,
@@ -939,6 +942,7 @@ describe('upkeep (spec 49)', () => {
         item: {
           level: 'warn',
           key: 'upkeep:updates',
+          href: '/config/updates',
           title: '2 updates to install',
           line: 'Core 2026.12.1, Studio Code Server',
         },
@@ -951,6 +955,39 @@ describe('upkeep (spec 49)', () => {
       expect(run(upkeepUpdates, only({updates: four}))?.item?.line).toBe('A 1.0, B 1.0, C 1.0, 1 more');
       expect(run(upkeepUpdates, only({updates: four}), frDeps)?.item?.title).toBe('4 mises à jour à installer');
     });
+  });
+
+  test('each Upkeep item leads to its page of Home Assistant’s Settings, and no other check sets an href', () => {
+    const waiting = {
+      repairs: [repair()],
+      updates: [update('Core')],
+      backup: {lastSuccess: NOW - 9 * DAY_MS, lastAttempt: NOW - 9 * DAY_MS, next: NOW - 5 * HOUR_MS, running: false},
+    };
+    expect(run(upkeepRepairs, only(waiting))?.item?.href).toBe(HA_REPAIRS_PATH);
+    expect(run(upkeepUpdates, only(waiting))?.item?.href).toBe(HA_UPDATES_PATH);
+    expect(run(upkeepBackup, only(waiting))?.item?.href).toBe(HA_BACKUPS_PATH);
+    expect([HA_REPAIRS_PATH, HA_UPDATES_PATH, HA_BACKUPS_PATH]).toEqual([
+      '/config/repairs',
+      '/config/updates',
+      '/config/backup',
+    ]);
+    // every other check, with something waiting for it, has no page
+    const everything: LiveInputs = {
+      ...house,
+      ...only(waiting),
+      hydroQuebec: hq({peakNow: true}),
+      weatherWarnings: 2,
+      car: {...car, socReporting: false},
+      wallbox: {...house.wallbox, status: null},
+      sensors: [sensor({on: true, since: NOW - DOOR_OPEN_MS - 1, battery: 3, available: false})],
+    };
+    const {items} = runChecks(everything, deps);
+    expect(items.filter(item => item.href).map(item => item.key)).toEqual([
+      'upkeep:repairs',
+      'upkeep:updates',
+      'upkeep:backup',
+    ]);
+    expect(items.length).toBeGreaterThan(3);
   });
 
   describe('backup', () => {

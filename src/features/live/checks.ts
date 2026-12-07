@@ -23,6 +23,8 @@ export interface CheckItem {
   line: string;
   /** Unique in the popup's list: the check's key, with the sensor's id for a check that names one sensor per item. */
   key: string;
+  /** A page of Home Assistant's own (`/config/repairs`): the row is a link to it, opened in the top window (spec 49). Absent: the row leads nowhere. */
+  href?: string;
 }
 
 /** What one link says: an item, several (one per sensor), and the phrase it says when all is well; any of them may be absent. */
@@ -42,6 +44,11 @@ export interface Check {
   /** Null: this check does not apply to this house (its integration is absent), so it shows no item and no phrase. */
   run(inputs: LiveInputs, deps: CheckDeps): CheckResult | null;
 }
+
+/** The pages of Home Assistant's Settings the Upkeep items lead to: its frontend's config panel routes `repairs`, `updates` and `backup`. */
+export const HA_REPAIRS_PATH = '/config/repairs';
+export const HA_UPDATES_PATH = '/config/updates';
+export const HA_BACKUPS_PATH = '/config/backup';
 
 /** The Hydro-Québec balance is stale after this long without an update. */
 export const HYDRO_QUEBEC_STALE_MS = 36 * HOUR_MS;
@@ -444,6 +451,7 @@ export const upkeepRepairs: Check = {
       item: {
         level: repairs.some(repair => repair.severity === 'critical') ? 'crit' : 'warn',
         key: 'upkeep:repairs',
+        href: HA_REPAIRS_PATH,
         title: t('live.upkeep.repairs', {n: repairs.length}),
         line: dated.length
           ? t('live.upkeep.repairsLine', fmt.ago(Math.min(...dated), now))
@@ -470,6 +478,7 @@ export const upkeepUpdates: Check = {
       item: {
         level: 'warn',
         key: 'upkeep:updates',
+        href: HA_UPDATES_PATH,
         title: t('live.upkeep.updates', {n: updates.length}),
         line: fmt.list(
           updates.length > UPDATES_NAMED
@@ -494,6 +503,7 @@ export const upkeepBackup: Check = {
       item: {
         level: 'warn',
         key: 'upkeep:backup',
+        href: HA_BACKUPS_PATH,
         title: t(late === 'failed' ? 'live.upkeep.backupFailed' : 'live.upkeep.backupOverdue'),
         line:
           backup.lastSuccess === null

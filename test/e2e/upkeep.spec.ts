@@ -1,5 +1,6 @@
 // Home Assistant's own health (spec 49, Upkeep): the repairs Home Assistant has waiting, listed once and followed by one subscription for an admin, and never asked for anyone else.
 // The harness answers `repairs/list_issues` and `window.house.repairs` replaces the list and fires `repairs_issue_registry_updated`, as Home Assistant does.
+import AxeBuilder from '@axe-core/playwright';
 import {test, expect, type House} from './fixtures';
 import {FULL_CFG} from './houses';
 import {stopCharging} from './live';
@@ -105,6 +106,47 @@ test('a backup that has not succeeded for nine days is "Backup overdue", with wh
   await expect(popup).toContainText('Last good backup on');
   await house.setState('sensor.backup_last_attempted_automatic_backup', {state: await ago(house, 36e5)});
   await expect(popup).toContainText('Last backup failed');
+});
+
+test('the three items are links to Home Assistant’s Settings in the top window, reached by the keyboard; every other row is not a link', async ({
+  house,
+}) => {
+  await house.tab('home');
+  await stopCharging(house);
+  const old = await ago(house, 9 * 864e5);
+  await house.repairs([issue()]);
+  await house.setState('update.home_assistant_core_update', {state: 'on', attributes: {latest_version: '2026.12.1'}});
+  await house.setState('sensor.backup_last_successful_automatic_backup', {state: old});
+  await house.setState('sensor.backup_last_attempted_automatic_backup', {state: old});
+  await house.setState('sensor.backup_next_scheduled_automatic_backup', {state: await ago(house, 6 * 36e5)});
+  await house.setState('binary_sensor.front_door', {state: 'on'}); // a row that leads nowhere
+  const popup = await popupRows(house);
+  const link = (name: RegExp) => popup.getByRole('link', {name});
+  for (const [name, href] of [
+    [/repair/i, '/config/repairs'],
+    [/update/i, '/config/updates'],
+    [/backup/i, '/config/backup'],
+  ] as const) {
+    await expect(link(name)).toHaveAttribute('href', href);
+    await expect(link(name)).toHaveAttribute('target', '_top');
+    await expect(link(name).locator('.go svg')).toBeVisible();
+  }
+  await expect(popup.getByRole('link')).toHaveCount(3);
+  await expect(popup.locator('.arow', {hasText: 'Front door'})).toBeVisible();
+  await expect(popup.locator('a.arow', {hasText: 'Front door'})).toHaveCount(0);
+  // the keyboard reaches each link in turn (the rows between them are not focusable), and the focus ring is drawn
+  await link(/repair/i).focus();
+  for (const name of [/update/i, /backup/i]) {
+    await house.page.keyboard.press('Tab');
+    await expect(link(name)).toBeFocused();
+    await expect(link(name)).toHaveCSS('outline-style', 'solid');
+  }
+  await house.page.keyboard.press('Shift+Tab');
+  await house.page.keyboard.press('Shift+Tab');
+  await expect(link(/repair/i)).toBeFocused();
+  await expect(link(/repair/i)).toHaveCSS('outline-style', 'solid');
+  const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+  expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
 });
 
 test.describe('not an admin', () => {
