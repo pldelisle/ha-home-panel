@@ -95,6 +95,8 @@ export class ClimateTile extends LitElement {
       .name=${model.name}
       .state=${model.state}
       .note=${model.note ?? ''}
+      .marks=${model.marks ?? []}
+      .line=${model.line ?? ''}
       .tone=${model.tone ?? 'neutral'}
       .active=${model.active ?? false}
       .washed=${model.washed ?? false}

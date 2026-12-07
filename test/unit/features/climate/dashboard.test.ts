@@ -56,6 +56,8 @@ describe('climateBar', () => {
     expect(bar.chips.map(chip => chip.text)).toEqual(['20.6° inside', '4.2° outside', '2 heating']);
     expect(bar.ranges?.map(tab => tab.range)).toEqual(['day', 'week', 'month', 'year']);
     expect(bar.covers).toEqual(['weather']);
+    // the Comfort headline is the sub-line (spec 48)
+    expect(bar.sub).toBe('The house is comfortable.');
   });
 
   test('a chip is left out when the house has no reading for it, and the weather chip stays when there is no outside one', () => {
@@ -71,6 +73,7 @@ describe('climateBar', () => {
   test('a house with nothing to read has no chip', () => {
     const {inputs, store} = inputsOf(houseOf([]));
     expect(climateBar(inputs, store).chips).toEqual([]);
+    expect(climateBar(inputs, store)).not.toHaveProperty('sub');
   });
 
   test('the heat pump counts with the rooms that heat', () => {

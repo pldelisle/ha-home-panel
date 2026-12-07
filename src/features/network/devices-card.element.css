@@ -1,6 +1,6 @@
 /*
  * <hp-devices-card>'s own rules (spec 27, Network 7; spec 44): its host, a block that is a cell of the page grid (the card is as tall as its rows, `data-fit`), and the card on the glass recipe: a head (a badge, the title, how many
- * devices are connected at the right) over a list of the watched devices, a row each with its name, its wired link speed and its state as the kit's status text (a dot and a word). The surface is the recipe's (`class="hp-glass"`);
+ * devices are connected at the right) over the bridge's counts (the devices with a weak signal, the people on the VPN) and the DHCP pools that are filling up (a warning dot and a line), then a list of the watched devices, a row each with its name, its wired link speed and its state as the kit's status text (a dot and a word). The surface is the recipe's (`class="hp-glass"`);
  * Material draws its tonal container and no blur.
  */
 :host {
@@ -55,6 +55,25 @@
   color: var(--fg2);
   font-size: calc(13px * var(--tx, 1));
   font-weight: 600;
+}
+.facts,
+.pools {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  row-gap: 4px;
+}
+.fact {
+  color: var(--fg2);
+  font-size: calc(14px * var(--tx, 1));
+  font-weight: 600;
+}
+.pools .status {
+  align-items: flex-start;
+}
+.pools .status i {
+  margin-top: 0.4em;
 }
 .rows {
   list-style: none;

@@ -14,7 +14,10 @@ const climateSheets = (house: House) => house.root().locator('#pane-climate hp-c
 /** Opens the bedroom's sheet from its Climate tile. */
 const openBedroom = async (house: House) => {
   await house.tab('climate');
-  await house.root().locator('#pane-climate hp-dashboard-pane hp-device-tile[data-key="bedroom"] button.tap').click();
+  await house
+    .root()
+    .locator('#pane-climate hp-dashboard-pane hp-device-tile[data-key="bedroom"] button.tap')
+    .click({position: {x: 16, y: 16}});
   await expect(climateSheets(house).locator('hp-sheet')).toHaveAttribute('open', '');
   await expect(climateSheets(house).locator('hp-sheet hp-ask-about button')).toBeVisible();
 };
