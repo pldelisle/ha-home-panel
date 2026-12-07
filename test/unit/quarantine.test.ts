@@ -2,7 +2,14 @@
 // The specs are read as text, since a spec cannot be imported outside Playwright (as a11y-coverage.test.ts does).
 import {existsSync, readFileSync} from 'node:fs';
 import {describe, expect, test} from 'vitest';
-import {QUARANTINE, quarantinedFor, type Quarantined} from '../e2e/quarantine.ts';
+import {
+  QUARANTINE,
+  UNSTABLE_SHOTS,
+  isUnstableShot,
+  quarantinedFor,
+  type Quarantined,
+  type UnstableShot,
+} from '../e2e/quarantine.ts';
 
 const E2E = new URL('../e2e/', import.meta.url);
 
@@ -61,5 +68,35 @@ describe('the quarantine list', () => {
   test('no entry is listed twice for the same test and screen', () => {
     const keys = QUARANTINE.map(e => [e.file, e.title, e.project ?? ''].join('|'));
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe('isUnstableShot', () => {
+  const list: UnstableShot[] = [
+    {engine: 'webkit', shot: 'auto-tablet-dark-fr', issue: 1},
+    {engine: 'webkit', shot: 'energy-*', issue: 2},
+  ];
+
+  test('an exact name, and a prefix ending in a star', () => {
+    expect(isUnstableShot(list, 'webkit', 'auto-tablet-dark-fr')).toBe(true);
+    expect(isUnstableShot(list, 'webkit', 'energy-phone-light-en')).toBe(true);
+  });
+
+  test('not a longer or a different name, not another engine, not an empty list', () => {
+    expect(isUnstableShot(list, 'webkit', 'auto-tablet-dark-fr-2')).toBe(false);
+    expect(isUnstableShot(list, 'webkit', 'bare-energy-tablet-light-en')).toBe(false);
+    expect(isUnstableShot(list, 'chromium', 'auto-tablet-dark-fr')).toBe(false);
+    expect(isUnstableShot([], 'webkit', 'auto-tablet-dark-fr')).toBe(false);
+  });
+});
+
+describe('the unstable shots', () => {
+  test('every entry is WebKit and names an issue; none is listed twice', () => {
+    for (const e of UNSTABLE_SHOTS) {
+      expect(e.engine, e.shot).toBe('webkit');
+      expect(e.issue, e.shot).toBeGreaterThan(0);
+    }
+    const shots = UNSTABLE_SHOTS.map(e => e.shot);
+    expect(new Set(shots).size).toBe(shots.length);
   });
 });

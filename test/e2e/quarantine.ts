@@ -2,6 +2,7 @@
 // Pattern: quarantine (Fowler, "Eradicating Non-Determinism in Tests"), kept in one registry so it is countable; ADR 0066, spec 39.
 // A `fails` entry is run and expected to fail, so a pass breaks the build until the entry is deleted; a `flaky` entry is not run.
 // A test that fails by running out of its time is `flaky`: Playwright counts a timeout as neither a failure nor the expected one, so a `fails` entry that times out breaks the build.
+// UNSTABLE_SHOTS is the other list: the WebKit screenshots of the tabs matrix (visual-webkit) that do not hold an exact match, left out with an issue and never given a tolerance (ADR 0066, #584).
 // Must not: hold a Chromium entry, or an entry with no issue (test/unit/quarantine.test.ts checks both); no spec file carries an engine conditional, this list does.
 
 export type Quarantined = {
@@ -135,4 +136,22 @@ export const quarantinedFor = (
       e.file === file &&
       e.title === title &&
       (e.project === undefined || e.project === project),
+  );
+
+/** a WebKit screenshot of the tabs matrix left out because it does not hold an exact match (ADR 0066); it is never given a tolerance instead */
+export type UnstableShot = {
+  engine: 'webkit';
+  /** the shot's file name without `.png` ('auto-tablet-dark-fr'), or a prefix ending in `*` ('auto-*') for a group */
+  shot: string;
+  /** the issue that tracks it: "WebKit visual: <tab> does not hold an exact match" */
+  issue: number;
+};
+
+// Empty until the stability run (`--repeat-each=20 --retries=0 --workers=2` in the image) names a shot that differs between repetitions; an entry is added from that run's result, never ahead of it.
+export const UNSTABLE_SHOTS: ReadonlyArray<UnstableShot> = [];
+
+/** whether this engine's screenshot of this name (file name without `.png`) is left out: an exact name, or a listed prefix ending in `*` */
+export const isUnstableShot = (list: readonly UnstableShot[], engine: string, shot: string): boolean =>
+  list.some(
+    e => e.engine === engine && (e.shot.endsWith('*') ? shot.startsWith(e.shot.slice(0, -1)) : e.shot === shot),
   );
