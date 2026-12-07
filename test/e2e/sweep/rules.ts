@@ -2,7 +2,11 @@
 // Pattern: Specification (Evans and Fowler, Domain-Driven Design; Fowler, "Specifications"): one rule per kind of garbage, each named in its finding, run in the order of `RULES`;
 // the collector (collect.ts) is its Humble Object (Meszaros, xUnit Test Patterns), so a rule is proven here with literal data and no browser.
 // The rules are negative: they say what must never show, not what a pane should say (that is each feature's own test). A finding is `{scenario, tab, language, rule, text, element}`.
+// The catalogs come from src/core/i18n/en.ts and fr.ts, plain objects that import only a type: nothing in them touches the DOM at load, so Playwright and Vitest both read them here and no word list is kept.
 // Must not: import Playwright or touch a page, read a clock, or weaken a rule to quiet a finding (a text a rule reports wrongly goes in `ALLOWED` with its reason; a real one is filed and goes in `KNOWN` with its issue).
+
+import {en} from '../../../src/core/i18n/en.ts';
+import {fr} from '../../../src/core/i18n/fr.ts';
 
 /** What the collector read from one pane or the header: the visible texts, each with its nearest custom element, and the visible cards. */
 export type Collected = {
@@ -38,7 +42,52 @@ export const notAValue: Rule = {
       .map(t => ({rule: 'not-a-value', text: t.text, element: t.element})),
 };
 
-export const RULES: Rule[] = [notAValue];
+/** A message key shown as it is: the text, trimmed, is a key of the English catalog (`automations.verb.turn_on`), so a lookup went unanswered. */
+export const rawKey: Rule = {
+  name: 'raw-key',
+  check: c =>
+    c.texts
+      .filter(t => Object.hasOwn(en, t.text.trim()))
+      .map(t => ({rule: 'raw-key', text: t.text.trim(), element: t.element})),
+};
+
+/** A visible box with nothing in it: a card at least 40 by 40 with no visible text and no drawing. Its finding has no text, and the card's tag as its element. */
+export const emptyCard: Rule = {
+  name: 'empty-card',
+  check: c =>
+    c.cards
+      .filter(card => card.width >= 40 && card.height >= 40 && !card.hasText && !card.hasDrawing)
+      .map(card => ({rule: 'empty-card', text: '', element: card.element})),
+};
+
+// The English entries that can show on a French screen as they are: no ICU parameter (a message with `{count, plural, …}` never equals a rendered text), three characters at least with a letter in them,
+// and not the French catalog's own value for the same key. A text that is also the French value of any key (a unit, "Auto") is the same word in both languages and is never reported.
+const frenchTexts = new Set<string>(Object.values(fr));
+const englishWords = new Set<string>(
+  (Object.keys(en) as Array<keyof typeof en>)
+    .filter(k => {
+      const value = en[k];
+      return !value.includes('{') && value.length >= 3 && /\p{L}/u.test(value) && value !== fr[k];
+    })
+    .map(k => en[k])
+    .filter(value => !frenchTexts.has(value)),
+);
+
+/**
+ * In French only: a text that is, whole and trimmed and in the case it was read, an English catalog entry the French catalog words otherwise.
+ * The case is the text node's: the panel capitalises through CSS, so "auto" in a sentence is no match for "Auto".
+ */
+export const englishInFrench: Rule = {
+  name: 'english-in-french',
+  check: (c, ctx) =>
+    ctx.language !== 'fr'
+      ? []
+      : c.texts
+          .filter(t => englishWords.has(t.text.trim()))
+          .map(t => ({rule: 'english-in-french', text: t.text.trim(), element: t.element})),
+};
+
+export const RULES: Rule[] = [notAValue, rawKey, emptyCard, englishInFrench];
 
 /** What the sweep found on its first run, each with the issue that tracks it. A finding that no longer occurs fails the run until its line is deleted. */
 export const KNOWN: Known[] = [];

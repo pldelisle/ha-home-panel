@@ -2,7 +2,18 @@
 // Pattern: example-based tests of pure functions (Meszaros, xUnit Test Patterns); each rule is a Specification (Evans and Fowler) with its own cases.
 // Must not: open a page; the collector is a humble object proven by the sweep itself.
 import {describe, expect, test} from 'vitest';
-import {judge, notAValue, runRules, table, type Collected, type Finding, type Rule} from '../e2e/sweep/rules.ts';
+import {
+  emptyCard,
+  englishInFrench,
+  judge,
+  notAValue,
+  rawKey,
+  runRules,
+  table,
+  type Collected,
+  type Finding,
+  type Rule,
+} from '../e2e/sweep/rules.ts';
 
 const collected = (...texts: string[]): Collected => ({
   texts: texts.map(text => ({text, element: 'hp-tile'})),
@@ -42,6 +53,86 @@ describe('notAValue', () => {
     expect(notAValue.check({texts: [{text: 'NaN°', element: 'hp-climate-tile'}], cards: []}, {language: 'fr'})).toEqual(
       [{rule: 'not-a-value', text: 'NaN°', element: 'hp-climate-tile'}],
     );
+  });
+});
+
+describe('rawKey', () => {
+  test.each(['automations.domain.climate', '  common.dismiss  ', 'home.title'])('reports "%s"', text => {
+    expect(found(rawKey, text)).toEqual([text.trim()]);
+  });
+
+  test.each(['Turn on', 'Saved. Done.', 'common.dismissed', 'see common.dismiss', 'example.com', ''])(
+    'does not report "%s"',
+    text => {
+      expect(found(rawKey, text)).toEqual([]);
+    },
+  );
+
+  test('names itself, the text as it was read and the element it sits in', () => {
+    expect(rawKey.check({texts: [{text: 'home.title', element: 'hp-tile'}], cards: []}, {language: 'en'})).toEqual([
+      {rule: 'raw-key', text: 'home.title', element: 'hp-tile'},
+    ]);
+  });
+});
+
+describe('emptyCard', () => {
+  const card = (over: Partial<Collected['cards'][number]> = {}): Collected => ({
+    texts: [],
+    cards: [{element: 'hp-water-card', width: 200, height: 120, hasText: false, hasDrawing: false, ...over}],
+  });
+  const reported = (c: Collected) => emptyCard.check(c, {language: 'en'});
+
+  test('reports a 200 by 120 card with no text and no drawing, with no text and the card as its element', () => {
+    expect(reported(card())).toEqual([{rule: 'empty-card', text: '', element: 'hp-water-card'}]);
+  });
+
+  test('does not report the same card with a drawing, or with a text', () => {
+    expect(reported(card({hasDrawing: true}))).toEqual([]);
+    expect(reported(card({hasText: true}))).toEqual([]);
+  });
+
+  test.each([
+    {width: 20, height: 20},
+    {width: 39, height: 120},
+    {width: 200, height: 39},
+  ])('does not report a card of %o: too small to be a box', size => {
+    expect(reported(card(size))).toEqual([]);
+  });
+
+  test('reports a card of exactly 40 by 40', () => {
+    expect(reported(card({width: 40, height: 40}))).toHaveLength(1);
+  });
+});
+
+describe('englishInFrench', () => {
+  const inFrench = (...texts: string[]) =>
+    englishInFrench.check(collected(...texts), {language: 'fr'}).map(f => f.text);
+
+  test('reports an English catalog entry the French catalog words otherwise', () => {
+    expect(inFrench('Unavailable')).toEqual(['Unavailable']);
+    expect(inFrench('  Dismiss ')).toEqual(['Dismiss']);
+  });
+
+  test('does not report the French word, a word identical in both catalogs, or a name', () => {
+    expect(inFrench('Fermer', 'Auto', 'Cuisine', 'Salon')).toEqual([]);
+  });
+
+  test('does not report an entry with a parameter, one under three characters or one with no letter', () => {
+    expect(inFrench("Didn't work: {reason}", '{n}° inside', '1', '°')).toEqual([]);
+  });
+
+  test('compares the text as it is: a case that is no entry is not reported', () => {
+    expect(inFrench('DISMISS', 'dismiss')).toEqual([]);
+  });
+
+  test('reports nothing in English', () => {
+    expect(englishInFrench.check(collected('Unavailable', 'Dismiss'), {language: 'en'})).toEqual([]);
+  });
+
+  test('names itself, the text and the element it sits in', () => {
+    expect(
+      englishInFrench.check({texts: [{text: 'Dismiss', element: 'hp-toast'}], cards: []}, {language: 'fr'}),
+    ).toEqual([{rule: 'english-in-french', text: 'Dismiss', element: 'hp-toast'}]);
   });
 });
 
