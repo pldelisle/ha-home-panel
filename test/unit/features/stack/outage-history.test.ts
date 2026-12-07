@@ -59,6 +59,14 @@ test('asks the scope sensor’s history from a day before its last change, minim
   expect(host.requestUpdate).toHaveBeenCalledTimes(1);
 });
 
+test('a reply the recorder wrote before the change that made the ask ends the span at that change, from the state the panel holds', async () => {
+  // the scope left Problem 18 minutes ago, but the recorder's reply still ends at Problem
+  const {controller} = setup(() => Promise.resolve({[ID]: [point(40, '0'), point(30, '4')]}));
+  controller.hostConnected();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(controller.outages).toEqual([{from: NOW - 30 * MIN, to: NOW - 18 * MIN}]);
+});
+
 test('asks once per state change: an update with the same change asks nothing, a new change asks again', async () => {
   const {history, store, controller} = setup(() => Promise.resolve({[ID]: [point(5, '4')]}));
   controller.hostConnected();
@@ -119,6 +127,19 @@ test('a reply that arrives after a newer change is let go', async () => {
   replies[1]({[ID]: [point(30, '4'), point(10, '0')]});
   await vi.advanceTimersByTimeAsync(0);
   expect(controller.outages).toHaveLength(1);
+});
+
+test('a failure that arrives after a newer change is let go: no log, and the newer ask stands', async () => {
+  const replies: ((error: Error) => void)[] = [];
+  const {history, store, controller} = setup(() => new Promise((_, reject) => replies.push(reject)));
+  controller.hostConnected();
+  store.hass = {states: stateOf(1)};
+  controller.hostUpdate();
+  replies[0](new Error('recorder down'));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(console.error).not.toHaveBeenCalled();
+  controller.hostUpdate();
+  expect(history).toHaveBeenCalledTimes(2);
 });
 
 test('a failure is logged and asked again no sooner than a minute later; a stale reply is no failure', async () => {

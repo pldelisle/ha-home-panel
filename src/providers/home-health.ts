@@ -341,7 +341,7 @@ export interface Outage {
 }
 
 /** The rules' number for Problem, the scope sensor's state while the internet is out. */
-const PROBLEM_STATE = String(STATE_BY_NUMBER.indexOf('problem'));
+const PROBLEM_STATE = STATE_BY_NUMBER.indexOf('problem');
 
 /**
  * The spans of `window` the Internet scope sensor's history sat at Problem, in order. A point holds from its change to the next point; the span ends at the first point
@@ -353,7 +353,8 @@ export function internetOutages(points: readonly HistoryPoint[], window: {start:
   const spans: Outage[] = [];
   let open: Outage | null = null;
   for (const point of known) {
-    if (point.state === PROBLEM_STATE) {
+    // a number, as `homeHealth` reads the sensor: `4.0` is Problem as `4` is
+    if (Number(point.state) === PROBLEM_STATE) {
       open ??= {from: Math.max(window.start, point.lastChanged), to: null};
     } else if (open) {
       open.to = Math.max(window.start, point.lastChanged);

@@ -8,6 +8,7 @@
 import type {ReactiveController, ReactiveControllerHost} from 'lit';
 import {rejectionReason, StaleReply} from '../../core/api.ts';
 import {DAY_MS} from '../../core/figures.ts';
+import type {HistoryPoint} from '../../core/ha.ts';
 import {HISTORY_RETRY_MS, type StatisticsCache} from '../../core/statistics-cache.ts';
 import type {PanelStore} from '../../core/store.ts';
 import {BACK_SHOWN_MS} from './cards.ts';
@@ -50,8 +51,9 @@ export class OutageHistory implements ReactiveController {
   private refresh(): void {
     const {cache, store} = this.deps();
     const id = healthIds(store.config).home_health_internet;
-    const changed = store.hass?.states[id]?.last_changed;
-    if (changed === undefined) return;
+    const current = store.hass?.states[id];
+    const changed = current?.last_changed;
+    if (current === undefined || changed === undefined) return;
     const key = `${store.generation} ${id} ${changed}`;
     const now = Date.now();
     const at = Date.parse(changed);
@@ -63,7 +65,9 @@ export class OutageHistory implements ReactiveController {
       points => {
         // another change (or the host leaving) came meanwhile: its reply is the one that counts
         if (this.asked !== key) return;
-        this.outages = internetOutages(points[id] ?? [], {start, end: Date.now()});
+        // the recorder may not have written the change that made this ask yet: the state the panel holds is its last point
+        const last: HistoryPoint = {state: current.state, lastChanged: at, lastUpdated: at};
+        this.outages = internetOutages([...(points[id] ?? []), last], {start, end: Math.max(Date.now(), at + 1)});
         this.host.requestUpdate();
       },
       (error: unknown) => {

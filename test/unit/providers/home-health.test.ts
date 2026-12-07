@@ -130,6 +130,10 @@ describe('internetOutages', () => {
     ]);
   });
 
+  test('the state is read as a number, as the scope sensor is: `4.0` is Problem', () => {
+    expect(internetOutages([at(0, '4.0'), at(12, '0.0')], window)).toEqual([{from: T0, to: T0 + 12 * MIN}]);
+  });
+
   test('a point after the window’s end is not read, and no point is no outage', () => {
     expect(internetOutages([at(90, '4')], window)).toEqual([]);
     expect(internetOutages([], window)).toEqual([]);
