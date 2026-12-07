@@ -146,6 +146,7 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'car.sessions.date',
   'car.departure.line',
   // the same word in both languages: the areas Internet and DNS
+  'live.upkeep.updateLine',
   'live.check.health.internet',
   'live.check.health.dns',
   'automations.domain.script',
@@ -202,6 +203,7 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'devices.valve.position',
   'devices.timer.action.pause',
   'devices.alarm.code',
+  'houseSettings.section.upkeep',
   'houseSettings.group.hilo',
   'houseSettings.group.hydroQuebec',
   'houseSettings.rooms.item.climate.label',

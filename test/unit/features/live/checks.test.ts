@@ -28,6 +28,9 @@ import {
   sensorOffline,
   thermostatsNotReporting,
   tirePressureLow,
+  upkeepBackup,
+  upkeepRepairs,
+  upkeepUpdates,
   unifiDeviceOffline,
   wallboxOffline,
   weatherWarnings,
@@ -39,6 +42,8 @@ import type {HeatPumpInputs} from '../../../../src/providers/heat-pump.ts';
 import type {HydroQuebecInputs} from '../../../../src/providers/hydro-quebec.ts';
 import type {HealthInputs, HealthIssue, HealthState, ScopeKey} from '../../../../src/providers/home-health.ts';
 import type {InfraAlert} from '../../../../src/providers/infra-monitoring.ts';
+import type {RepairIssue} from '../../../../src/core/api.ts';
+import {DAY_MS, HOUR_MS} from '../../../../src/core/figures.ts';
 import type {UnifiDevice} from '../../../../src/providers/unifi-network.ts';
 import type {SensorInputs} from '../../../../src/providers/door-motion.ts';
 import {FULL_CFG} from '../../../e2e/houses.ts';
@@ -440,7 +445,7 @@ describe('the security digest', () => {
 });
 
 describe('the chain', () => {
-  test('is the alarm first, then a wet leak sensor, then the fourteen rules in the legacy order, then the network’s five, then the monitoring’s two', () => {
+  test('is the alarm first, then a wet leak sensor, then the fourteen rules in the legacy order, then the network’s five, then the monitoring’s two, then Upkeep’s three', () => {
     expect(CHECKS.map(check => check.key)).toEqual([
       'alarmTriggered',
       'leakWet',
@@ -465,6 +470,9 @@ describe('the chain', () => {
       'unifiDeviceOffline',
       'infraAlerts',
       'securityDigest',
+      'upkeepRepairs',
+      'upkeepUpdates',
+      'upkeepBackup',
     ]);
   });
 
@@ -821,5 +829,163 @@ describe('a UniFi device that is offline, without the bridge', () => {
     };
     expect(run(unifiDeviceOffline, inputs)?.items).toHaveLength(1);
     expect(run(unifiDeviceOffline, {...unifi(device({})), health: null})?.items).toHaveLength(1);
+  });
+});
+
+describe('upkeep (spec 49)', () => {
+  const admin = readLive(fullHouse.states, registriesOf(fullHouse), store.config, store.names, NOW, {
+    repairs: [],
+    admin: true,
+  });
+  const upkeep = admin.upkeep!;
+  const only = (over: Partial<NonNullable<LiveInputs['upkeep']>>): Partial<LiveInputs> => ({
+    upkeep: {...upkeep, ...over},
+  });
+  const repair = (over: Partial<RepairIssue> = {}): RepairIssue => ({
+    domain: 'demo',
+    id: 'old_setting',
+    severity: 'warning',
+    created: NOW - 3 * DAY_MS,
+    ...over,
+  });
+  const update = (title: string, version: string | null = '1.0') => ({
+    id: `update.${title}`,
+    title,
+    version,
+    installing: false,
+  });
+
+  test('the full house as an admin says Home Assistant and the backups are up to date, and the gateway’s firmware that is on does not count', () => {
+    expect(fullHouse.states['update.gateway_firmware'].state).toBe('on');
+    expect(runChecks(admin, deps)).toEqual({
+      items: [],
+      clear: [
+        'Car locked',
+        'Doors closed',
+        'Internet OK',
+        'DNS OK',
+        'Network OK',
+        'Ad blocking OK',
+        'Home Assistant up to date',
+        'Backups up to date',
+      ],
+    });
+    expect(runChecks(admin, frDeps).clear.slice(-2)).toEqual(['Home Assistant à jour', 'Sauvegardes à jour']);
+  });
+
+  test('a person who is not an admin sees none of the three, and the house read with no extra is not an admin’s', () => {
+    for (const check of [upkeepRepairs, upkeepUpdates, upkeepBackup]) {
+      expect(run(check, only({admin: false, repairs: [repair()]})), check.key).toBeNull();
+      expect(check.run(house, deps), check.key).toBeNull();
+    }
+    expect(house.upkeep?.admin).toBe(false);
+  });
+
+  test('a house with upkeep off, or with none of it, says nothing', () => {
+    for (const check of [upkeepRepairs, upkeepUpdates, upkeepBackup])
+      expect(run(check, {upkeep: null}), check.key).toBeNull();
+    expect(run(upkeepRepairs, only({repairs: null}))).toBeNull();
+    expect(run(upkeepUpdates, only({updates: null}))).toBeNull();
+    expect(run(upkeepBackup, only({backup: null}))).toBeNull();
+  });
+
+  describe('repairs', () => {
+    test('none says nothing, not even a phrase', () => {
+      expect(run(upkeepRepairs, only({repairs: []}))).toEqual({});
+    });
+
+    test('are one amber item with their number and how long the oldest has waited', () => {
+      const item = run(
+        upkeepRepairs,
+        only({repairs: [repair(), repair({id: 'b', created: NOW - 10 * HOUR_MS})]}),
+      )?.item;
+      expect(item).toMatchObject({level: 'warn', key: 'upkeep:repairs', title: '2 repairs waiting'});
+      expect(item?.line).toMatch(/^Waiting since /);
+    });
+
+    test('one is "1 repair waiting", its age in hours or minutes, and red when one is critical', () => {
+      expect(run(upkeepRepairs, only({repairs: [repair({created: NOW - 5 * HOUR_MS})]}))?.item).toMatchObject({
+        level: 'warn',
+        title: '1 repair waiting',
+        line: 'Waiting for 5 h',
+      });
+      expect(run(upkeepRepairs, only({repairs: [repair({created: NOW - 5 * 60_000})]}))?.item?.line).toBe(
+        'Waiting for 5 min',
+      );
+      expect(run(upkeepRepairs, only({repairs: [repair({created: NOW})]}))?.item?.line).toBe('Raised just now');
+      expect(
+        run(upkeepRepairs, only({repairs: [repair(), repair({id: 'c', severity: 'critical'})]}))?.item?.level,
+      ).toBe('crit');
+      expect(run(upkeepRepairs, only({repairs: [repair({severity: 'error'})]}))?.item?.level).toBe('warn');
+    });
+
+    test('with no date at all the line points to Settings, and it is French in French', () => {
+      expect(run(upkeepRepairs, only({repairs: [repair({created: 0})]}))?.item?.line).toBe('In Settings, Repairs');
+      expect(run(upkeepRepairs, only({repairs: [repair(), repair({id: 'b'})]}), frDeps)?.item?.title).toBe(
+        '2 réparations en attente',
+      );
+    });
+  });
+
+  describe('updates', () => {
+    test('none waiting says Home Assistant is up to date', () => {
+      expect(run(upkeepUpdates, only({updates: []}))).toEqual({clear: 'Home Assistant up to date'});
+    });
+
+    test('are one amber item naming up to three with their versions', () => {
+      expect(
+        run(upkeepUpdates, only({updates: [update('Core', '2026.12.1'), update('Studio Code Server', null)]})),
+      ).toEqual({
+        item: {
+          level: 'warn',
+          key: 'upkeep:updates',
+          title: '2 updates to install',
+          line: 'Core 2026.12.1, Studio Code Server',
+        },
+      });
+      expect(run(upkeepUpdates, only({updates: [update('A')]}))?.item?.title).toBe('1 update to install');
+    });
+
+    test('four read "A, B, C, 1 more"', () => {
+      const four = [update('A'), update('B'), update('C'), update('D')];
+      expect(run(upkeepUpdates, only({updates: four}))?.item?.line).toBe('A 1.0, B 1.0, C 1.0, 1 more');
+      expect(run(upkeepUpdates, only({updates: four}), frDeps)?.item?.title).toBe('4 mises à jour à installer');
+    });
+  });
+
+  describe('backup', () => {
+    const backup = (over: Partial<NonNullable<typeof upkeep.backup>> = {}) => ({
+      lastSuccess: NOW - 20 * HOUR_MS,
+      lastAttempt: NOW - 20 * HOUR_MS,
+      next: NOW + 10 * HOUR_MS,
+      running: false,
+      ...over,
+    });
+
+    test('on time says the backups are up to date, and a house with no automatic backup says nothing', () => {
+      expect(run(upkeepBackup, only({backup: backup()}))).toEqual({clear: 'Backups up to date'});
+      expect(run(upkeepBackup, only({backup: backup({lastSuccess: null, lastAttempt: null, next: null})}))).toEqual({});
+    });
+
+    test('a week without a success is one amber item with when the last good one was', () => {
+      const old = NOW - 9 * DAY_MS;
+      const item = run(
+        upkeepBackup,
+        only({backup: backup({lastSuccess: old, lastAttempt: old, next: NOW - 4 * HOUR_MS})}),
+      )?.item;
+      expect(item).toMatchObject({level: 'warn', key: 'upkeep:backup', title: 'Backup overdue'});
+      expect(item?.line).toMatch(/^Last good backup on /);
+    });
+
+    test('a failed last attempt says so, with the last good one in hours, or that none has succeeded', () => {
+      const failed = run(upkeepBackup, only({backup: backup({lastAttempt: NOW - 2 * HOUR_MS})}))?.item;
+      expect(failed).toMatchObject({title: 'Last backup failed', line: 'Last good backup 20 h ago'});
+      const never = run(upkeepBackup, only({backup: backup({lastSuccess: null, lastAttempt: NOW})}))?.item;
+      expect(never?.line).toBe('No automatic backup has succeeded yet');
+    });
+
+    test('an outage that makes every sensor unavailable reads as no backup set up: no item and no phrase', () => {
+      expect(run(upkeepBackup, only({backup: backup({lastSuccess: null, lastAttempt: null, next: null})}))).toEqual({});
+    });
   });
 });

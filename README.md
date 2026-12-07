@@ -341,6 +341,19 @@ The **Devices** card says how many devices are connected and lists the devices t
           - binary_sensor.energy_gateway_ping
 ```
 
+### Home Assistant's own health
+
+For an admin, the Status checks (behind the attention pill) also say when Home Assistant itself needs a look, and nothing else: **repairs waiting** (red when one is critical; one you ignored in Settings, Repairs does not count), **updates to install** (naming up to three) and **Backup overdue** or **Last backup failed**. When all is well, they say "Home Assistant up to date" and "Backups up to date". Only Home Assistant's own software counts: Home Assistant Core, Operating System, Supervisor, the apps and the Marketplace's projects; a device's firmware never does. A house with no automatic backup set up is told nothing about backups. Nobody who is not an admin sees any of it, and the panel never asks Home Assistant for the repairs for them. The panel switches nothing: it never installs, fixes or backs up.
+
+The panel finds the updates by the integration that made them and the backup by the backup integration's own sensors, so there is nothing to configure; the block below only changes the defaults, and House settings has the same three fields under Home Assistant.
+
+```yaml
+      upkeep:
+        enabled: true # false: no repairs, updates or backup in the Status checks
+        backup_overdue_days: 7 # a backup older than this is overdue (1 to 60)
+        update_platforms: [hassio, marketplace, hacs] # the integrations whose updates are Home Assistant's own
+```
+
 ## Optional: the home health bridge
 
 If you run a [Prometheus](https://prometheus.io) monitoring stack with health rules (`home:scope_state` for each area and `home:attention_age_seconds` for each issue), a Home Assistant package can bring them to the panel as sensors: one for each of Internet, DNS, Pi-hole and UniFi, and one for the issues being watched. It also brings what the panel needs to tell whether the internet works: whether real websites answer over IPv4 and IPv6, the response time to two public targets, the speed now, which internet lines are up and their failover priority (from UnPoller), the last speed test, your plan's speed and the drops of the month. Nothing draws them yet; this is the sensors the Network page will read.
