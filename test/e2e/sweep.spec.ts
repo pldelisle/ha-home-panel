@@ -8,7 +8,7 @@
 import {test, expect, eachShownTab, fontsLoaded, slowerInWebKit, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 import {OUTAGES} from '../houses/outages.mjs';
-import {settled} from './visual/settle';
+import {heldUnseen, settled} from './visual/settle';
 import {collect} from './sweep/collect';
 import {judge, KNOWN, runRules, table, type Collected, type Finding} from './sweep/rules';
 
@@ -22,21 +22,6 @@ const FRENCH_NAMES = {
 };
 
 const SCENARIOS = ['healthy', ...Object.keys(OUTAGES)];
-
-// Whether the panel still holds something laid out but unseen until its saved order or config arrives (each at most a second and a half):
-// Home's grid and a dashboard's grid (`data-unsettled`), the dock, the panes (`data-pending`) and the whole app (`data-config-held`).
-// A held pane is visible to Playwright while its grid is `visibility: hidden`, and two reads of it are equal and nearly empty, so the sweep waits it out
-// first (WebKit, slower, holds it longer). Through every open shadow root, as the collector reads.
-const heldUnseen = (house: House) =>
-  house.page.evaluate(() => {
-    const held = '[data-unsettled], [data-pending], [data-config-held]';
-    const roots: (Document | ShadowRoot)[] = [document];
-    for (let i = 0; i < roots.length; i++) {
-      if (roots[i].querySelector(held)) return true;
-      for (const el of roots[i].querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot);
-    }
-    return false;
-  });
 
 // the pane is read once the page is at rest: nothing held unseen, fonts loaded, flows drawn, animations ended, then two equal reads 250 ms apart (a chart draws after its history arrives)
 async function collectAtRest(
