@@ -572,8 +572,8 @@ describe('the home health areas', () => {
       ['warn', 'health:unifi_web:', 'Network'],
     ]);
     expect(result?.items?.map(item => item.line)).toEqual([
-      "The network equipment can't be checked · Down for 1 min",
-      "The network equipment can't be checked · Down for 1 h",
+      'Network equipment is offline · Down for 1 min',
+      'Network equipment is offline · Down for 1 h',
       "The network controller isn't answering · For 10 min",
     ]);
     expect(result?.clear).toBeUndefined();

@@ -352,7 +352,7 @@ export const fr: Record<MessageKey, string> = {
   'network.issue.internet_both': 'Internet est inaccessible',
   'network.issue.internet_v6': 'Internet est inaccessible en IPv6',
   'network.issue.pihole_api': 'Le blocage des pubs ne répond pas',
-  'network.issue.unifi_devices': 'Impossible de vérifier l’équipement réseau',
+  'network.issue.unifi_devices': 'Un équipement réseau est hors ligne',
   'network.issue.unifi_web': 'La console du réseau ne répond pas',
   'network.issue.wan_down': 'La ligne Internet est coupée',
   'network.issue.coverage': 'Impossible de vérifier {component}',

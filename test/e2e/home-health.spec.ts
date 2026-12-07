@@ -121,7 +121,7 @@ test("7 with the bridge's UniFi area, the rules speak for the equipment: the int
   await issues(house, [{issue: 'unifi_devices', scope: 'UniFi', phase: 'Problem', ageS: 120, component: 'Switch'}]);
   await scope(house, 'unifi', 4);
   const popup = await openPopup(house);
-  await expect(popup).toContainText("The network equipment can't be checked · Down for 2 min");
+  await expect(popup).toContainText('Network equipment is offline · Down for 2 min');
   await expect(popup).not.toContainText('Switch offline');
 });
 
