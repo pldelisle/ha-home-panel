@@ -178,7 +178,7 @@ export function healthIds(config: Pick<ResolvedConfig, 'entities'>): Record<Heal
   >;
 }
 
-/** The sensors that decide `internetState`: the Internet scope and the issues (the state is the rules'), the two web checks, the two line vectors and the response times. The header's stack follows these alone, not the speed or the plan. */
+/** The sensors that decide `internetState`: the Internet scope and the issues (the state is the rules'), the two web checks, the two line vectors and the response times. The header's stack follows these for its internet cards; the last speed test and the plan are `speedPlanIds`, the speed card's. */
 const INTERNET_STATE_KEYS = [
   'home_health_internet',
   'home_health_issues',
