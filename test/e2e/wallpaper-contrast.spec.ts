@@ -326,18 +326,15 @@ const placed = (read: Seen[][]) =>
 
 /**
  * The reading of the page and the photograph that is read against it, taken so that they are of the same page: the text is hidden and the page photographed (in WebKit that takes a few
- * hundred milliseconds), and the page is read again; if anything moved in the meantime (a layout still settling: the Automations timeline, the controls over Home's tiles, a dock that
- * has just grown its names) a text read at one place was photographed at another, and its ratio is false, so both are taken again, five times at most.
+ * hundred milliseconds), and the page is read again; if anything moved in the meantime (a layout still settling: the Automations timeline, a page shifted by the side dock's width as its names
+ * arrive in their face) a text read at one place was photographed at another, and its ratio is false (WebKit read a badge at 1.01:1 that way), so both are taken again, five times at most.
  */
 const photographed = async <T extends Seen[][]>(house: House, read: () => Promise<T>) => {
   for (let attempt = 1; ; attempt++) {
     await settled(house);
     const before = await read();
     const png = await withoutText(house);
-    if (attempt === 5 || placed(before) === placed(await read())) {
-      if (attempt > 1) console.log(`PROBE retried ${attempt} times`);
-      return {read: before, png};
-    }
+    if (attempt === 5 || placed(before) === placed(await read())) return {read: before, png};
   }
 };
 
