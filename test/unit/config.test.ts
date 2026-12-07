@@ -373,3 +373,49 @@ test("network.watch (spec 27): a single id or a list, in the config's order; emp
     resolveConfig({network: {watch: ['device_tracker.printer', 'binary_sensor.gateway_link']}}, {}).network,
   ).toStrictEqual({watch: ['device_tracker.printer', 'binary_sensor.gateway_link']});
 });
+
+test('lights_key: the defaults, a configured set and scenes by time of day, and what is wrong with them', () => {
+  expect(resolveConfig({}).lightsKey).toStrictEqual({
+    bringBack: 'last',
+    lights: [],
+    rememberMs: 86_400_000,
+    scenes: [],
+  });
+  const c = resolveConfig({
+    lights_key: {
+      bring_back: 'set',
+      lights: 'light.a',
+      remember_hours: 6,
+      scenes: [
+        {at: '18:00', scene: 'scene.evening'},
+        {at: '6:30', scene: 'scene.morning'},
+      ],
+    },
+  });
+  expect(c.lightsKey).toStrictEqual({
+    bringBack: 'set',
+    lights: ['light.a'],
+    rememberMs: 6 * 3_600_000,
+    scenes: [
+      {at: 390, scene: 'scene.morning'},
+      {at: 1080, scene: 'scene.evening'},
+    ],
+  });
+  expect(checkConfig({lights_key: {bring_back: 'last', lights: ['light.a'], remember_hours: 168}})).toEqual([]);
+  expect(checkConfig({lights_key: {bring_back: 'always'}})[0]).toMatchObject({
+    key: 'config.notOneOf',
+    values: {options: 'last, set'},
+  });
+  expect(checkConfig({lights_key: {lights: ['switch.a']}})).toHaveLength(1);
+  expect(checkConfig({lights_key: {remember_hours: 0}})).toHaveLength(1);
+  expect(checkConfig({lights_key: {remember_hours: 200}})).toHaveLength(1);
+  expect(checkConfig({lights_key: {scenes: [{at: 'dusk', scene: 'scene.a'}]}})[0]).toMatchObject({
+    key: 'config.notATime',
+  });
+  expect(checkConfig({lights_key: {scenes: [{at: '25:00', scene: 'scene.a'}]}})[0]).toMatchObject({
+    key: 'config.notATime',
+  });
+  expect(checkConfig({lights_key: {scenes: [{at: '18:00', scene: 'light.a'}]}})).toHaveLength(1);
+  // a time that is no time is dropped from what resolves
+  expect(resolveConfig({lights_key: {scenes: [{at: '25:00', scene: 'scene.a'}]}}).lightsKey.scenes).toStrictEqual([]);
+});

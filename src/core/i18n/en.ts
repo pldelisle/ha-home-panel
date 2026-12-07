@@ -2016,6 +2016,10 @@ export const en = {
   // the Lights tab (spec 23, #259): a tile's line, the strip, the room's sheet and its picker
   'lights.lightsOn': '{n, plural, one {# light} other {# lights}} on',
   'lights.allOff': 'All off',
+  'lights.key.backOn': 'Back on',
+  'lights.key.backOnLabel': '{n, plural, one {Turn # light back on} other {Turn # lights back on}}',
+  'lights.key.allOffLabel': '{n, plural, one {Turn off # light} other {Turn off all # lights}}',
+  'lights.key.backOn.done': '{n, plural, one {# light back on} other {# lights back on}}',
   'lights.done': 'Done',
   'lights.otherLights': 'Other lights',
   // the Home pane's Lights tile (src/features/lights/glance.ts, #267)
@@ -2782,6 +2786,25 @@ export const en = {
   'houseSettings.light_links.label': 'Linked lights',
   'houseSettings.light_links.help':
     'Pairs of light cards that move together: one switch or slider reaches both. Left out, each card moves alone.',
+  'houseSettings.lights_key.bring_back.label': 'Back on brings back',
+  'houseSettings.lights_key.bring_back.help':
+    'The lights on when the house last went dark, or always the lights below.',
+  'houseSettings.lights_key.bring_back.option.last': 'Lights on before it went dark',
+  'houseSettings.lights_key.bring_back.option.set': 'Always these lights',
+  'houseSettings.lights_key.lights.label': 'Lights to bring back',
+  'houseSettings.lights_key.lights.help':
+    'Used when the house has no memory of the last evening, or always when chosen above. A group counts as its lights.',
+  'houseSettings.lights_key.remember_hours.label': 'Remember for',
+  'houseSettings.lights_key.remember_hours.help':
+    'How long after the house goes dark Back on still brings the same lights back.',
+  'houseSettings.lights_key.scenes.label': 'Scene by time of day',
+  'houseSettings.lights_key.scenes.help':
+    'Optional. For rooms without Adaptive Lighting only: a scene with a light that Adaptive Lighting runs is skipped. Pick a scene no automation also runs.',
+  'houseSettings.lights_key.scenes.item.at.label': 'From',
+  'houseSettings.lights_key.scenes.item.at.help':
+    "The time of day the scene starts to be used, until the next one's. Past midnight, the last scene of the list still runs.",
+  'houseSettings.lights_key.scenes.item.scene.label': 'Scene',
+  'houseSettings.lights_key.scenes.item.scene.help': 'The scene Back on runs for the rooms without Adaptive Lighting.',
   'houseSettings.devices.hide.label': 'Hide',
   'houseSettings.devices.hide.help':
     'Entity ids or globs, such as fan.*, left out of every room, Home, Security and the Devices tab. Left out, nothing is hidden.',

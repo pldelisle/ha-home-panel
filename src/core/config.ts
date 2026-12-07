@@ -17,6 +17,7 @@ import {
   optional,
   pattern,
   record,
+  size,
   string,
   Struct,
   unknown,
@@ -140,6 +141,9 @@ export const DOOR_SECONDS = {min: 10, max: 120, default: 60} as const;
 /** A time of day as the config writes it, 8:00 or 20:00, with blanks around it allowed: a reminder's `at`, the Morning brief's `sleep_from`. */
 const TIME_OF_DAY = /^\s*\d{1,2}:\d{2}\s*$/;
 
+/** What the Lights key's Back on brings back (spec 51): the lights on when the house last went dark, or always the configured set. */
+export const BRING_BACKS = ['last', 'set'] as const;
+
 // `at` is a time of day, 8:00 or 20:00: the resolver has always read both, and read it trimmed
 const reminder = block({
   at: pattern(string(), TIME_OF_DAY),
@@ -209,6 +213,15 @@ export const panelConfig = block({
   scenes: optional(oneOrList(string())),
   modes: optional(oneOrList(string())),
   adaptive_lighting_areas: optional(dictionary(string())),
+  // the Lights key (spec 51, ADR 0072): which lights Back on brings back, how far back the memory looks, and a scene by time of day for rooms without Adaptive Lighting
+  lights_key: optional(
+    block({
+      bring_back: optional(enums(BRING_BACKS)),
+      lights: optional(oneOrList(pattern(string(), /^light\./))),
+      remember_hours: optional(size(number(), 1, 168)),
+      scenes: optional(oneOrList(block({at: pattern(string(), TIME_OF_DAY), scene: pattern(string(), /^scene\./)}))),
+    }),
+  ),
   split_light_areas: optional(oneOrList(string())),
   light_links: optional(oneOrList(lightLink)),
   idle_stack: optional(
@@ -323,6 +336,8 @@ export interface ResolvedConfig {
   lightLinks: LightLink[];
   splitLightAreas: string[];
   alAreas: Record<string, string>;
+  /** The Lights key (spec 51): what Back on brings back, how far back the memory looks, and the time-of-day scenes for rooms without Adaptive Lighting. */
+  lightsKey: {bringBack: 'last' | 'set'; lights: string[]; rememberMs: number; scenes: {at: number; scene: string}[]};
   /** null when there is no house picture. Both are set when it is not null (one falls back to the other). */
   house: {day: string | null; night: string | null} | null;
   /** Whether the house picture is also the wallpaper (`house`, the default) or the config turned that off (`none`); the picture stays on the Home card either way. */
@@ -513,7 +528,9 @@ function problemOf(failure: Failure): ProblemAt {
             ? YEAR_STARTS.join(', ')
             : /^review\.figures(\[\d+\])?\.how$/.test(pathOf(at))
               ? FIGURE_HOWS.join(', ')
-              : ROOM_ICONS.join(', '),
+              : pathOf(at) === 'lights_key.bring_back'
+                ? BRING_BACKS.join(', ')
+                : ROOM_ICONS.join(', '),
     });
   if (failure.type === 'enums') return problemAt(at, 'config.wrongType', {expected: 'text', got: kindOf(value)});
   if (failure.type === 'pair') return problemAt(at, 'config.notAPair');
@@ -540,6 +557,13 @@ function findProblems(raw: Record<string, unknown>): ProblemAt[] {
   const sleepFrom = isRecord(raw.morning_brief) ? raw.morning_brief.sleep_from : undefined;
   if (typeof sleepFrom === 'string' && TIME_OF_DAY.test(sleepFrom) && decimalHour(sleepFrom) === null)
     problems.push(problemAt(['morning_brief', 'sleep_from'], 'config.notATime', {got: sleepFrom}));
+  // a time-of-day scene whose `at` the pattern lets through that is no time of day
+  const keyScenes = isRecord(raw.lights_key) ? asList(raw.lights_key.scenes) : [];
+  keyScenes.forEach((entry, i) => {
+    const at = isRecord(entry) ? entry.at : undefined;
+    if (typeof at === 'string' && TIME_OF_DAY.test(at) && decimalHour(at) === null)
+      problems.push(problemAt(['lights_key', 'scenes', i, 'at'], 'config.notATime', {got: at}));
+  });
   // the entity keys are a list of names, not a schema: both spellings are accepted, nothing else
   if (isRecord(raw.entities))
     for (const key of Object.keys(raw.entities))
@@ -803,6 +827,17 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
     ),
     splitLightAreas: asList(cfg.split_light_areas), // HA areas whose light groups each get their own tile
     alAreas: {...cfg.adaptive_lighting_areas},
+    lightsKey: {
+      bringBack: cfg.lights_key?.bring_back ?? 'last',
+      lights: asList(cfg.lights_key?.lights),
+      rememberMs: (cfg.lights_key?.remember_hours ?? 24) * 3_600_000,
+      scenes: asList(cfg.lights_key?.scenes)
+        .flatMap(({at, scene}) => {
+          const hour = decimalHour(at);
+          return hour === null ? [] : [{at: Math.round(hour * 60), scene}];
+        })
+        .sort((a, b) => a.at - b.at),
+    },
     house: house && house.day ? house : null,
     wallpaper: cfg.wallpaper === 'none' ? 'none' : 'house',
     anomalyNotes: cfg.anomaly_notes !== false,

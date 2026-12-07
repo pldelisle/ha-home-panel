@@ -2,7 +2,8 @@
 // Pattern: Command (Gamma et al.), the data half (ADR 0023): the kit's `CommandRunner.runAll` is the invoker. The rules are the legacy `lightCmd`
 // and `linkTo`, one function per intent, whose copies go with the sheet (#262). The legacy commands hold no value while Home Assistant answers,
 // so these carry no `holds` either: a tap still waits for the reply, and the timing stays the legacy panel's.
-// Must not: send a call, read the clock, `hass` or the DOM (a tile carries its state and mode), write the system data (the pane's controller does).
+// Must not: send a call, read the clock, `hass` or the DOM (a tile carries its state and mode), write the system data (the pane's controller does),
+// and Back on never sends a brightness, a colour, a transition, a `switch` or an `adaptive_lighting` call (ADR 0072).
 import type {Command} from '../../core/commands.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
 import type {Hs} from './colour.ts';
@@ -35,6 +36,37 @@ const litOf = (pair: readonly CommandTile[]) => pair.flatMap(x => x.state.on);
 export function allOff(tiles: readonly CommandTile[]): Command[] {
   const lit = litOf(tiles);
   return lit.length ? [call('light', 'turn_off', {entity_id: lit})] : [];
+}
+
+/** What Back on is given (`BringBack` in `bring-back.ts`): the lights to turn on, and the time-of-day scene in force. */
+export interface BackOn {
+  lights: readonly string[];
+  scene: {id: string; lights: readonly string[]} | null;
+}
+
+/**
+ * Back on (spec 51, ADR 0072): the time-of-day scene where it may run, then one bare `light.turn_on` per Adaptive Lighting switch and one for the lights
+ * with none; nothing else. A scene runs only when every light it names is in a tile with no switch and one of them is to come back; its lights then leave the rest.
+ */
+export function lightsOn(tiles: readonly CommandTile[], back: BackOn): Command[] {
+  const switchOf = new Map(tiles.flatMap(t => t.ids.map(id => [id, t.al] as const)));
+  const {scene} = back;
+  const runs =
+    !!scene?.lights.length &&
+    scene.lights.every(id => switchOf.has(id) && switchOf.get(id) === null) &&
+    scene.lights.some(id => back.lights.includes(id));
+  const rest = back.lights.filter(id => switchOf.has(id) && !(runs && scene.lights.includes(id)));
+  const groups = new Map<string | null, string[]>();
+  for (const id of rest) groups.set(switchOf.get(id)!, [...(groups.get(switchOf.get(id)!) ?? []), id]);
+  const switches = [...groups.keys()].filter((k): k is string => k !== null).sort();
+  const lights = [...switches, ...(groups.has(null) ? [null] : [])].map(k =>
+    call('light', 'turn_on', {entity_id: groups.get(k)!}),
+  );
+  const commands = [...(runs ? [call('scene', 'turn_on', {entity_id: scene.id})] : []), ...lights];
+  const n = back.lights.filter(id => switchOf.has(id)).length;
+  return commands.length
+    ? [...commands.slice(0, -1), {...commands[commands.length - 1], done: {key: 'lights.key.backOn.done', values: {n}}}]
+    : [];
 }
 
 /** A bulb's chip: `light.toggle`. */
