@@ -12,11 +12,11 @@ import {settled} from './visual/settle';
 import {collect} from './sweep/collect';
 import {judge, KNOWN, runRules, table, type Collected, type Finding} from './sweep/rules';
 
-// The full house's own English names for four things its households would name in French: the garage door, the sun and the two network devices. They are values of the house, not catalog texts, so the French run
+// The full house's own English names for three things its households would name in French: the garage door and the two network devices. They are values of the house, not catalog texts, so the French run
 // gives them a French name through the public `names:` seam (a French-speaking household's own block), as it gives the areas theirs (`frenchAreas`): then an English word on a French screen is the panel's.
+// The sun has no entry: its word in a flow ("Sun", "Soleil") is the panel's own catalog entry, so the sweep is what notices if it goes back to English.
 const FRENCH_NAMES = {
   'Garage door': {fr: 'Porte de garage'},
-  Sun: {fr: 'Soleil'},
   Gateway: {fr: 'Passerelle'},
   Switch: {fr: 'Commutateur'},
 };

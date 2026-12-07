@@ -30,7 +30,7 @@ export interface Sentence {
 
 type Config = Record<string, unknown>;
 
-/** The domains the panel has a word for, the legacy AU_DOMAIN. */
+/** The domains the panel has a word for, the legacy AU_DOMAIN, and the sun, which takes the word of its own trigger and condition. */
 const DOMAINS = {
   climate: 'automations.domain.climate',
   light: 'automations.domain.light',
