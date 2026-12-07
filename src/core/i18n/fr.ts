@@ -401,6 +401,12 @@ export const fr: Record<MessageKey, string> = {
     '{kind, select, now {à l’instant} minutes {il y a {n}\u00a0min} hours {il y a {n}\u00a0h} other {{date}}}',
   'network.internet.drops': 'Coupures',
   'network.internet.dropsMonth': '{n, plural, =0 {Aucune ce mois-ci} one {# ce mois-ci} other {# ce mois-ci}}',
+  // la carte DNS (spec 27, Réseau 12) : la part des recherches que le bloqueur de publicités a arrêtées sur 24 heures glissantes et la vitesse de réponse du DNS
+  'network.item.dns': 'DNS',
+  'network.dns.blocked': 'Recherches bloquées, dernières 24\u00a0heures',
+  'network.dns.blockedValue': '{n}\u00a0%',
+  'network.dns.response': 'Temps de réponse',
+  'network.dns.unknown': 'Impossible de vérifier pour le moment',
   'nav.more': 'Plus',
   'auto.short': 'Routines',
   'nav.sections': 'Sections',
@@ -3172,6 +3178,12 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.entities.network_drops_month.label': "Coupures d'Internet ce mois-ci",
   'houseSettings.entities.network_drops_month.help':
     "Le capteur du pont de santé de la maison pour le nombre de coupures d'Internet des 30 derniers jours. La valeur par défaut est sensor.network_drops_month.",
+  'houseSettings.entities.network_dns_response.label': 'Temps de réponse du DNS',
+  'houseSettings.entities.network_dns_response.help':
+    'Le capteur du pont de santé de la maison pour le temps que met le DNS à répondre, en millisecondes. La valeur par défaut est sensor.network_dns_response.',
+  'houseSettings.entities.network_dns_blocked.label': 'Recherches DNS bloquées',
+  'houseSettings.entities.network_dns_blocked.help':
+    'Le capteur du pont de santé de la maison pour la part des recherches DNS que le bloqueur de publicités a arrêtées au cours des dernières 24 heures, en pourcentage. La valeur par défaut est sensor.network_dns_blocked.',
   // l'onglet Bilan (spec 45, Review 7)
   'review.title': 'Bilan',
   'review.monthYear': '{month} {year}',

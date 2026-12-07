@@ -16,7 +16,7 @@
 # The scope's number is the rules' order: 0 Healthy, 1 Checking, 2 Warning, 3 Unknown, 4 Problem. Recovering and Maintenance
 # are read from the issues' `phase` label, never from the number.
 # A scope the rules lack has no series: its sensor stays `unknown`, and the panel leaves it out when no issue names it.
-# The internet's sensors below the rules are plain metrics; a series that is gone gives an `unknown` sensor, never a 0.
+# The internet's and DNS's sensors below the rules are plain metrics; a series that is gone gives an `unknown` sensor, never a 0.
 
 rest:
   # home:scope_state, one sensor for each of the four areas the panel shows
@@ -248,6 +248,35 @@ rest:
         unique_id: network_drops_month
         value_template: >-
           {{ value_json.data.result[0].value[1] | float(0) | round(0) | int if value_json.data.result else none }}
+
+  # DNS: how long it takes to answer, in milliseconds (the mean of the DNS probes that succeeded, over IPv4 and IPv6; a probe that failed has no time)
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: 1000 * avg(probe_duration_seconds{job="blackbox-dns"} and on(instance) (probe_success{job="blackbox-dns"} == 1)) and on() (up{job="blackbox-dns"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network DNS response
+        unique_id: network_dns_response
+        unit_of_measurement: ms
+        state_class: measurement
+        value_template: >-
+          {{ value_json.data.result[0].value[1] | float(none) if value_json.data.result else none }}
+
+  # DNS: the share of lookups the ad blocker stopped, in percent. It is a rolling 24 hours, not "today since midnight": that is how Pi-hole counts it,
+  # and the panel words it that way ("in the last 24 hours"). The `job` is `pihole`, the usual name of the ad blocker's exporter: change it to yours if it differs.
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: max(pihole_summary_queries_percent_blocked) and on() (up{job="pihole"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network DNS blocked
+        unique_id: network_dns_blocked
+        unit_of_measurement: '%'
+        state_class: measurement
+        value_template: >-
+          {{ value_json.data.result[0].value[1] | float(none) if value_json.data.result else none }}
 
 # The sensors that carry a vector in `result` are kept out of the recorder
 recorder:

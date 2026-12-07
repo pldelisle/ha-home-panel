@@ -95,6 +95,7 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'network.item.internet',
   'network.internet.testAt',
   'auto.short',
+  'network.item.dns',
   'nav.sections',
   'settings.theme.auto',
   'settings.theme.autoState',

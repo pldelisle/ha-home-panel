@@ -1,6 +1,7 @@
 // networkModel: the network in (the UniFi integration's and the health bridge's), the strings, figures and tones the Network bar, its health tiles, its Wi-Fi tiles, its access point tiles, its equipment cards, its map and its Devices card place out; switchSheetModel: the same for one switch's or gateway's sheet of ports.
 // Pattern: a pure view-model function, a humble object's other half (Meszaros, Fowler): it reads no clock (`deps.now` is the instant), no `hass` and no store, words every message through `deps.t` and every number through `deps.fmt`.
 // The Internet card's block is null for a house with no sign of the internet (no bridge sensor and no line latency), and each line of it is absent when its input is, so the element never meets a block the model does not word.
+// The DNS card's block is null for a house with neither of the bridge's DNS sensors; with one, the other's line is absent, and with both unreadable the card says it can't check.
 // Must not: import the DOM, Lit or the shell, read the clock, or hold text the household reads (a catalog key says it).
 import type {MessageKey} from '../../core/i18n/en.ts';
 import {percent, temperature, whole, type Formatters} from '../../core/i18n/format.ts';
@@ -146,6 +147,22 @@ export interface InternetView {
   aria: string;
 }
 
+/** One line of the DNS card: its label and its value, each worded. */
+export interface DnsRow {
+  id: 'blocked' | 'response';
+  label: string;
+  value: string;
+}
+
+/** The DNS card: the share of lookups blocked in the last 24 hours and how fast DNS answers, each absent when its sensor is or reads no number. */
+export interface DnsView {
+  title: string;
+  /** The lines of the card with a reading, in order: the share blocked, then the response time. */
+  rows: DnsRow[];
+  /** "Can't check right now" when the house has a DNS sensor and none reads a number, else null. */
+  note: string | null;
+}
+
 export interface NetworkViewModel {
   /** The bar's sub-line ("Online · 9 devices · 12 ms"), which says "Can't check the network right now" when every area of the bridge is unknown, and holds only what the house can say (the devices alone for a house with no sign of the internet, empty when it has none either). */
   line: string;
@@ -157,6 +174,8 @@ export interface NetworkViewModel {
   equipment: EquipmentView | null;
   /** The Internet card; null for a house with no sign of the internet (`hasInternet`). */
   internet: InternetView | null;
+  /** The DNS card; null for a house with neither of the bridge's DNS sensors (`hasDns`). */
+  dns: DnsView | null;
   /** The Devices card; null for a house with no UniFi, or with no tracker and nothing watched (`hasDevices`). */
   devices: DevicesView | null;
 }
@@ -171,6 +190,9 @@ const WATCH_TONES: Record<WatchState, DeviceRow['tone']> = {online: 'ok', offlin
 /** Whether the house has a Devices card: it counts trackers, or names devices to watch. A house with neither has nothing to say ("nothing known" is not "0 connected"). */
 export const hasDevices = ({unifi, watch}: NetworkInputs): boolean =>
   !!unifi && (unifi.clients.total > 0 || watch.length > 0);
+
+/** Whether the house has a DNS card: the bridge has either of its DNS sensors, even one that reads nothing right now (the card then says it can't check). */
+export const hasDns = ({health}: NetworkInputs): boolean => !!health?.dns;
 
 /** What the line and the Internet card's words are made with: the instant too, since "down for 4 min" and "2 h ago" are told against it. */
 type LineDeps = Pick<NetworkModelDeps, 't' | 'fmt' | 'now'>;
@@ -319,6 +341,24 @@ function internetOf(inputs: NetworkInputs, deps: NetworkModelDeps): InternetView
   };
 }
 
+/** The DNS card from the inputs; null when the house has neither DNS sensor. Each line is absent when its sensor is missing or reads no number. */
+function dnsOf(inputs: NetworkInputs, deps: NetworkModelDeps): DnsView | null {
+  const dns = inputs.health?.dns;
+  if (!dns) return null;
+  const {t, fmt} = deps;
+  const row = (id: DnsRow['id'], label: MessageKey, value: string | null): DnsRow[] =>
+    value === null ? [] : [{id, label: t(label), value}];
+  const rows = [
+    ...row(
+      'blocked',
+      'network.dns.blocked',
+      dns.blockedShare === null ? null : t('network.dns.blockedValue', {n: percent(fmt, dns.blockedShare)}),
+    ),
+    ...row('response', 'network.dns.response', dns.responseMs === null ? null : milliseconds(deps, dns.responseMs)),
+  ];
+  return {title: t('network.item.dns'), rows, note: rows.length ? null : t('network.dns.unknown')};
+}
+
 /** The Network page's view, from the inputs, in the language `deps.t` words. */
 export function networkModel(inputs: NetworkInputs, deps: NetworkModelDeps): NetworkViewModel {
   const {t, fmt, now, isAdmin} = deps;
@@ -377,6 +417,7 @@ export function networkModel(inputs: NetworkInputs, deps: NetworkModelDeps): Net
       map: map.nodes.length ? map : null,
     },
     internet: internetOf(inputs, deps),
+    dns: dnsOf(inputs, deps),
     devices: hasDevices(inputs) && unifi ? devicesOf(inputs, deps) : null,
   };
 }
