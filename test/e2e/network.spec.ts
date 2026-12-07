@@ -4,6 +4,7 @@
 // points and a meshed one, three Wi-Fi networks (Family, Guests and Things) and twelve clients, nine of them home. The bare house has no UniFi: no button, no row.
 // Network 6 makes the cards of the gateway and the switch a button that opens the sheet of their ports as on the device's front panel (the test house's switch has eight and two SFP; the gateway has none, which an admin is told).
 // Network 11 adds the Internet card right after the health tiles (whether the internet works, the line in use, the response time, the speed now, the last speed test against the plan and the drops this month), and the bar's line says "Online · 9 devices · 12 ms".
+// Network 12 adds the DNS card after it (the share of lookups the ad blocker stopped in the last 24 hours and how fast DNS answers, a line each, which goes when its sensor does).
 // Network 4 adds a card for the gateway and one for the switch (its state, how long it has been up, its CPU and memory as rings and its temperature), and a chip "1 update" in the bar while a firmware update waits.
 // The page ends with the map (Network 5): the gateway at the top, the switch under it, the two access points under the switch and the meshed one, on a dashed line, under the first.
 import AxeBuilder from '@axe-core/playwright';
@@ -36,6 +37,7 @@ const HEALTH = ['network:health:internet', 'network:health:dns', 'network:health
 const ORDER = [
   ...HEALTH,
   'network:internet',
+  'network:dns',
   'network:wifi:sensor.wlan_family_clients',
   'network:wifi:sensor.wlan_guests_clients',
   'network:wifi:sensor.wlan_things_clients',
@@ -719,8 +721,81 @@ test.describe('the Internet card', () => {
   });
 });
 
+// the DNS card (Network 12): the share of lookups blocked in the last 24 hours and how fast DNS answers, from the full house's two bridge sensors
+const DNS_CARD = 'network:dns';
+const dns = (house: House) => page(house).locator(`hp-dns-card[data-key="${DNS_CARD}"]`);
+const dnsValue = (house: House, id: string) => dns(house).locator(`.row[data-id="${id}"] dd`);
+const DNS_BLOCKED = 'sensor.network_dns_blocked';
+const DNS_RESPONSE = 'sensor.network_dns_response';
+
+test.describe('the DNS card', () => {
+  test.beforeEach(({house}) => house.tab('network'));
+
+  test('comes right after the Internet card, wide, with its two lines', async ({house}) => {
+    const keys = await itemKeys(house);
+    expect(keys[keys.indexOf(INTERNET_CARD) + 1]).toBe(DNS_CARD);
+    await expect(dns(house)).toHaveAttribute('data-size', 'w');
+    await expect(dns(house).getByRole('group', {name: 'DNS'})).toBeVisible();
+    await expect(dnsValue(house, 'blocked')).toHaveText('18%');
+    await expect(dns(house).locator('.row[data-id="blocked"] dt')).toHaveText('Lookups blocked, last 24 hours');
+    await expect(dnsValue(house, 'response')).toHaveText('9 ms');
+    await expect(dns(house).locator('.row[data-id="response"] dt')).toHaveText('Response time');
+  });
+
+  test('opens nothing, so it is no button and no Tab stop', async ({house}) => {
+    await expect(dns(house).getByRole('button')).toHaveCount(0);
+    await expect(dns(house).locator('[tabindex]')).toHaveCount(0);
+  });
+
+  test('follows its sensors', async ({house}) => {
+    await house.setState(DNS_BLOCKED, {state: '31.4'});
+    await expect(dnsValue(house, 'blocked')).toHaveText('31%');
+    await house.setState(DNS_RESPONSE, {state: '23'});
+    await expect(dnsValue(house, 'response')).toHaveText('23 ms');
+  });
+
+  test('a missing sensor hides its line and keeps the other', async ({house}) => {
+    await house.removeState(DNS_RESPONSE);
+    await expect(dns(house).locator('.row')).toHaveCount(1);
+    await expect(dnsValue(house, 'blocked')).toHaveText('18%');
+    await expect(dns(house).locator('.row[data-id="response"]')).toHaveCount(0);
+    await house.setState(DNS_RESPONSE, {state: '9'});
+    await expect(dnsValue(house, 'response')).toHaveText('9 ms');
+    await house.removeState(DNS_BLOCKED);
+    await expect(dns(house).locator('.row')).toHaveCount(1);
+    await expect(dnsValue(house, 'response')).toHaveText('9 ms');
+  });
+
+  test('a sensor that reads nothing hides its line, and with both the card says it cannot check', async ({house}) => {
+    await house.setState(DNS_BLOCKED, {state: 'unavailable'});
+    await expect(dns(house).locator('.row[data-id="blocked"]')).toHaveCount(0);
+    await house.setState(DNS_RESPONSE, {state: 'unknown'});
+    await expect(dns(house).locator('.row')).toHaveCount(0);
+    await expect(dns(house).locator('.empty')).toHaveText("Can't check right now");
+  });
+
+  test('with neither sensor the card is absent, and the rest of the page stays', async ({house}) => {
+    await house.removeState(DNS_BLOCKED);
+    await house.removeState(DNS_RESPONSE);
+    await expect(dns(house)).toHaveCount(0);
+    expect(await itemKeys(house)).toEqual(ORDER.filter(key => key !== DNS_CARD));
+    await expect(internet(house)).toBeVisible();
+  });
+});
+
 test.describe('in French', () => {
   test.use({houseOpts: {cfg: {...FULL_CFG, names: KEEP_ENGLISH_NAMES}, lang: 'fr'}});
+
+  test('the DNS card’s lines and units are the profile’s, with no-break spaces', async ({house}) => {
+    await house.tab('network');
+    await expect(dns(house).getByRole('group', {name: 'DNS'})).toBeVisible();
+    await expect(dns(house).locator('.row[data-id="blocked"] dt')).toHaveText(
+      'Recherches bloquées, dernières 24\u00a0heures',
+    );
+    await expect(dnsValue(house, 'blocked')).toHaveText('18\u202f%');
+    await expect(dns(house).locator('.row[data-id="response"] dt')).toHaveText('Temps de réponse');
+    await expect(dnsValue(house, 'response')).toHaveText('9\u00a0ms');
+  });
 
   test('the Devices card says Appareils, connectés and the states in French', async ({house}) => {
     await house.tab('network');

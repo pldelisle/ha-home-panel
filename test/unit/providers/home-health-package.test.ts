@@ -56,6 +56,8 @@ const CONTRACT: Record<
   network_plan_download: {unit: 'Mb/s'},
   network_plan_upload: {unit: 'Mb/s'},
   network_drops_month: {},
+  network_dns_response: {unit: 'ms', stateClass: 'measurement'},
+  network_dns_blocked: {unit: '%', stateClass: 'measurement'},
 };
 
 describe('the package', () => {
@@ -123,6 +125,17 @@ describe('the package', () => {
     expect(query('sensor.network_drops_month')).toMatch(
       /^sum\(increase\(unifipoller_site_intenet_drops_total\[30d\]\)\)/,
     );
+  });
+
+  test('takes DNS from the probes that succeeded and the ad blocker, the share as a rolling 24 hours the package says so', () => {
+    const query = (id: string) => pkg.rest.find(r => r.sensor.some(s => idOf(s) === id))?.params.query;
+    expect(query('sensor.network_dns_response')).toMatch(/^1000 \* avg\(probe_duration_seconds\{job="blackbox-dns"\}/);
+    expect(query('sensor.network_dns_response')).toContain('probe_success{job="blackbox-dns"} == 1');
+    expect(query('sensor.network_dns_blocked')).toBe(
+      'max(pihole_summary_queries_percent_blocked) and on() (up{job="pihole"} == 1)',
+    );
+    expect(source).toMatch(/rolling 24 hours/);
+    expect(source).toMatch(/`pihole`/);
   });
 
   test('joins the two line vectors by one row for each group', () => {
