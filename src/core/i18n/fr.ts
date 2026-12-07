@@ -414,7 +414,7 @@ export const fr: Record<MessageKey, string> = {
   'network.internet.captionTests': 'Un point par test de vitesse.',
   'network.internet.captionTestsPlan':
     'Un point par test de vitesse. Les lignes pointillées sont la vitesse du forfait.',
-  'network.internet.noTests': 'Aucun test de vitesse pendant les {range}.',
+  'network.internet.noTests': 'Aucun test de vitesse au cours des {range}.',
   'network.internet.historyLoading': 'Chargement de l’historique…',
   'network.internet.historyUnavailable': 'L’historique n’est pas disponible pour le moment.',
   'network.internet.sparkAria': 'Temps de réponse des dernières 24 heures, de {low} à {high}',

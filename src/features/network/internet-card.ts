@@ -10,7 +10,7 @@
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, svg, unsafeCSS, type PropertyValues} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
-import {MINUTE_MS} from '../../core/figures.ts';
+import {DAY_MS, MINUTE_MS} from '../../core/figures.ts';
 import {hasState} from '../../core/states.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
@@ -97,7 +97,10 @@ export class InternetCardElement extends LitElement {
     if (state?.status !== 'ready') return;
     const key = `${store.language}/${state.load.at}/${state.load.series.response.length}`;
     if (this.spark?.key === key) return;
-    this.spark = {key, value: internetSparkline(state.load.series.response, store.t, store.fmt)};
+    this.spark = {
+      key,
+      value: internetSparkline(state.load.series.response, state.load.at - DAY_MS, store.t, store.fmt),
+    };
   }
 
   protected override updated(): void {

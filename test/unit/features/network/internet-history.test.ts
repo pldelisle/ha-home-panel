@@ -323,14 +323,26 @@ describe('internetSparkline', () => {
       [7_200_000, 31.4],
       [10_800_000, 12],
     ];
-    const spark = internetSparkline(points, t, fmt);
+    const spark = internetSparkline(points, 0, t, fmt);
     expect(spark?.line).toMatch(/^M/);
     expect(spark?.area).toMatch(/Z$/);
     expect(spark?.aria).toBe('Response time over the last 24 hours, from 9 ms to 31 ms');
   });
 
   test('is nothing with fewer than two points: a line needs a span', () => {
-    expect(internetSparkline([], t, fmt)).toBeNull();
-    expect(internetSparkline([[0, 12]], t, fmt)).toBeNull();
+    expect(internetSparkline([], 0, t, fmt)).toBeNull();
+    expect(internetSparkline([[0, 12]], 0, t, fmt)).toBeNull();
+  });
+
+  test('leaves out what the read has before the last 24 hours: the top of the hour a day back is up to an hour more', () => {
+    const points: [number, number][] = [
+      [0, 90],
+      [3_600_000, 9],
+      [7_200_000, 31.4],
+    ];
+    expect(internetSparkline(points, 3_600_000, t, fmt)?.aria).toBe(
+      'Response time over the last 24 hours, from 9 ms to 31 ms',
+    );
+    expect(internetSparkline(points, 7_200_000, t, fmt)).toBeNull();
   });
 });

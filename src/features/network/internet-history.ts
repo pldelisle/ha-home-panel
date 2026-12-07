@@ -1,5 +1,5 @@
-// internetSources, internetSeries, internetChartOptions and internetSparkline: the Internet detail's history (spec 27, Network 15) as pure functions: which sensors the charts and the card's sparkline ask the recorder for, the series the rows make, the
-// chart words and options, and the sparkline's path.
+// internetSources, internetSeries, chartText, responseOptions, speedOptions, testsOptions and internetSparkline: the Internet detail's history (spec 27, Network 15) as pure functions: which sensors the charts and the card's sparkline ask the
+// recorder for, the series the rows make, the chart words and options (the ticket's `internetChartOptions`, one for each chart), and the sparkline's path.
 // Pattern: functional core (Bernhardt, Boundaries), the data half of a humble object (Meszaros), after Air's `history.ts`: the statistics rows and the state history in (what the cache gives), the series, the words and the options out, every word through `deps.t`
 // and every figure through `deps.fmt` (the axis writes bits per second with `fmt.bitRate`, ADR 0006). The response time and the speed are statistics (the recorder's means: both sensors are measurements); the speed tests are the state history, since a test is the
 // moment its sensor changed and a mean would smear it. Options are plain data (ADR 0022).
@@ -328,12 +328,17 @@ export interface Sparkline {
   aria: string;
 }
 
-/** The last 24 hours' response time as a line and its area, or null when there are fewer than two points to draw ("from 9 ms to 31 ms" for a screen reader). */
+/**
+ * The last 24 hours' response time as a line and its area, or null when there are fewer than two points to draw ("from 9 ms to 31 ms" for a screen reader). The read starts at the top of the hour a day back (`statisticsStart`), so a point
+ * before `since` (the read's instant less a day) is left out: the line and its sentence are the last 24 hours, no more.
+ */
 export function internetSparkline(
-  points: readonly Point[],
+  all: readonly Point[],
+  since: number,
   t: Translate,
   fmt: Pick<Formatters, 'integer'>,
 ): Sparkline | null {
+  const points = all.filter(([at]) => at >= since);
   const layout = curveLayout(
     points.map(([at, value]) => ({t: at, v: value})),
     undefined,
