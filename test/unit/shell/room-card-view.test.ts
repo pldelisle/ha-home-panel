@@ -1,7 +1,7 @@
 // roomCardView (src/shell/room-card-view.ts): what a room card is told about one room: its name and icon, its picture and the chips its subjects give.
 // Pure over literal inputs: a descriptor is a plain object with a room part, the registries a literal.
 import {describe, expect, test} from 'vitest';
-import type {FeatureDescriptor, FeatureEnv, RoomCapsuleFact} from '../../../src/ui/feature.ts';
+import type {FeatureDescriptor, FeatureEnv, RoomCapsuleFact, RoomPlaying} from '../../../src/ui/feature.ts';
 import type {RoomIcon} from '../../../src/core/room-icons.ts';
 import {createMessages} from '../../../src/core/i18n/messages.ts';
 import {roomCardViews} from '../../../src/shell/room-card-view.ts';
@@ -146,5 +146,54 @@ describe('roomCardViews', () => {
     const views = roomCardViews(rooms, features, env, [], registries);
     expect(asked).toEqual([['living_room', 'bedroom']]);
     expect(views.map(v => v.capsules.length)).toEqual([1, 1, 0]);
+  });
+
+  describe('what plays (spec 52)', () => {
+    const player = (answer: Record<string, RoomPlaying>, asked?: string[][]): FeatureDescriptor =>
+      ({
+        key: 'media',
+        room: {
+          areas: () => ['living_room', 'bedroom'],
+          part: () => ({}) as never,
+          playing: (_env: FeatureEnv, ids: readonly string[]) => {
+            asked?.push([...ids]);
+            return new Map(Object.entries(answer));
+          },
+        },
+      }) as unknown as FeatureDescriptor;
+
+    test('sets the room’s playing and its words, music first then the TV', () => {
+      const both = view('living_room', 'Living room', [player({living_room: {music: true, tv: true}})]);
+      expect(both.playing).toEqual({music: true, tv: true});
+      expect(both.playingWords).toEqual(['Music playing', 'TV on']);
+      expect(
+        view('living_room', 'Living room', [player({living_room: {music: false, tv: true}})]).playingWords,
+      ).toEqual(['TV on']);
+    });
+
+    test('a room nothing answers for, or no subject at all, plays nothing', () => {
+      const quiet = view('bedroom', 'Bedroom', [player({living_room: {music: true, tv: true}})]);
+      expect(quiet.playing).toEqual({music: false, tv: false});
+      expect(quiet.playingWords).toEqual([]);
+      expect(view('bedroom', 'Bedroom', []).playing).toEqual({music: false, tv: false});
+    });
+
+    test('two subjects answering are or-ed', () => {
+      const features = [
+        player({living_room: {music: true, tv: false}}),
+        player({living_room: {music: false, tv: true}}),
+      ];
+      expect(view('living_room', 'Living room', features).playing).toEqual({music: true, tv: true});
+    });
+
+    test('is asked once for the whole render', () => {
+      const asked: string[][] = [];
+      const rooms = [
+        {areaId: 'living_room', name: 'Living room'},
+        {areaId: 'bedroom', name: 'Bedroom'},
+      ];
+      roomCardViews(rooms, [player({}, asked)], env, [], registries);
+      expect(asked).toEqual([['living_room', 'bedroom']]);
+    });
   });
 });

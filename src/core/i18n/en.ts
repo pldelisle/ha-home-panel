@@ -226,6 +226,8 @@ export const en = {
   'home.room.heatingNow': 'Heating',
   'home.room.blindsClosed': '{n, plural, one {Blind closed} other {Blinds closed}}',
   'home.room.blindsOpen': '{n, plural, one {Blind open} other {Blinds open}}',
+  'home.room.musicPlaying': 'Music playing',
+  'home.room.tvOn': 'TV on',
   'home.room.blindsAt': '{n, plural, one {Blind} other {Blinds}} {percent} % open',
   'lights.title': 'Lights',
   'climate.title': 'Climate',
@@ -1813,6 +1815,20 @@ export const en = {
   'live.securityAct': 'Security digest: act now',
   'live.securityLine': "Last night's log review flagged something.",
   'live.securityClear': 'Security digest clear',
+  // the home health areas in the Status checks (spec 28, Home health 1): the area's word is the item's title, the line is the issue's words with how long it has stood
+  'live.check.health.internet': 'Internet',
+  'live.check.health.dns': 'DNS',
+  'live.check.health.network': 'Network',
+  'live.check.health.adBlocking': 'Ad blocking',
+  'live.check.health.problemFor': '{line} · Down for {d}',
+  'live.check.health.warningFor': '{line} · For {d}',
+  'live.check.health.cantCheck':
+    "{area, select, internet {Can't check the internet right now} dns {Can't check DNS right now} network {Can't check the network right now} other {Can't check ad blocking right now}}",
+  'live.check.health.recovering': '{area} recovering',
+  'live.check.health.ok': '{area} OK',
+  'live.check.unifiOffline': '{name} offline',
+  'live.check.unifiOfflineLine':
+    '{kind, select, gateway {The gateway has lost its connection, so the internet may be down.} switch {Whatever hangs off this switch has no network.} other {Wi-Fi is weaker where this access point is.}}',
   // ---- automations: the words of a flow (spec 25, #271) ----
   'automations.domain.climate': 'Climate',
   'automations.domain.light': 'Light',

@@ -1,7 +1,7 @@
-// <hp-room-card>: a room as a card with its picture behind it, its name, its readings over the name and capsules along the bottom (spec 30, A5).
+// <hp-room-card>: a room as a card with its picture behind it, its name, its readings over the name, capsules along the bottom (spec 30, A5) and the playing mark in its corner (spec 52).
 // Pattern: humble object (Meszaros, xUnit Test Patterns) of the kit: it draws what its properties say, tells the shell which room was tapped by a
 // `TabSelectEvent` (Lit docs, Events: properties down, events up) and shows the glass surface and the room's icon when it has no picture or the picture fails.
-// Must not: know where its picture, figures or capsules come from (the shell's `roomCardView` does), import a feature or the shell, or put a picture
+// Must not: know where its picture, figures, capsules or playing mark come from (the shell's `roomCardView` does), import a feature or the shell, or put a picture
 // behind text with no veil: white text on a photograph is the only case, and the dark gradient is part of the card.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import type {PropertyValues} from 'lit';
@@ -26,6 +26,8 @@ export class RoomCard extends LitElement {
     image: {},
     figures: {attribute: false},
     capsules: {attribute: false},
+    playing: {attribute: false},
+    playingWords: {attribute: false},
     failed: {state: true},
   };
   /** The room's Home Assistant area: what a tap asks the shell to show. */
@@ -39,6 +41,10 @@ export class RoomCard extends LitElement {
   declare figures: readonly string[];
   /** The capsules along the bottom, already worded. */
   declare capsules: readonly RoomCapsule[];
+  /** What plays in the room (spec 52): drawn as glyphs in the corner. */
+  declare playing: {music: boolean; tv: boolean};
+  /** The same, worded by the shell, read only by a screen reader. */
+  declare playingWords: readonly string[];
   /** The picture could not be loaded: the card is drawn as if it had none. */
   declare failed: boolean;
 
@@ -54,6 +60,8 @@ export class RoomCard extends LitElement {
     this.image = null;
     this.figures = [];
     this.capsules = [];
+    this.playing = {music: false, tv: false};
+    this.playingWords = [];
     this.failed = false;
   }
 
@@ -67,7 +75,9 @@ export class RoomCard extends LitElement {
     // The picture is decoration (`alt=""`): the name, the readings and the capsules are text and carry the card's name. It loads lazily, only
     // near the screen, and decodes off the main thread; it is requested as the household named it, a Home Assistant area picture being
     // a rendition of its own size already.
-    return html`<button type="button" class=${picture ? 'rc pic' : 'rc plain hp-glass'} @click=${this.open}>
+    const {music, tv} = this.playing;
+    const now = music && tv ? ' now2' : music || tv ? ' now1' : '';
+    return html`<button type="button" class=${(picture ? 'rc pic' : 'rc plain hp-glass') + now} @click=${this.open}>
       ${
         picture
           ? html`<img
@@ -89,7 +99,15 @@ export class RoomCard extends LitElement {
             ? html`<span class="figs">${this.figures.map(figure => html`<span>${figure}</span>`)}</span>`
             : nothing
         }
+        ${this.playingWords.length ? html`<span class="sr">${this.playingWords.join(', ')}</span>` : nothing}
       </span>
+      ${
+        music || tv
+          ? html`<span class="rc-now" aria-hidden="true"
+              >${music ? ico('note', 16) : nothing}${tv ? ico('tv', 16) : nothing}</span
+            >`
+          : nothing
+      }
       <span class="rc-go" aria-hidden="true">${ico('chev', 18)}</span>
       ${
         this.capsules.length

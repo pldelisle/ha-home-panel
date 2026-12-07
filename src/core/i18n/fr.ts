@@ -214,6 +214,8 @@ export const fr: Record<MessageKey, string> = {
   'home.room.heatingNow': 'Chauffage en marche',
   'home.room.blindsClosed': '{n, plural, one {Store fermé} other {Stores fermés}}',
   'home.room.blindsOpen': '{n, plural, one {Store ouvert} other {Stores ouverts}}',
+  'home.room.musicPlaying': 'Musique en cours',
+  'home.room.tvOn': 'Télé allumée',
   'home.room.blindsAt': '{n, plural, one {Store ouvert} other {Stores ouverts}} à {percent} %',
   'lights.title': 'Lumières',
   'climate.title': 'Climat',
@@ -1745,6 +1747,19 @@ export const fr: Record<MessageKey, string> = {
   'live.securityAct': 'Bilan de sécurité : à traiter',
   'live.securityLine': "L'analyse des journaux de la nuit a relevé quelque chose.",
   'live.securityClear': 'Bilan de sécurité sans anomalie',
+  'live.check.health.internet': 'Internet',
+  'live.check.health.dns': 'DNS',
+  'live.check.health.network': 'Réseau',
+  'live.check.health.adBlocking': 'Blocage des pubs',
+  'live.check.health.problemFor': '{line} · Panne depuis {d}',
+  'live.check.health.warningFor': '{line} · Depuis {d}',
+  'live.check.health.cantCheck':
+    '{area, select, internet {Impossible de vérifier Internet pour le moment} dns {Impossible de vérifier le DNS pour le moment} network {Impossible de vérifier le réseau pour le moment} other {Impossible de vérifier le blocage des pubs pour le moment}}',
+  'live.check.health.recovering': '{area}\u00a0: en reprise',
+  'live.check.health.ok': '{area}\u00a0: OK',
+  'live.check.unifiOffline': '{name} hors ligne',
+  'live.check.unifiOfflineLine':
+    '{kind, select, gateway {La passerelle a perdu sa connexion\u00a0: Internet est peut-être coupé.} switch {Tout ce qui est branché à ce commutateur est sans réseau.} other {Le Wi-Fi est plus faible là où se trouve ce point d’accès.}}',
   // ---- automations: the words of a flow (spec 25, #271) ----
   'automations.domain.climate': 'Climat',
   'automations.domain.light': 'Lumière',
