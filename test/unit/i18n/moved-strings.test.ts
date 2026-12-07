@@ -539,7 +539,21 @@ describe.each([
   ],
   ['people', 'people.', ['src/features/people/'], []],
   // the Morning brief's card (spec 34) is new words, not moved ones: the catalogs' own test covers their French
-  ['stack', 'stack.', ['src/features/stack/'], [], ['stack.brief']],
+  [
+    'stack',
+    'stack.',
+    ['src/features/stack/'],
+    [],
+    // the Morning brief's card, and the internet's three (spec 28, Home health 4), which came after the move
+    [
+      'stack.brief',
+      'stack.internetDown',
+      'stack.onBackupLine',
+      'stack.internetBack',
+      'stack.backAfter',
+      'stack.sinceAt',
+    ],
+  ],
   // the room card's capsules (spec 30, A6) and the Home sentence (spec 33, said by src/features/live/sentence.ts) are new words, not moved ones: the catalogs' own test covers their French
   [
     'home',
