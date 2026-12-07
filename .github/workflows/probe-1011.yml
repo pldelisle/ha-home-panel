@@ -12,7 +12,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: npm ci
       - run: npm run build
-      - run: >-
-          npx playwright test test/e2e/device-tile.spec.ts test/e2e/form-kit.spec.ts test/e2e/house-settings-lights-devices.spec.ts
-          --project=tablet-webkit --project=phone-webkit --trace off --reporter=list --retries=0
       - run: npx playwright test test/e2e/device-tile.spec.ts -g 'dip the same amount' --project=tablet-webkit --project=phone-webkit --trace off --reporter=list --retries=0 --repeat-each=10
+      - run: npx playwright test test/e2e/form-kit.spec.ts -g 'a click on a row' --project=tablet-webkit --project=phone-webkit --trace off --reporter=list --retries=0 --repeat-each=5
+      - run: npx playwright test test/e2e/house-settings-lights-devices.spec.ts -g 'areas with lights' --project=tablet-webkit --project=phone-webkit --trace off --reporter=list --retries=0 --repeat-each=5
