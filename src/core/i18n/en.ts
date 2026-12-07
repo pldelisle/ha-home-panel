@@ -1457,6 +1457,10 @@ export const en = {
     '{room} is {kind, select, cold {cold} warm {warm} humid {humid} other {dry}}, {value}{others, plural, =0 {} one { · 1 more room outside comfort} other { · # more rooms outside comfort}}',
   'climate.headline.comfortable': 'The house is comfortable.',
   'climate.percent': '{n}%',
+  'climate.opening.open':
+    '{name}{others, plural, =0 {} one { and 1 more} other { and # more}} open {n} min while the heat runs',
+  'climate.opening.closed':
+    '{kind, select, window {Last window closed} other {Last door closed}} {n, plural, =0 {just now} other {# min ago}}',
   'climate.chip.inside': '{n} inside',
   'climate.chip.outside': '{n} outside',
   'climate.chip.heating': '{n} heating',

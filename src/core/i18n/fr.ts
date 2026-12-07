@@ -1396,6 +1396,10 @@ export const fr: Record<MessageKey, string> = {
     '{room} : {kind, select, cold {trop froid} warm {trop chaud} humid {trop humide} other {trop sec}}, {value}{others, plural, =0 {} one { · 1 autre pièce hors confort} other { · # autres pièces hors confort}}',
   'climate.headline.comfortable': 'La maison est confortable.',
   'climate.percent': '{n} %',
+  'climate.opening.open':
+    '{name}{others, plural, =0 {} one { et 1 autre} other { et # autres}} : {n} min d’ouverture, chauffage en marche',
+  'climate.opening.closed':
+    '{kind, select, window {Dernière fenêtre fermée} other {Dernière porte fermée}} {n, plural, =0 {à l’instant} other {il y a # min}}',
   'climate.chip.inside': "{n} à l'intérieur",
   'climate.chip.outside': '{n} dehors',
   'climate.chip.heating': '{n} en chauffe',

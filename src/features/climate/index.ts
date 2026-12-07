@@ -7,6 +7,7 @@
 import {html} from 'lit';
 import './climate-pane.ts'; // defines <hp-climate-pane>
 import './climate-room.ts'; // defines <hp-climate-room>
+import './opening-pill.ts'; // defines <hp-climate-opening>
 import {climateBar, climateLayout} from './dashboard.ts';
 import {hasClimate, climateOf, readClimate, type ClimateInputs} from './inputs.ts';
 import {climateKinds} from './kinds.ts';
@@ -59,7 +60,11 @@ export const climateFeature: FeatureDescriptor = {
   overSheets: [DETAIL_SHEET, HISTORY_SHEET],
   items: climateKinds,
   dashboard: {
-    header: ({store}) => climateBar(climateOf(store) ?? NOTHING, store),
+    // the opening pill counts minutes, so it is its own element: the bar stays a function of the house (ADR 0069)
+    header: ({store}) => ({
+      ...climateBar(climateOf(store) ?? NOTHING, store),
+      pills: html`<hp-climate-opening slot="chips"></hp-climate-opening>`,
+    }),
     defaultLayout: (_cls, {store}) => {
       const inputs = climateOf(store);
       return inputs ? climateLayout(inputs) : [];

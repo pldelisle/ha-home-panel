@@ -10,6 +10,7 @@ import {numberAttributeOf, numberOf} from '../../core/states.ts';
 import type {PanelStore} from '../../core/store.ts';
 import {heatPump, type HeatPumpInputs} from '../../providers/heat-pump.ts';
 import {powerNow, type RoomPower} from '../../providers/power.ts';
+import {openings, type Opening} from '../../providers/openings.ts';
 import {roomReadings, type RoomReadings} from '../../providers/room-readings.ts';
 
 export interface ClimateInputs {
@@ -74,3 +75,21 @@ export function climateOf({hass, config}: Pick<PanelStore, 'hass' | 'config'>): 
   memo.set(hass, {config, inputs});
   return inputs;
 }
+
+// the openings last read for a hass, kept like the inputs above: the pill and its ids ask for each change
+const openingMemo = new WeakMap<object, {config: object; list: Opening[]}>();
+
+/** The house's openings and whether the heating of each runs, as the store has them now; empty before Home Assistant has answered. Memoised per hass and config. */
+export function openingsOf(store: Pick<PanelStore, 'hass' | 'config' | 'names'>): Opening[] {
+  const {hass, config} = store;
+  const climate = climateOf(store);
+  if (!hass || !climate) return [];
+  const hit = openingMemo.get(hass);
+  if (hit && hit.config === config) return hit.list;
+  const list = openings(hass.states, registriesOf(hass), store.names, config, climate);
+  openingMemo.set(hass, {config, list});
+  return list;
+}
+
+/** The sensors' ids, so the store tells a reader when one changes. */
+export const openingIds = (list: readonly Opening[]): string[] => list.map(({sensor}) => sensor.id);

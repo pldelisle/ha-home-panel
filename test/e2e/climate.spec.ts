@@ -1800,3 +1800,80 @@ test.describe('anomaly notes on a usual day, and turned off', () => {
     });
   });
 });
+
+// spec 48: a door, window or opening contact left open while the heating it belongs to runs; the pill beside the bar's chips counts the minutes
+describe_opening();
+function describe_opening() {
+  const DOOR = 'binary_sensor.front_door';
+  const pill = (house: House) => page(house).locator('hp-climate-opening');
+  const open = (house: House, minutes: number) => house.setStateSince(DOOR, {state: 'on'}, minutes * 60_000);
+
+  test.describe('an opening while the heat runs', () => {
+    test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
+    test.beforeEach(async ({house}) => {
+      tabletOnly();
+      await house.tab('climate');
+    });
+
+    test('the full house has no pill, and a door open less than the open time says nothing', async ({house}) => {
+      await expect(pill(house).locator('.chip')).toHaveCount(0);
+      expect(await barLayout(house).then(l => l.chips)).toHaveLength(3);
+      // the outside is 4.2°, so the open time is 5 minutes
+      await open(house, 4);
+      await expect(pill(house).locator('.chip')).toHaveCount(0);
+    });
+
+    test('says how long the door has been open, then that it was closed, then nothing', async ({house}) => {
+      await open(house, 4);
+      await house.clock.fastForward(61_000);
+      await expect(pill(house).locator('.chip')).toHaveText('Front door open 5 min while the heat runs');
+      await expect(pill(house)).toHaveAttribute('data-state', 'open');
+      await expect(pill(house).locator('[aria-live], [role="status"]')).toHaveCount(0);
+      await house.setStateSince(DOOR, {state: 'off'}, 0);
+      await expect(pill(house).locator('.chip')).toHaveText('Last door closed just now');
+      await house.clock.fastForward(3 * 60_000);
+      await expect(pill(house).locator('.chip')).toHaveText('Last door closed 3 min ago');
+      await house.clock.fastForward(7 * 60_000);
+      await expect(pill(house).locator('.chip')).toHaveCount(0);
+      expect(house.calls).toEqual([]);
+    });
+
+    test('has no serious or critical accessibility finding with the pill shown', async ({house}) => {
+      await open(house, 12);
+      await expect(pill(house).locator('.chip')).toHaveText('Front door open 12 min while the heat runs');
+      const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+      expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+    });
+
+    test('a door open while its room is idle and no room heats says nothing', async ({house}) => {
+      for (const room of ['living_room', 'bedroom']) {
+        await house.setState(`climate.${room}`, {attributes: {hvac_action: 'idle'}});
+        await house.setState(`sensor.${room}_power`, {state: '0'});
+      }
+      await open(house, 12);
+      await expect(pill(house).locator('.chip')).toHaveCount(0);
+    });
+  });
+
+  test.describe('with the front door ignored', () => {
+    test.use({houseOpts: {cfg: {...FULL_CFG, comfort: {ignore: [DOOR]}}, time: AFTERNOON}});
+    test('it is never counted', async ({house}) => {
+      tabletOnly();
+      await house.tab('climate');
+      await open(house, 12);
+      await expect(pill(house).locator('.chip')).toHaveCount(0);
+    });
+  });
+
+  test.describe('with a longer open time', () => {
+    test.use({houseOpts: {cfg: {...FULL_CFG, comfort: {open_minutes: 15}}, time: AFTERNOON}});
+    test('a door open 12 minutes says nothing, and 15 says so', async ({house}) => {
+      tabletOnly();
+      await house.tab('climate');
+      await open(house, 12);
+      await expect(pill(house).locator('.chip')).toHaveCount(0);
+      await house.clock.fastForward(3 * 60_000 + 1_000);
+      await expect(pill(house).locator('.chip')).toHaveText('Front door open 15 min while the heat runs');
+    });
+  });
+}
