@@ -16,7 +16,7 @@
   padding: 12px;
   text-align: left;
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
+  grid-template-columns: 32px minmax(0, 1fr);
   grid-template-rows: auto auto;
   align-items: center;
   align-content: center;
@@ -44,6 +44,10 @@
   color: var(--c-home);
   margin: 0;
   flex: none;
+}
+/* a tile with dots has an end column for them; one without keeps its two columns and their gap */
+.scenetile:has(.look) {
+  grid-template-columns: 32px minmax(0, 1fr) auto;
 }
 .scenetile b,
 .scenetile small {
