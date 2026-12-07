@@ -30,7 +30,7 @@ export interface Sentence {
 
 type Config = Record<string, unknown>;
 
-/** The domains the panel has a word for, the legacy AU_DOMAIN. */
+/** The domains the panel has a word for, the legacy AU_DOMAIN, and the sun, which takes the word of its own trigger and condition. */
 const DOMAINS = {
   climate: 'automations.domain.climate',
   light: 'automations.domain.light',
@@ -50,6 +50,8 @@ const DOMAINS = {
   lock: 'automations.domain.lock',
   cover: 'automations.domain.cover',
   number: 'automations.domain.number',
+  // the sun's own state, a check on `sun.sun` (`below_horizon`): its kind is the sun trigger's and the sun condition's, so a French screen says Soleil
+  sun: 'automations.kind.sun',
 } as const satisfies Record<string, MessageKey>;
 
 /** The services the panel has a phrase for, the legacy AU_VERB. */

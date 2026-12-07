@@ -237,6 +237,28 @@
   gap: calc(var(--tile-pad) * 0.4cqmin);
   min-width: 0;
 }
+/* the marks (spec 48): small words that compare a tile with its neighbours, in the glass well, the primary text (the well can sit across a level's fill, where the secondary text fell to 3.6:1); the battery's is the warning ink. Two lines at most, text only, never a target */
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: calc(var(--tile-pad) * 0.3cqmin);
+  max-height: 3.4em;
+  overflow: hidden;
+  pointer-events: none;
+}
+.tmark {
+  padding: 0.15em 0.6em;
+  border-radius: var(--shape-pill);
+  font-size: max(calc(11px * var(--tx)), calc(var(--tile-kind) * 0.95cqmin * var(--tx)));
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--fg);
+}
+.tmark.warn {
+  color: var(--warn);
+}
 .who {
   grid-row: 2;
   position: relative;

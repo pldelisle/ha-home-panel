@@ -70,6 +70,8 @@ export interface PanelHass {
     currency?: string | null;
     /** Home Assistant's own version (`2026.12.0`), for the diagnostics text. */
     version?: string;
+    /** Home Assistant's unit system; only the temperature's unit is read (spec 48). */
+    unit_system?: {temperature?: string};
   };
   /** The signed-in person: `id` is what the system data's `look_only` lists (spec 41). */
   user?: Pick<HassUser, 'id' | 'name' | 'is_admin'>;

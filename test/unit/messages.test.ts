@@ -94,6 +94,7 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'network.health.aged',
   'network.item.internet',
   'network.internet.testAt',
+  'network.item.dns',
   'auto.short',
   'nav.sections',
   'settings.theme.auto',
@@ -145,6 +146,9 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'car.sessions.sessions',
   'car.sessions.date',
   'car.departure.line',
+  // the same word in both languages: the areas Internet and DNS
+  'live.check.health.internet',
+  'live.check.health.dns',
   'automations.domain.script',
   'automations.domain.homeassistant',
   'automations.domain.persistentNotification',

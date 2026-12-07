@@ -132,6 +132,19 @@ Everything else is set in **House settings**, under the gear (admins only): name
 The options can also be written in YAML, as a `config:` block under the `panel_custom:` panel of a by-hand install; [examples/configuration.yaml](examples/configuration.yaml) lists every option with a comment, and the sections below use its names.
 The panel reads one source at a time: the options saved in House settings when there are some, else the YAML block. Under a YAML block, House settings shows it read-only with **Import and edit here**; its menu offers **Copy as YAML** and **Return to YAML** once the options are saved.
 On Energy and Climate a tile says in one line when yesterday stood out from its own month ("Used 3.1 kWh more than usual yesterday."): the water heater, the heating for a day that cold, the rest of the home, a room's temperature. The panel computes it from the recorder's statistics, no reading leaves the house, and a Hilo challenge day is never judged ([spec 37](docs/specs/37-anomaly-notes.md)); `anomaly_notes: false` turns the lines off.
+
+Climate also says what needs a look. The `comfort:` block sets what comfortable means in your house: the ends of the temperature (in your house's unit) and of the humidity, how many minutes a door or window may stay open while the heat runs, and the contacts never counted as an opening. Every key is optional ([spec 48](docs/specs/48-climate-at-a-glance.md)):
+
+```yaml
+comfort:
+  temperature_low: 19 # default 19 (66 in a house in °F)
+  temperature_high: 25 # default 25 (77 in °F)
+  humidity_low: 35 # percent; default 35
+  humidity_high: 60 # percent; default 60
+  open_minutes: 5 # 1 to 60; default 3, 5 or 10 by the outside temperature
+  ignore: [binary_sensor.bedroom_door] # never counted as an opening; default none
+```
+
 The house picture is also the wallpaper behind every pane under Liquid Glass, blurred and veiled; `wallpaper: none` keeps it on the weather card and takes it away from behind the panes. Settings has a Blur choice, Live, Light or Off, for a tablet that struggles with live blur.
 Under the greeting, Home says how the house is in a sentence, such as "All good. Car at 64%, doors closed, 2 lights on.", naming first what needs attention; `home_sentence: false` (or Home sentence, off, in House settings) turns it off, and the line under the greeting counts the items that need attention instead.
 On a tablet, the first touch of the morning (5:00 to noon) opens the Morning brief: today's weather, the temperatures, the car's charge, a Hilo challenge, the first events and the sunset, then what happened while you slept (each door's openings, who came or left, the car's finished charge, the water heater's heating, the lowest outside temperature). It shows once a morning per screen, closes by itself after 30 seconds, and a Morning brief card in the smart stack opens it again until noon; `morning_brief: {enabled: false}` turns it off and `sleep_from` moves the start of the night it tells ([spec 34](docs/specs/34-morning-brief.md)).
@@ -343,7 +356,7 @@ The **Devices** card says how many devices are connected and lists the devices t
 
 ## Optional: the home health bridge
 
-If you run a [Prometheus](https://prometheus.io) monitoring stack with health rules (`home:scope_state` for each area and `home:attention_age_seconds` for each issue), a Home Assistant package can bring them to the panel as sensors: one for each of Internet, DNS, Pi-hole and UniFi, and one for the issues being watched. It also brings what the panel needs to tell whether the internet works: whether real websites answer over IPv4 and IPv6, the response time to two public targets, the speed now, which internet lines are up and their failover priority (from UnPoller), the last speed test, your plan's speed and the drops of the month. Nothing draws them yet; this is the sensors the Network page will read.
+If you run a [Prometheus](https://prometheus.io) monitoring stack with health rules (`home:scope_state` for each area and `home:attention_age_seconds` for each issue), a Home Assistant package can bring them to the panel as sensors: one for each of Internet, DNS, Pi-hole and UniFi, and one for the issues being watched. It also brings what the panel needs to tell whether the internet works: whether real websites answer over IPv4 and IPv6, the response time to two public targets, the speed now, which internet lines are up and their failover priority (from UnPoller), the last speed test, your plan's speed and the drops of the month. The Network page draws them as the Internet card, and the DNS card shows how many lookups the ad blocker stopped in the last 24 hours and how fast DNS answers (the package reads them from your ad blocker's exporter, whose job it calls `pihole`; change that in the package if yours differs). The package also brings the Wi-Fi's health from UnPoller: how busy each access point's airtime is (the panel draws it as a ring on the access point's tile), how many packets each access point resends, how many devices have a weak signal, how many people are on the VPN and how full each network's DHCP pool is. The Devices card says the weak signals and the VPN users, and names a network whose pool is 80 percent full or more. The panel joins an access point to the package's rows by its MAC address, else by the name your UniFi controller gives the device (not a name you gave it in Home Assistant).
 
 The panel never contacts Prometheus. Home Assistant asks it every 30 seconds, and the panel reads the sensors like any others, so Home Assistant's own sign-in stays the only door.
 
@@ -358,7 +371,7 @@ The panel never contacts Prometheus. Home Assistant asks it every 30 seconds, an
 
 4. Reload the REST entities (Developer tools, YAML), or restart Home Assistant.
 
-When the rules have not reported for 30 seconds the sensors read `unknown`, and the panel shows that it cannot check, never that all is well. To use other sensor ids, name them under `entities:` (`home_health_internet`, `home_health_dns`, `home_health_pihole`, `home_health_unifi`, `home_health_issues`, and for the internet `network_web_v4`, `network_web_v6`, `network_rtt_cloudflare`, `network_rtt_google`, `network_download`, `network_upload`, `network_lines`, `network_lines_priority`, `network_speedtest_download`, `network_speedtest_upload`, `network_speedtest_ping`, `network_speedtest_at`, `network_plan_download`, `network_plan_upload`, `network_drops_month`) or in House settings, under Sensors and devices.
+When the rules have not reported for 30 seconds the sensors read `unknown`, and the panel shows that it cannot check, never that all is well. To use other sensor ids, name them under `entities:` (`home_health_internet`, `home_health_dns`, `home_health_pihole`, `home_health_unifi`, `home_health_issues`, and for the internet `network_web_v4`, `network_web_v6`, `network_rtt_cloudflare`, `network_rtt_google`, `network_download`, `network_upload`, `network_lines`, `network_lines_priority`, `network_speedtest_download`, `network_speedtest_upload`, `network_speedtest_ping`, `network_speedtest_at`, `network_plan_download`, `network_plan_upload`, `network_drops_month`, for DNS `network_dns_response`, `network_dns_blocked`, and for the Wi-Fi `network_ap_airtime`, `network_ap_retries`, `network_weak_signal`, `network_vpn_users`, `network_dhcp`) or in House settings, under Sensors and devices.
 
 ## Make it yours
 

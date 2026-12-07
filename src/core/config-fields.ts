@@ -204,6 +204,13 @@ const ENTITY_ROWS: Record<GroupId, EntityRow[]> = {
     ['network_plan_download', SENSOR],
     ['network_plan_upload', SENSOR],
     ['network_drops_month', SENSOR],
+    ['network_dns_response', SENSOR],
+    ['network_dns_blocked', SENSOR],
+    ['network_ap_airtime', SENSOR],
+    ['network_ap_retries', SENSOR],
+    ['network_weak_signal', SENSOR],
+    ['network_vpn_users', SENSOR],
+    ['network_dhcp', SENSOR],
   ],
 };
 
@@ -244,6 +251,13 @@ export const FIELDS: readonly Field[] = [
   }),
   yesno('home_sentence', 'house'),
   yesno('anomaly_notes', 'house'),
+  // Climate's comfort ranges and open time (spec 48)
+  descriptor('comfort.temperature_low', 'house', {kind: 'number', unit: '°', step: 0.5}),
+  descriptor('comfort.temperature_high', 'house', {kind: 'number', unit: '°', step: 0.5}),
+  descriptor('comfort.humidity_low', 'house', {kind: 'number', unit: '%', min: 0, max: 100, step: 1}),
+  descriptor('comfort.humidity_high', 'house', {kind: 'number', unit: '%', min: 0, max: 100, step: 1}),
+  descriptor('comfort.open_minutes', 'house', {kind: 'number', unit: 'min', min: 1, max: 60, step: 1}),
+  entities('comfort.ignore', 'house', ['binary_sensor']),
   text('car.name', 'house'),
   descriptor('car.color', 'house', {kind: 'color'}),
   descriptor('car.battery_kwh', 'house', {kind: 'number', unit: 'kWh', min: 1, step: 1}),

@@ -5,11 +5,13 @@
 // Must not: import Lit or the DOM, read an entity (`readClimate` does), read the clock, word a string but through `deps.t`, or know the shell: a feature never imports it (ADR 0017).
 import {temperatureFigure, type Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
+import type {RoomNameDeps} from '../../core/i18n/room-name.ts';
 import type {Item, Size} from '../../core/layout.ts';
 import type {HeaderBarView} from '../../ui/feature.ts';
 import type {Chip} from '../../ui/card-parts.ts';
 import {RANGES, type Range} from '../../ui/ranges.ts';
 import {averageTemperature, heatingCount, degreesOf} from './items.ts';
+import {comfortLine} from './headline.ts';
 import type {ClimateInputs} from './inputs.ts';
 
 /** The keys of the items that are one of a kind: the whole house's card, the heat pump's tile, the card that sets every room and the history. */
@@ -37,17 +39,17 @@ export const figureKey = (id: FigureId): string => `${FIGURE_PREFIX}${id}`;
 /** The figure a key names, or undefined for a key that names none. */
 export const figureOf = (key: string): FigureId | undefined => FIGURES.find(id => figureKey(id) === key);
 
-/** What the bar's chips are worded with. */
-export interface ClimateBarDeps {
-  t: Translate;
-  fmt: Formatters;
-}
+/** What the bar's chips and its sub-line are worded with: the catalog, the formats and what names a room (the store carries all of them). */
+export type ClimateBarDeps = {t: Translate; fmt: Formatters} & RoomNameDeps;
 
 /**
- * The bar of the page: the Climate badge and name, the chips "20.6° inside", "4.2° outside" and "2 heating" (each left out when the house has no reading for it, or nothing is heating), and the range choice.
+ * The bar of the page: the Climate badge and name, the Comfort headline as its sub-line ("Bedroom is humid, 64%", or "The house is comfortable."; none when no room reads, spec 48), the chips "20.6° inside", "4.2° outside" and "2 heating" (each left out when the house has no reading for it, or nothing is heating), and the range choice.
  * The outside chip is the weather's own temperature, so the shell's weather chip is left out of the bar's end (`covers`) while this one is there.
  */
-export function climateBar({rooms, outside, heatPumpOn}: ClimateInputs, {t, fmt}: ClimateBarDeps): HeaderBarView {
+export function climateBar(inputs: ClimateInputs, deps: ClimateBarDeps): HeaderBarView {
+  const {rooms, outside, heatPumpOn} = inputs;
+  const {t, fmt} = deps;
+  const line = comfortLine(inputs, deps);
   const inside = degreesOf(fmt, averageTemperature(rooms));
   const out = outside === null ? null : `${temperatureFigure(fmt, outside)}°`;
   const heating = heatingCount(rooms) + (heatPumpOn ? 1 : 0);
@@ -60,6 +62,7 @@ export function climateBar({rooms, outside, heatPumpOn}: ClimateInputs, {t, fmt}
     icon: 'therm',
     color: 'var(--c-heat)',
     heading: t('climate.title'),
+    ...(line === null ? {} : {sub: line}),
     chips,
     ranges: (Object.keys(RANGES) as Range[]).map(range => ({range, label: t(RANGES[range].tabKey)})),
     ...(out === null ? {} : {covers: ['weather' as const]}),

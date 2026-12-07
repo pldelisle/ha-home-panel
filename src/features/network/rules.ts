@@ -7,18 +7,20 @@
 // scope's, whose number cannot say Recovering or Maintenance (only an issue's `phase` label does): a healthy scope whose top issue is one of those two takes it. The line is the top issue's by the severity order the provider sorted
 // the issues in, in the household's words (`network.issue.<id>`), with how long it has stood; an id the catalog lacks reads "{component} needs a look".
 // The Internet card's three: `lineInUse` says whether the house is on its main line or its backup (the provider's `activeLine` picks the line; this says which kind), `responseTime` is the quickest answer the bridge or the integration has (the line in use's, for the integration), `downFor` is how long the internet has been down.
+// The Wi-Fi's two: `weakSignal` is the bridge's count of devices with a weak signal (null when it has none), `dhcpPressure` the DHCP pools at 80 percent or more, the fullest first. The join of an access point to the bridge's rows is the provider's `apLoad`, beside the parsing of the rows it joins (spec 27, "The join with the integration").
 // Must not: import Lit, the DOM or the shell, read the clock (`now` is an argument), word a string but through `deps.t` and `deps.fmt` (the model words the rest), read an entity (`readNetwork` does) of a domain it does not name: a watched id of any other domain is unknown, not guessed at, or show an issue the provider dropped or the rules' English labels.
 import {DAY_MS, HOUR_MS, MINUTE_MS} from '../../core/figures.ts';
 import type {HassEntities, Registries} from '../../core/hass.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
 import type {Formatters} from '../../core/i18n/format.ts';
+import {issueWords} from '../../core/i18n/issue-words.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
 import type {Names} from '../../core/i18n/names.ts';
 import {nameOwner} from '../../core/registry.ts';
 import {
   activeLine,
+  type DhcpPool,
   type HealthInputs,
-  type HealthIssue,
   type HealthState,
   type InternetLine,
   type InternetState,
@@ -153,31 +155,6 @@ const STATES: Record<HealthState, {word: MessageKey; color: string}> = {
   maintenance: {word: 'network.health.maintenance', color: 'var(--fg3)'},
 };
 
-/** The household's words for each issue id of the four kept scopes. The `nas_*`, `disk*`, `storage_*`, `container_*` and `app_*` ids have none: the provider drops those issues, so nothing downstream meets them. */
-const ISSUE_WORDS = {
-  dns_failure: 'network.issue.dns_failure',
-  dns_failure_v6: 'network.issue.dns_failure_v6',
-  dns_ipv6_unverified: 'network.issue.dns_ipv6_unverified',
-  dns_slow: 'network.issue.dns_slow',
-  https_cloudflare: 'network.issue.https_cloudflare',
-  https_google: 'network.issue.https_google',
-  https_v6_cloudflare: 'network.issue.https_v6_cloudflare',
-  https_v6_google: 'network.issue.https_v6_google',
-  icmp_cloudflare: 'network.issue.icmp_cloudflare',
-  icmp_google: 'network.issue.icmp_google',
-  icmp_v6_cloudflare: 'network.issue.icmp_v6_cloudflare',
-  icmp_v6_google: 'network.issue.icmp_v6_google',
-  internet_both: 'network.issue.internet_both',
-  internet_v6: 'network.issue.internet_v6',
-  pihole_api: 'network.issue.pihole_api',
-  unifi_devices: 'network.issue.unifi_devices',
-  unifi_web: 'network.issue.unifi_web',
-  wan_down: 'network.issue.wan_down',
-} as const satisfies Record<string, MessageKey>;
-
-/** The issue ids the catalog words one by one (the `coverage_*` family has one message for all, with the component). */
-export const ISSUE_IDS: readonly string[] = Object.keys(ISSUE_WORDS);
-
 /** One of the four health tiles. */
 export interface HealthTileView {
   scope: ScopeKey;
@@ -192,14 +169,6 @@ export interface HealthTileView {
   line: string;
   /** What a screen reader says: the area, the state and the line. */
   aria: string;
-}
-
-/** The words of an issue: its catalog message, the `coverage_*` family's, or "{component} needs a look" for an id the panel does not know (a new rule shows up before the panel learns it). */
-function issueWords(issue: HealthIssue, area: string, t: Translate): string {
-  const component = issue.component || area;
-  const known = (ISSUE_WORDS as Record<string, MessageKey | undefined>)[issue.issue];
-  if (known) return t(known);
-  return t(issue.issue.startsWith('coverage_') ? 'network.issue.coverage' : 'network.issue.other', {component});
 }
 
 /**
@@ -225,7 +194,7 @@ export function healthTiles(health: HealthInputs | null, now: number, deps: Heal
       // the rules' age when it is a number, else how long the scope has been where it is
       const ageMs =
         top.ageS !== null ? top.ageS * 1000 : reading.since !== null ? Math.max(0, now - reading.since) : null;
-      const words = issueWords(top, area, t);
+      const words = issueWords(top.issue, top.component || area, t);
       line = ageMs === null ? words : t('network.health.aged', {line: words, age: fmt.durationShort(ageMs)});
     }
     return [
@@ -278,6 +247,17 @@ export function responseTime(
   const own = lowestOf(latency.filter(sensor => sensor.line === (inUse ?? 'primary')).map(sensor => sensor.ms));
   return own ?? lowestOf(latency.map(sensor => sensor.ms));
 }
+
+/** The share of a DHCP pool's addresses taken from which the Devices card says the network is running out, in percent. */
+const DHCP_PRESSURE = 80;
+
+/** The number of devices with a weak Wi-Fi signal, as the bridge counts them; null with no bridge, no Wi-Fi block or a sensor that reads no count. 0 is a count. */
+export const weakSignal = (health: Pick<HealthInputs, 'wifi'> | null): number | null =>
+  health?.wifi?.weakSignal ?? null;
+
+/** The DHCP pools at 80 percent or more of their addresses, the fullest first (pools as full as each other keep the bridge's order); none without the sensor. */
+export const dhcpPressure = (health: Pick<HealthInputs, 'dhcp'> | null): DhcpPool[] =>
+  (health?.dhcp ?? []).filter(pool => pool.pct >= DHCP_PRESSURE).sort((a, b) => b.pct - a.pct);
 
 /** How long the internet has been down at `now`, in milliseconds: null unless it is down and a sensor says since when; a time ahead of the clock is no time at all. */
 export function downFor(state: Pick<InternetState, 'state' | 'since'>, now: number): number | null {

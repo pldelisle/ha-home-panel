@@ -413,7 +413,7 @@ const EN_FIXTURES = {
 const FR_FIXTURES = {
   'entrance_light_until_closed.json': [
     'Porte · Front s’ouvre',
-    'Sun · sun est below horizon',
+    'Soleil · sun est below horizon',
     'Lumière · Allumer Living room lamp',
     'Attendre · Front fermée, au plus 10 min',
     'Lumière · Éteindre Living room lamp',
@@ -552,6 +552,12 @@ describe('the helpers', () => {
     expect(durationText(null, EN)).toBe('');
     expect(durationText('', EN)).toBe('');
     expect(durationText(5400, depsOf('fr', STATES))).toBe('1,5 h');
+  });
+
+  test('a state check on the sun is worded as Sun, and in French as Soleil: its domain is one the panel has a word for (#583)', () => {
+    const check = {condition: 'state', entity_id: 'sun.sun', state: 'below_horizon'};
+    expect(conditionText(check, EN).k).toBe('Sun');
+    expect(conditionText(check, depsOf('fr', STATES)).k).toBe('Soleil');
   });
 
   test('nameOf: a template, a variable, every light, the home zone, a name without its device word, an unknown id', () => {

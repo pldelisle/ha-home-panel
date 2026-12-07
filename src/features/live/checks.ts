@@ -1,13 +1,20 @@
-// The header's eighteen Status checks: one named pure rule each over `LiveInputs`: an alarm going off first (spec 31, the panel's strongest
-// attention), a leak sensor that is wet, the legacy `attention()`'s fourteen in its order, then the house's own monitoring (its alerts and its security digest), and the fold.
+// The header's twenty-three Status checks: one named pure rule each over `LiveInputs`: an alarm going off first (spec 31, the panel's strongest
+// attention), a leak sensor that is wet, the legacy `attention()`'s fourteen in its order, then the network's five (the four areas of the home health bridge, and the
+// UniFi equipment that is offline where there is no bridge, spec 28), then the house's own monitoring (its alerts and its security digest), and the fold.
 // Pattern: Chain of Responsibility in its collecting form (Gamma et al.): `CHECKS` is the chain and `runChecks` asks every link,
 // keeping each item and each "all is well" phrase in chain order; a link that returns null does not apply to this house.
-// Must not: import a feature, read the clock or the states (everything comes through `readLive`), or change a threshold: the
-// thresholds are copies of the legacy `attention()`'s, which #256 deleted.
+// The four health areas map the rules' phases (spec 28, "The checks"): Problem is a red item per issue, Warning an amber one, Unknown one amber item for the area,
+// Checking and Maintenance nothing, Recovering and Healthy a clear phrase; an area the house's rules lack is null. The rules decide what is a fault: the panel re-derives no threshold.
+// Must not: import a feature, read the clock or the states (everything comes through `readLive`), change a threshold (the
+// thresholds are copies of the legacy `attention()`'s, which #256 deleted), word an issue but through `issueWords`, show the home server (nothing about the NAS is shown), or list a device twice (the bridge's scope silences `unifiDeviceOffline`).
 import {HOUR_MS, MINUTE_MS} from '../../core/figures.ts';
 import type {Formatters} from '../../core/i18n/format.ts';
+import type {MessageKey} from '../../core/i18n/en.ts';
+import {issueWords} from '../../core/i18n/issue-words.ts';
 import {roomName, type RoomNameDeps} from '../../core/i18n/room-name.ts';
 import {wetLeaks} from '../../devices/leaks.ts';
+import type {HealthIssue, ScopeKey} from '../../providers/home-health.ts';
+import type {FeatureKey} from '../../ui/feature.ts';
 import type {LiveInputs} from './inputs.ts';
 
 export interface CheckItem {
@@ -16,6 +23,8 @@ export interface CheckItem {
   line: string;
   /** Unique in the popup's list: the check's key, with the sensor's id for a check that names one sensor per item. */
   key: string;
+  /** Where a tap on the item goes (spec 28, #299): the tab it asks the shell for. Absent, the item is words only. */
+  go?: {tab: FeatureKey};
 }
 
 /** What one link says: an item, several (one per sensor), and the phrase it says when all is well; any of them may be absent. */
@@ -285,6 +294,111 @@ export const wallboxOffline: Check = {
   },
 };
 
+/** The four areas the bridge's rules judge, with the scope each reads, the word that names it and the part it plays in "Can't check ... right now". */
+const AREAS = {
+  internet: {scope: 'internet', word: 'live.check.health.internet'},
+  dns: {scope: 'dns', word: 'live.check.health.dns'},
+  network: {scope: 'unifi', word: 'live.check.health.network'},
+  adBlocking: {scope: 'pihole', word: 'live.check.health.adBlocking'},
+} as const satisfies Record<string, {scope: ScopeKey; word: MessageKey}>;
+type Area = keyof typeof AREAS;
+
+/** Where the network's items lead: the Network tab, where the equipment, the internet and the rules' issues are told in full. */
+const NETWORK_TAB = {tab: 'network'} as const satisfies NonNullable<CheckItem['go']>;
+
+/** An issue's line: its words and how long it has stood. The rules' age when it is a number, else how long the area has been where it is; no age when neither is known. */
+function issueLine(issue: HealthIssue, area: string, since: number | null, now: number, {t, fmt}: CheckDeps): string {
+  const words = issueWords(issue.issue, issue.component || area, t);
+  const ageMs = issue.ageS !== null ? issue.ageS * 1000 : since !== null ? Math.max(0, now - since) : null;
+  if (ageMs === null) return words;
+  return t(issue.phase === 'problem' ? 'live.check.health.problemFor' : 'live.check.health.warningFor', {
+    line: words,
+    d: fmt.durationShort(ageMs),
+  });
+}
+
+/**
+ * One area of the house's health as a link of the chain. Null where the bridge or the area's scope is absent. The scope's number says Healthy, Checking, Warning,
+ * Unknown or Problem; Recovering and Maintenance come only from an issue's phase, so a quiet scope with a recovering issue says "recovering".
+ */
+function healthCheck(key: string, area: Area): Check {
+  const {scope, word} = AREAS[area];
+  return {
+    key,
+    run: (inputs, deps) => {
+      const reading = inputs.health?.scopes[scope];
+      if (!inputs.health || !reading) return null;
+      const {t} = deps;
+      const name = t(word);
+      const issues = inputs.health.issues.filter(issue => issue.scope === scope);
+      const item = (level: CheckItem['level'], itemKey: string, line: string): CheckItem => ({
+        level,
+        key: itemKey,
+        title: name,
+        line,
+        go: NETWORK_TAB,
+      });
+      const cantCheck = () => item('warn', `health:unknown:${scope}`, t('live.check.health.cantCheck', {area}));
+      if (reading.state === 'unknown') return {items: [cantCheck()]};
+      const items: CheckItem[] = [];
+      for (const issue of issues) {
+        if (issue.phase !== 'problem' && issue.phase !== 'warning') continue;
+        items.push(
+          item(
+            issue.phase === 'problem' ? 'crit' : 'warn',
+            `health:${issue.issue}:${issue.component}`,
+            issueLine(issue, name, reading.since, inputs.now, deps),
+          ),
+        );
+      }
+      // Unknown is one item for the whole area, however many issues are unknown
+      if (issues.some(issue => issue.phase === 'unknown')) items.push(cantCheck());
+      // a scope whose number says Problem or Warning with no issue to say why (the two polls disagree for a moment) still counts, as an area that needs a look
+      if (!items.length && (reading.state === 'problem' || reading.state === 'warning'))
+        items.push(
+          item(reading.state === 'problem' ? 'crit' : 'warn', `health:other:${scope}`, issueWords('other', name, t)),
+        );
+      if (items.length) return {items};
+      if (issues.some(issue => issue.phase === 'recovering'))
+        return {clear: t('live.check.health.recovering', {area: name})};
+      // the rules are still confirming, or a routine job runs: nothing to say
+      if (
+        reading.state === 'checking' ||
+        issues.some(issue => issue.phase === 'checking' || issue.phase === 'maintenance')
+      )
+        return {};
+      return {clear: t('live.check.health.ok', {area: name})};
+    },
+  };
+}
+
+export const internetHealth = healthCheck('internetHealth', 'internet');
+export const dnsHealth = healthCheck('dnsHealth', 'dns');
+export const networkHealth = healthCheck('networkHealth', 'network');
+export const adBlockingHealth = healthCheck('adBlockingHealth', 'adBlocking');
+
+/**
+ * A UniFi gateway or switch that is offline is red and an access point amber, from the integration, for a house with no bridge. The bridge's `unifi` scope covers the same
+ * devices with the rules' own `unifi_devices` issue, so whenever that scope exists, even Healthy, this yields nothing: one source, no duplicate. Null without the integration.
+ */
+export const unifiDeviceOffline: Check = {
+  key: 'unifiDeviceOffline',
+  run: ({unifi, health}, {t}) => {
+    if (!unifi || health?.scopes.unifi) return null;
+    return {
+      items: unifi.devices
+        .filter(device => device.state === 'offline')
+        .map(device => ({
+          level: device.kind === 'ap' ? 'warn' : 'crit',
+          key: `unifiOffline:${device.id}`,
+          title: t('live.check.unifiOffline', {name: device.name}),
+          line: t('live.check.unifiOfflineLine', {kind: device.kind}),
+          go: NETWORK_TAB,
+        })),
+    };
+  },
+};
+
 export const infraAlerts: Check = {
   key: 'infraAlerts',
   run: ({infraAlerts: monitoring, now}, {t, fmt}) => {
@@ -325,7 +439,7 @@ export const securityDigest: Check = {
   },
 };
 
-/** The chain, in the legacy `attention()`'s order then the monitoring's, which is the popup's list order. */
+/** The chain, in the legacy `attention()`'s order, then the network's, then the monitoring's, which is the popup's list order. */
 export const CHECKS: readonly Check[] = [
   alarmTriggered,
   leakWet,
@@ -343,6 +457,11 @@ export const CHECKS: readonly Check[] = [
   sensorBatteryLow,
   doorsClosed,
   wallboxOffline,
+  internetHealth,
+  dnsHealth,
+  networkHealth,
+  adBlockingHealth,
+  unifiDeviceOffline,
   infraAlerts,
   securityDigest,
 ];

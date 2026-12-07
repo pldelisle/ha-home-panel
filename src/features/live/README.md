@@ -13,12 +13,15 @@ src/providers/
   power.ts                 a room gains present (its thermostat is in the states); waterHeaterNow(states, config)
   fordpass.ts              the car gains lockState, tiresLow, socReporting, chargePowerKw, chargeEstimates and plugChangedAt
   wallbox.ts               gains statusPresent and DEFAULT_KWH_PRICE (shared with Car)
+  home-health.ts           homeHealth: the four areas' phases and the kept issues (spec 27), read by the network's checks (spec 28)
+  unifi-network.ts         unifiNetwork: the UniFi equipment, read for unifiDeviceOffline (spec 28)
 src/core/i18n/
   format.ts                gains durationShort(ms): `52 min`, `1 h 50`, `3 h`
+  issue-words.ts           issueWords(issue, component, t): an issue's line, shared with the Network page (spec 28)
 src/features/live/
   README.md
   inputs.ts                readLive(states, registries, config, names, now): LiveInputs, the providers composed
-  checks.ts                the sixteen checks, CHECKS (the chain) and runChecks(inputs, deps)
+  checks.ts                the twenty-three checks, CHECKS (the chain) and runChecks(inputs, deps)
   ids.ts                   liveIds(store): every id readLive reads
   activities.ts            hiloActivity, carActivity, waterActivity: each running activity's pill text, ring and card
   done.ts                  nextDone(previous, activities, inputs): the ten-minute "finished" state, LiveState
@@ -35,30 +38,37 @@ An activity is one thing running now: a Hilo challenge, the car charging (or pau
 
 ## The Status checks
 
-Each check is a named `Check`: a key and `run(inputs, deps)`, which returns `null` when the check does not apply to this house (its integration is absent, so a house without Hilo has no Hilo line at all), else what it says: an `item` (`crit` or `warn`, a title and a line), `items` (one per sensor, for the open doors, the offline sensors and the low batteries) and the phrase it says when all is well (`clear`, such as "Car locked"). `CHECKS` lists them in the legacy `attention()`'s order, then the two of the house's own monitoring, which is the popup's list order, and `runChecks` folds the chain: the items in chain order, then the phrases in chain order. This is Chain of Responsibility in its collecting form (Gamma et al., _Design Patterns_): every link is asked and none stops the chain.
+Each check is a named `Check`: a key and `run(inputs, deps)`, which returns `null` when the check does not apply to this house (its integration is absent, so a house without Hilo has no Hilo line at all), else what it says: an `item` (`crit` or `warn`, a title and a line), `items` (one per sensor, for the open doors, the offline sensors and the low batteries) and the phrase it says when all is well (`clear`, such as "Car locked"). `CHECKS` lists them in the legacy `attention()`'s order, then the network's five (spec 28), then the two of the house's own monitoring, which is the popup's list order, and `runChecks` folds the chain: the items in chain order, then the phrases in chain order. This is Chain of Responsibility in its collecting form (Gamma et al., _Design Patterns_): every link is asked and none stops the chain.
 
 The thresholds are the legacy panel's, compared the same way: the Hydro-Québec balance is stale after more than 36 hours, a door is a warning after more than ten minutes open, a sensor's battery under 15 percent. A new check is one function, one line in `CHECKS` and one test. The fifteenth and sixteenth read the house's own monitoring: the alerts Prometheus fires and the nightly security digest, each through a Home Assistant sensor, never Prometheus itself (spec 27).
 
-| Check                     | Applies when                                 | Item                               | Phrase                                         |
-| ------------------------- | -------------------------------------------- | ---------------------------------- | ---------------------------------------------- |
-| `hydroQuebecStale`        | the balance sensor is in the states          | warn, stale or unavailable         | Hydro-Québec updating                          |
-| `heatPumpOffline`         | the heat pump is in the states               | crit, with its maker               | Heat pump online                               |
-| `hiloGatewayOffline`      | the gateway sensor is in the states          | crit, off or disconnected          | Hilo gateway online                            |
-| `thermostatsNotReporting` | a room's thermostat is in the states         | warn, the rooms' names             |                                                |
-| `criticalPeak`            | Hydro-Québec is there                        | crit now, warn coming              | No critical peak (the peak sensor has a value) |
-| `weatherWarnings`         | the warnings sensor reads a number           | warn                               | No weather alerts                              |
-| `tirePressureLow`         | a car                                        | warn                               |                                                |
-| `carUnlocked`             | a car                                        | warn                               | Car locked                                     |
-| `carNotReporting`         | a car                                        | warn, no charge reading            |                                                |
-| `doorOpenTenMinutes`      | a door sensor                                | warn, one per door                 |                                                |
-| `sensorOffline`           | a door or motion sensor                      | warn, one per sensor               |                                                |
-| `sensorBatteryLow`        | a door or motion sensor                      | warn, one per sensor               |                                                |
-| `doorsClosed`             | a door sensor                                |                                    | Doors closed                                   |
-| `wallboxOffline`          | the charger's status sensor is in the states | warn                               |                                                |
-| `infraAlerts`             | the alerts sensor is in the states           | one per alert, or warn when silent | Servers healthy                                |
-| `securityDigest`          | the digest sensor is in the states           | warn on watch, crit on act         | Security digest clear                          |
+| Check                     | Applies when                                 | Item                                                      | Phrase                                         |
+| ------------------------- | -------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------- |
+| `hydroQuebecStale`        | the balance sensor is in the states          | warn, stale or unavailable                                | Hydro-Québec updating                          |
+| `heatPumpOffline`         | the heat pump is in the states               | crit, with its maker                                      | Heat pump online                               |
+| `hiloGatewayOffline`      | the gateway sensor is in the states          | crit, off or disconnected                                 | Hilo gateway online                            |
+| `thermostatsNotReporting` | a room's thermostat is in the states         | warn, the rooms' names                                    |                                                |
+| `criticalPeak`            | Hydro-Québec is there                        | crit now, warn coming                                     | No critical peak (the peak sensor has a value) |
+| `weatherWarnings`         | the warnings sensor reads a number           | warn                                                      | No weather alerts                              |
+| `tirePressureLow`         | a car                                        | warn                                                      |                                                |
+| `carUnlocked`             | a car                                        | warn                                                      | Car locked                                     |
+| `carNotReporting`         | a car                                        | warn, no charge reading                                   |                                                |
+| `doorOpenTenMinutes`      | a door sensor                                | warn, one per door                                        |                                                |
+| `sensorOffline`           | a door or motion sensor                      | warn, one per sensor                                      |                                                |
+| `sensorBatteryLow`        | a door or motion sensor                      | warn, one per sensor                                      |                                                |
+| `doorsClosed`             | a door sensor                                |                                                           | Doors closed                                   |
+| `wallboxOffline`          | the charger's status sensor is in the states | warn                                                      |                                                |
+| `internetHealth`          | the bridge's Internet scope is there         | crit per Problem, warn per Warning, one warn when Unknown | Internet OK, Internet recovering               |
+| `dnsHealth`               | the bridge's DNS scope is there              | as `internetHealth`                                       | DNS OK, DNS recovering                         |
+| `networkHealth`           | the bridge's UniFi scope is there            | as `internetHealth`                                       | Network OK, Network recovering                 |
+| `adBlockingHealth`        | the bridge's Pi-hole scope is there          | as `internetHealth`                                       | Ad blocking OK, Ad blocking recovering         |
+| `unifiDeviceOffline`      | the UniFi integration, and no UniFi scope    | crit per gateway or switch, warn per access point         |                                                |
+| `infraAlerts`             | the alerts sensor is in the states           | one per alert, or warn when silent                        | Servers healthy                                |
+| `securityDigest`          | the digest sensor is in the states           | warn on watch, crit on act                                | Security digest clear                          |
 
 The legacy `attention()` keeps drawing the popup until #256 switches the header to these rules.
+
+An item may carry a `go: {tab}` (spec 28, #299): the four health areas' items and `unifiDeviceOffline`'s carry `{tab: 'network'}`, the others none. `<hp-status-popup>` draws an item with a `go` as a button (`button.arow`, the kit's row that opens something, with Material's chevron) and one without as the row it always was. A tap dispatches `SheetDismissEvent(STATUS_SHEET)`, which the shell answers by closing the popup (an activity card's Open does the same), and then `TabSelectEvent`, which the shell answers as it does for More's tiles and the Home card's header: it shows the tab and puts the focus in its view. The feature asks and never imports the shell ([ADR 0017](../../../docs/adr/0017-feature-registry.md)).
 
 ## The Home sentence
 

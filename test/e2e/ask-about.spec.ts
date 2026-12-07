@@ -33,7 +33,9 @@ const tabsWidth = (house: House) =>
 /** Opens a room's sheet from its Climate tile. */
 const openRoomSheet = async (house: House, key: string) => {
   await house.tab('climate');
-  await grid(house).locator(`hp-device-tile[data-key="${key}"] button.tap`).click();
+  await grid(house)
+    .locator(`hp-device-tile[data-key="${key}"] button.tap`)
+    .click({position: {x: 16, y: 16}});
   await expect(climateSheets(house).locator('hp-sheet')).toHaveAttribute('open', '');
 };
 
@@ -331,7 +333,7 @@ test.describe('the long press, with Ask', () => {
     await house.tab('climate');
     const tile = climateTile(house, 'bedroom');
     await expect(tile).toHaveAttribute('ask-press', '');
-    await holdMouse(house, tile, 600);
+    await holdMouse(house, tile, 600, 'corner');
     await expect(askDialog(house, 'Ask about Bedroom')).toBeVisible();
     await expect(askSheet(house).locator('#ask-scope')).toContainText('Bedroom');
     await expect(climateSheets(house).locator('hp-sheet[open]')).toHaveCount(0);
@@ -349,7 +351,7 @@ test.describe('the long press, with Ask', () => {
   test("a 100 ms tap opens the room's sheet as before, and no Ask", async ({house}) => {
     await withAsk(house);
     await house.tab('climate');
-    await holdMouse(house, climateTile(house, 'bedroom'), 100);
+    await holdMouse(house, climateTile(house, 'bedroom'), 100, 'corner');
     await expect(climateSheets(house).locator('hp-sheet')).toHaveAttribute('open', '');
     await expect(anyAsk(house)).toHaveCount(0);
   });
@@ -385,7 +387,7 @@ test.describe('the long press, with Ask', () => {
     await withAsk(house);
     await openRoom(house, 'living_room');
     const card = house.root().locator('#pane-room hp-sensor-card');
-    await holdMouse(house, card.getByRole('button', {name: /^Front door/}), 600);
+    await holdMouse(house, card.getByRole('button', {name: /^Front door/}), 600, 'corner');
     await expect(askDialog(house, 'Ask about Front door')).toBeVisible();
     await expect(house.root().locator('hp-sensor-history')).toHaveCount(0);
   });
@@ -401,7 +403,7 @@ test.describe('the long press, without Ask', () => {
     await expect(tile).not.toHaveAttribute('ask-press');
     expect(await preventedAtHost(tile)).toEqual([false, false]);
     await house.page.keyboard.press('Escape');
-    await holdMouse(house, tile, 600);
+    await holdMouse(house, tile, 600, 'corner');
     await expect(anyAsk(house)).toHaveCount(0);
     await house.page.keyboard.press('Escape');
     await house.tab('cams');

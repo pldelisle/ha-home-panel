@@ -3,11 +3,13 @@
 import type {Locator} from '@playwright/test';
 import type {House} from './fixtures';
 
-/** A mouse held on an element's centre for `ms` on the page's clock, then lifted. */
-export const holdMouse = async (house: House, target: Locator, ms: number) => {
+/** A mouse held on an element's centre (or its top-left corner) for `ms` on the page's clock, then lifted. */
+export const holdMouse = async (house: House, target: Locator, ms: number, at: 'centre' | 'corner' = 'centre') => {
   await target.scrollIntoViewIfNeeded();
   const box = (await target.boundingBox())!;
-  await house.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  // the corner: a thermostat tile's stepper and humidity line sit across its middle (spec 48)
+  if (at === 'corner') await house.page.mouse.move(box.x + 16, box.y + 16);
+  else await house.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await house.page.mouse.down();
   await house.clock.runFor(ms);
   await house.page.mouse.up();
