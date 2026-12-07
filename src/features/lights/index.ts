@@ -2,7 +2,7 @@
 // Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data, and its elements are linked by importing this module. Lights is a dashboard (spec 44, ADR 0047): `dashboard` is the bar (`lightsBar`, with the All off pill
 // as its own element), the default layout (`lightsLayout`) and the sheets (`<hp-lights-pane>`: a room's, which fills the screen with its history below, and the history of a lamp, ADR 0021), and its `items` are the kinds
 // the page is made of (`light:<key>`, `lights:other` and `lamp:<id>`; the Scenes row is the shell's); the shell draws the bar and the page grid, so `pane` is only the sheets again. Edit mode is the shell's (a feature never imports it) and
-// saves the layout under `lights`; the old `light_order` is read as the default order, and Reset this page shadows it (`lightsResetPlan`). Lights sits on the phone's bar, so the More sheet never lists it and it has no summary.
+// saves the layout under `lights`; the old `light_order` is read as the default order, and Reset this page shadows it (`lightsResetPlan`). Lights sits on the phone's bar, so the More page never lists it and it has no summary.
 // Its `room` part is the Lights tiles of a room view (ADR 0039) and the lights capsule of the room's card (spec 30, A6). It re-exports `glance`, the Home pane's tile reader (glance.ts, #267), and the ids that tile subscribes to (#268).
 // Its `dockActions` are the hold's menu on the dock button (spec 50).
 // Must not: draw or hold state, import another feature, or read an entity itself.

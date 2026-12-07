@@ -25,6 +25,10 @@ Status: accepted (2026-12-01); amends [0043](0043-a-dock-replaces-the-sidebar-un
 - Baselines for both side layouts (tablet, light and dark, English and French) are recorded once, at 3.0.0.
 - Not decided here: a dock on the right or at the top, and a choice per person rather than per screen (spec 41).
 
+## Update, 2026-12-06 (#1019)
+
+The owner decided, after the HIG audit (finding 3), that names help people learn the dock, on the phone only. The phone's bottom bar draws each button's name under its icon, with the section's short name where the whole one does not fit (never cut mid-word). On a tablet nothing changes: `bottom` stays the default, the bottom pill stays icon-only, and the side dock with names stays a choice under Navigation. A phone and Material still draw their own bar and rail whatever is stored. This amends "Names are drawn only in the side-with-names layout" above for the phone.
+
 ## Read
 
 [0043](0043-a-dock-replaces-the-sidebar-under-liquid-glass.md); [spec 40](../specs/40-arrange-and-pages.md); WAI-ARIA Authoring Practices, Tabs (a vertical tablist); HIG, Sidebars and Tab bars.

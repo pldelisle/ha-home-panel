@@ -12,7 +12,7 @@ src/providers/
   media-players.ts         speakers(states, registries, names, tvId): Speaker[] (generic rules, pure; a provider since #264)
 src/features/media/
   README.md
-  index.ts                 mediaFeature: the registry's descriptor (its `dashboard`, its item kinds and its sheets) and the More sheet's line (mediaBrief)
+  index.ts                 mediaFeature: the registry's descriptor (its `dashboard`, its item kinds and its sheets) and the More page's line (mediaBrief)
   dashboard.ts             mediaBar(inputs, {t}): HeaderBarView, mediaLayout(inputs, scenes): Item[], mediaRoomItems(inputs, areaId, scenes): the speakers, the television and the Scenes row of a room (`scenes.room:<area_id>`); the item keys; pure, table-tested
   kinds.ts                 mediaKinds: the speaker, the television and a room's Scenes row as item kinds of the registry (the house's Scenes row is the shell's `card:scenes`)
   media-item.ts            <hp-media-item>: one item of the page (a speaker or the television), a card or, in a small cell, a tile; media-item.element.css

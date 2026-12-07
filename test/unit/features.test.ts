@@ -74,13 +74,10 @@ describe('the registry', () => {
         f => [f.title, en[f.title]] as [keyof typeof en, string],
       ),
     ];
-    // the More sheet's Close button, which the sheet draws from the catalog (its title, line and the bar's More left the map
-    // after a byte comparison; the French baseline of the sheet holds them)
-    labels.push(['more.close', en['more.close']]);
     for (const [key, english] of labels) expect(fr[key], key).toBe(FR_MAP[english]);
   });
 
-  test('says More as the rewrite map did, on the bar and in the sheet', () => {
+  test('says More as the rewrite map did, on the bar and on the page', () => {
     expect(fr['more.title']).toBe('Plus');
     expect(fr['nav.more']).toBe(fr['more.title']);
   });
@@ -189,7 +186,7 @@ describe('the Media descriptor', () => {
     expect(mediaFeature.available).toBeUndefined();
   });
 
-  // the More sheet's baselines read the legacy line, which leaves the input out: the brief, not the pane's sub-line
+  // the More page's baselines read the legacy line, which leaves the input out: the brief, not the pane's sub-line
   test('says the television and the speakers that play under More, and nothing before the house has been heard', () => {
     expect(mediaFeature.summary?.(env(fakeHass.fromHouse(full)))).toBe('TV on · 1 playing');
     expect(mediaFeature.summary?.(env())).toBeNull();
@@ -243,7 +240,7 @@ describe('the Air descriptor', () => {
     expect(airFeature.room?.chip?.(env(), 'office')).toBeNull();
   });
 
-  // the More sheet's baselines read the legacy word ("Moderate"), not the pane's sub-line ("1 purifier · Moderate"): `airBrief` words the first, the pane the second
+  // the More page's baselines read the legacy word ("Moderate"), not the pane's sub-line ("1 purifier · Moderate"): `airBrief` words the first, the pane the second
   test("says the worst room's level under More, and nothing before the house has been heard", () => {
     expect(airFeature.summary?.(env(fakeHass.fromHouse(full)))).toBe('Moderate');
     expect(airFeature.summary?.(env())).toBeNull();
@@ -281,7 +278,7 @@ describe('the Energy descriptor', () => {
     expect(flags('energy.rings')).toEqual([false, false, false, false, true]);
   });
 
-  // the More sheet's baselines read the legacy word ("3.24 kW now"), not the pane's sub-line; watts under a kilowatt
+  // the More page's baselines read the legacy word ("3.24 kW now"), not the pane's sub-line; watts under a kilowatt
   test("says the grid's power now under More, and nothing before the house has been heard", () => {
     const house = fakeHass.fromHouse(full);
     expect(energyFeature.summary?.(env(null, house))).toBe('3.2\u00a0kW now');

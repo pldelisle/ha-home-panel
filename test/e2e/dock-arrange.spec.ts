@@ -1,5 +1,5 @@
 // The dock in edit mode (spec 40, ticket C13): an admin drags the dock's sections into order, hides the ones the house never opens and shows them again from the edit bar's "Hidden sections", and the
-// phone's bar and its More sheet follow the order. Driven as a person drives it (the pointer, the keys, the Settings popup's way in); what is read back is the dock, the sheet, the live region and the system data
+// phone's bar and its More page follow the order. Driven as a person drives it (the pointer, the keys, the Settings popup's way in); what is read back is the dock, the page, the live region and the system data
 // the harness logs. Every spec here runs with Reduce Motion, so the units take a dashed outline.
 import AxeBuilder from '@axe-core/playwright';
 import {test, expect, type House} from './fixtures';
@@ -14,10 +14,10 @@ const dock = (house: House) =>
   rail(house)
     .locator('.rtab[data-tab]:visible')
     .evaluateAll(els => els.map(el => el.getAttribute('data-tab')!));
-/** the sections the More sheet lists, in order, once it is open */
+/** the sections the More page lists, in order, once it is shown */
 const moreKeys = async (house: House) => {
   await house.root().locator('#moretab').click();
-  await expect(house.root().locator('hp-more-sheet').getByRole('dialog')).toBeVisible();
+  await expect(house.root().locator('#pane-more')).toBeVisible();
   return house
     .root()
     .locator('#morelist hp-stat-tile')
@@ -92,7 +92,7 @@ test.describe('the dock as it is saved', () => {
     });
 
     test('the phone bar is the first four rows and More holds the rest, in the same order', async ({house}) => {
-      test.skip(!phone(), 'the phone has a bar and a More sheet');
+      test.skip(!phone(), 'the phone has a bar and a More page');
       const keys = await moreKeys(house);
       expect(keys).toEqual(['climate', 'car', 'energy', 'review', 'media', 'cams', 'network', 'auto']);
     });
@@ -384,14 +384,14 @@ test.describe('on a phone', () => {
     expect(await moreKeys(house)).toEqual(['energy', 'review', 'air', 'media', 'cams', 'network', 'auto']);
   });
 
-  test('a section under More is hidden from the More sheet in edit mode, by its badge and by Delete, without being brought into the bar', async ({
+  test('a section under More is hidden from the More page in edit mode, by its badge and by Delete, without being brought into the bar', async ({
     house,
   }) => {
-    test.skip(!phone(), 'the phone has a More sheet');
+    test.skip(!phone(), 'the phone has a More page');
     await edit(house);
     await house.root().locator('#moretab').click();
-    const sheet = house.root().locator('hp-more-sheet').getByRole('dialog');
-    await expect(sheet).toBeVisible();
+    const page = house.root().locator('#pane-more');
+    await expect(page).toBeVisible();
     const keys = () =>
       house
         .root()

@@ -49,10 +49,10 @@ test('no French entry is empty, and placeholders match', () => {
   }
 });
 
-// The More sheet joins its Security fragments with " · " ("1 door open · motion now"). The expected French is written out in
+// The More page joins its Security fragments with " · " ("1 door open · motion now"). The expected French is written out in
 // full, never built by the code under test. The Security move's other fragments are the `was` rows of
 // test/unit/fixtures/moved/security.json, checked by moved-strings.test.ts.
-test('the More sheet line for Security is French in every part and has no stray colon', () => {
+test('the More page line for Security is French in every part and has no stray colon', () => {
   const frText = frTextFor([]);
   expect(frText('1 door open · motion now')).toBe('1 porte ouverte · mouvement en cours');
   // without a motion part the line ends in "open", and the sensor-row pattern must not take the whole line

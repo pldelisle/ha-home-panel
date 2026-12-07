@@ -1,4 +1,4 @@
-/* The badge in a header's corner, written once for the pane header, the More sheet and the legacy sheets: the subject's icon beside
+/* The badge in a header's corner, written once for the pane header, the More page and the legacy sheets: the subject's icon beside
    the title, on no fill (the owner's choice, 2026-11-17: a bare icon reads as the title's, not as a button), with or without glass.
    A header is `.ph` with a `.badge` in it. Inside an
    element `.app.cp` and `.app.gl` read as `:host([compact])` and `:host([glass])` (host.ts). */

@@ -1,6 +1,6 @@
 // A room as the panel lists it: its area and name, the glyph its chip, row and header wear, guessed from the name, and which subjects have tiles in it.
 // Pattern: a value type and a pure function over `guessIcon`, the table-driven guess (McConnell, Code Complete); a module of its own so the Home pane and
-// the More sheet can draw a room without importing `rooms.ts`, which imports the registry, which imports the Home pane (a cycle).
+// the More page can draw a room without importing `rooms.ts`, which imports the registry, which imports the Home pane (a cycle).
 // Must not: read the DOM, an entity or a locale, or draw: it returns a name, or the descriptors that answer for a room.
 import {guessIcon, type RoomIcon} from '../core/room-icons.ts';
 import type {FeatureDescriptor, FeatureEnv} from '../ui/feature.ts';

@@ -39,7 +39,7 @@ export interface FeatureEnv {
   sheetDetail(id: string): unknown;
   /** The area of the room view shown (ADR 0039), or null while a section is: a feature draws its tiles for that room only. */
   readonly room: string | null;
-  /** The rooms of the house, by area and name, sorted by name (ADR 0039): Home's room cards or its Rooms row draw them, the dock's Rooms entry and the phone's More sheet list them. */
+  /** The rooms of the house, by area and name, sorted by name (ADR 0039): Home's room cards or its Rooms row draw them, the dock's Rooms entry and the phone's More page list them. */
   readonly rooms: readonly {readonly areaId: string; readonly name: string}[];
   /** Whether Home shows its rooms as room cards under the scenes row, and no chips row: the Liquid Glass design on a screen that is not a phone (ADR 0043). The phone and Material keep the chips row. */
   readonly roomCards: boolean;
@@ -253,6 +253,8 @@ export interface FeatureDescriptor {
   key: FeatureKey;
   /** The rail label, the pane heading and the More list. */
   title: MessageKey;
+  /** The name for a place too narrow for the title, the phone bar's button under its icon (a name is never cut mid-word): absent when the title fits. The title stays the tooltip and the accessible name. */
+  shortTitle?: MessageKey;
   icon: IconName;
   /** A colour token such as `var(--m-blue)`. */
   color: string;

@@ -17,7 +17,6 @@ const energyTile = (house: House) =>
 const lightSheet = (house: House) => house.root().locator('#sh-light');
 // Energy's detail is an element's sheet (#240): its panel (the ARIA dialog) is in the page only while the sheet is open
 const energySheet = (house: House) => house.root().getByRole('dialog', {name: 'Home energy'});
-const moreSheet = (house: House) => house.root().locator('hp-more-sheet .sheet');
 const officeTile = (house: House) => house.root().locator(`${OFFICE_ROW}:visible`);
 
 // the element that has focus, through every shadow root, as the tag, the class and the id or data attribute that name it
@@ -156,26 +155,18 @@ test('Escape with the settings popup and a sheet both open closes the sheet firs
   await expect(popup).toBeHidden();
 });
 
-test('a sheet asked for from an element closes More first: one Escape closes one sheet', async ({house}) => {
+test('a sheet asked for from an element opens over the More page, and Escape closes the sheet and leaves the page', async ({
+  house,
+}) => {
   phoneOnly();
   await house.root().locator('#moretab').click();
-  await expect(moreSheet(house)).toBeVisible();
+  await expect(house.root().locator('#pane-more')).toBeVisible();
   await dispatch(house, 'sheet-request', {id: 'energy.detail', detail: null});
   await expect(energySheet(house)).toBeVisible();
-  await expect(moreSheet(house)).toBeHidden();
   await house.page.keyboard.press('Escape');
   await expect(energySheet(house)).toBeHidden();
-  await expect(moreSheet(house)).toBeHidden(); // it was not waiting underneath
-});
-
-test('More asked for from an element closes the sheet that is open', async ({house}) => {
-  phoneOnly();
-  await energyTile(house).click();
-  await expect(energySheet(house)).toBeVisible();
-  await dispatch(house, 'sheet-request', {id: 'shell.more', detail: null});
-  await expect(moreSheet(house)).toBeVisible();
-  await expect(energySheet(house)).toBeHidden();
-  await expect(house.root().locator('hp-more-sheet hp-stat-tile')).toHaveCount(8); // the words under the sections were asked for (the Review, kept off the phone's bar, is the seventh, and Network the eighth)
+  await expect(house.root().locator('#pane-more')).toBeVisible(); // a page, not a sheet: Escape has nothing of it to close
+  await expect(house.root().locator('hp-more-page hp-stat-tile')).toHaveCount(8); // the words under the sections were asked for (the Review, kept off the phone's bar, is the seventh, and Network the eighth)
 });
 
 test('a toast asked for from an element shows, and a sticky one stays until it is tapped', async ({house}) => {

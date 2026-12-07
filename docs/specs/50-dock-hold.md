@@ -123,7 +123,7 @@ Nothing is configured: the scenes follow the existing `scenes:` order. A look-on
 
 ### What does not change
 
-- A tap, the arrow keys, edit mode (its hold on the page, the dock's drag, the remove badge, the page menu and its menu key), Ask about, the swipe between sections, the More sheet and the Rooms sheet.
+- A tap, the arrow keys, edit mode (its hold on the page, the dock's drag, the remove badge, the page menu and its menu key), Ask about, the swipe between sections, the More page and the Rooms sheet.
 - No config option, no token, no new service: every command is one a page already sends.
 
 ### The test houses
@@ -140,7 +140,7 @@ A good test says what a person sees and gets (the menu opens at the icon with th
 
 ## Out of Scope
 
-- A hold on the More sheet's tiles, the Rooms sheet's rows, Home's room cards or a custom page's dock button (outside edit mode).
+- A hold on the More page's tiles, the Rooms sheet's rows, Home's room cards or a custom page's dock button (outside edit mode).
 - Actions for Home, Climate, Security and the rest; a config option to choose them.
 - The routine toggles of `modes:`; a volume control in the menu.
 - Reordering or hiding entries; a "Open the page" entry (the tap does that).

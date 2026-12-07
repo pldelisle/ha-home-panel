@@ -1,13 +1,12 @@
-// <hp-more-sheet>: the phone's More sheet, the sections the bar does not hold, one summary tile each, in its own shadow root.
-// Pattern: humble object (Meszaros, xUnit Test Patterns) drawn from the dock's rows after the bar, composing the kit's <hp-sheet> for its chrome;
-// properties down, events up (Lit docs, Events): a tile's `tile-open` becomes the kit's `TabSelectEvent`; the sheet's `sheet-close` passes through.
+// <hp-more-page>: the phone's More page, the sections the bar does not hold, one summary tile each, and the rooms, in its own shadow root.
+// Pattern: humble object (Meszaros, xUnit Test Patterns) drawn from the dock's rows after the bar; a page of the tab bar and not a sheet (Apple HIG, Tab bars: a tab shows a page, ADR 0069), so it draws no chrome of its own, only a heading and the list;
+// properties down, events up (Lit docs, Events): a tile's `tile-open` becomes the kit's `TabSelectEvent`.
 // A custom page of the house is a tile like a section (its icon and its name, drawn as text); in edit mode its cell also has a menu button that asks for Rename and Delete, as its dock button's menu does. Below the sections it lists the rooms, a Rooms heading and a row for each, since the phone has no room cards (ADR 0039, #511): the kit's list rows (`.arow`).
-// Must not: draw a sheet's chrome, choose the tab, listen for Escape or know which sheet is open (the shell and its host do), or import a feature.
+// Must not: be a sheet (no grabber, no Close, no Escape), choose the tab, know whether it is shown (the shell draws it only while it is), or import a feature.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
-import '../ui/sheet.ts';
 import '../ui/stat-tile.ts';
 import type {TileOpenDetail} from '../ui/stat-tile.ts';
 import {ico, pageIcon} from '../ui/icons.ts';
@@ -16,7 +15,7 @@ import type {FeatureKey} from '../ui/feature.ts';
 import {TabSelectEvent} from '../ui/events.ts';
 import type {DockRow} from './dock.ts';
 import {roomIcon, type Room} from './room.ts';
-import moreSheetOwn from './more-sheet.element.css?inline';
+import morePageOwn from './more-page.element.css?inline';
 import {forShadow} from '../ui/styles/host.ts';
 
 /** In edit mode a section of the list is hidden from the dock (its badge, or Delete on it): the shell saves it. */
@@ -33,7 +32,7 @@ export class PageMenuRequestEvent extends CustomEvent<{id: string; anchor: HTMLE
   }
 }
 
-export class MoreSheet extends LitElement {
+export class MorePage extends LitElement {
   static override properties = {
     rows: {attribute: false},
     shown: {attribute: false},
@@ -41,7 +40,6 @@ export class MoreSheet extends LitElement {
     roomColor: {},
     summaries: {attribute: false},
     current: {},
-    open: {type: Boolean, reflect: true},
     editing: {type: Boolean},
   };
   /** What it lists: the dock's rows after the phone's bar (`dockRows`), sections and custom pages, in the dock's order. */
@@ -56,17 +54,16 @@ export class MoreSheet extends LitElement {
   declare summaries: Readonly<Partial<Record<FeatureKey, string | null>>>;
   /** The key of the tab shown (a section's, or `page:<id>`): its tile carries the ring. */
   declare current: string;
-  declare open: boolean;
   /** Edit mode is on (an admin arranging the dock): each section carries a remove badge, and Delete on a tile hides it. */
   declare editing: boolean;
   // the tile that takes focus once the list is drawn again without the one that was hidden
   private refocus: string | undefined;
 
-  // `display: contents`: the sheet is `position: fixed`, so the host takes no room in the frame it sits in
-  // The element's own rules, its `:host` and what only its tree has, are in more-sheet.element.css.
-  static override styles = [common, more, list, unsafeCSS(forShadow(moreSheetOwn))];
+  // `display: block`: the page is a block in its pane
+  // The element's own rules, its `:host` and what only its tree has, are in more-page.element.css.
+  static override styles = [common, more, list, unsafeCSS(forShadow(morePageOwn))];
 
-  // the sheet's words are catalog messages, so it asks the store for `t`; it reads no entity
+  // the page's words are catalog messages, so it asks the store for `t`; it reads no entity
   private readonly store = new StoreController(this, {ids: () => []});
   // `compact` and `large-text` as host attributes, which the list's rule tests
   private readonly appearance = new AppearanceConsumer(this);
@@ -80,26 +77,18 @@ export class MoreSheet extends LitElement {
     this.roomColor = 'var(--c-grid)';
     this.summaries = {};
     this.current = 'home';
-    this.open = false;
     this.editing = false;
   }
 
   protected override render() {
     const {t} = this.store.store;
-    return html`<hp-sheet
-      .open=${this.open}
-      .icon=${'more'}
-      .color=${'var(--c-home)'}
-      .heading=${t('more.title')}
-      .closeLabel=${t('more.close')}
-    >
-      <div slot="sub">${t('more.sub')}</div>
-      <div class="morelist" id="morelist" @keydown=${this.onKey}>${this.open ? this.renderTiles() : nothing}</div>
-      ${this.open ? this.renderRooms() : nothing}
-    </hp-sheet>`;
+    return html`<h2 class="morehead" id="morehead">${t('more.title')}</h2>
+      <p class="moresub">${t('more.sub')}</p>
+      <div class="morelist" id="morelist" @keydown=${this.onKey}>${this.renderTiles()}</div>
+      ${this.renderRooms()}`;
   }
 
-  // The tiles exist only while the sheet is open: a tablet never opens it, and a phone draws six tiles when it is asked to. In edit mode each is in a cell with its remove badge (a real button here: this is no tablist).
+  // The shell draws this element only while More is shown, so a tablet never draws a tile. In edit mode each is in a cell with its remove badge (a real button here: this is no tablist).
   private renderTiles() {
     const {t} = this.store.store;
     return repeat(
@@ -175,8 +164,8 @@ export class MoreSheet extends LitElement {
   }
 
   /**
-   * Focuses the tile of the cell for `key` (or, with `orFirst`, the first cell's when that one is not drawn), once the sheet is drawn: the page a delete took away had its cell here, and the sheet holds the focus while
-   * it is open (ui/controllers/focus-containment.ts), so the focus goes to a cell beside it rather than to the dock behind. Says whether a tile took it.
+   * Focuses the tile of the cell for `key` (or, with `orFirst`, the first cell's when that one is not drawn), once the page is drawn: the page a delete took away had its cell here, so the focus goes to a cell beside it rather than
+   * to nowhere. Says whether a tile took it.
    */
   focusCell(key: string | undefined, orFirst = true): boolean {
     const cells = [...this.renderRoot.querySelectorAll<HTMLElement>('.morecell')];
@@ -213,7 +202,7 @@ export class MoreSheet extends LitElement {
     this.dispatchEvent(new TabSelectEvent({room: areaId}));
   }
 
-  // A tile says which one was tapped; the shell decides what that does, so the sheet turns it into its own event.
+  // A tile says which one was tapped; the shell decides what that does, so the page turns it into its own event.
   private readonly select = (e: CustomEvent<TileOpenDetail>): void => {
     e.stopPropagation();
     const {key} = e.detail;
@@ -225,8 +214,8 @@ export class MoreSheet extends LitElement {
 
 declare global {
   interface HTMLElementTagNameMap {
-    'hp-more-sheet': MoreSheet;
+    'hp-more-page': MorePage;
   }
 }
 
-if (!customElements.get('hp-more-sheet')) customElements.define('hp-more-sheet', MoreSheet);
+if (!customElements.get('hp-more-page')) customElements.define('hp-more-page', MorePage);

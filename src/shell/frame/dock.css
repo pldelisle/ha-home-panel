@@ -1,7 +1,7 @@
 /* ---- The dock (spec 30 ticket A8, ADR 0043, docs/design.md "The dock"). ----
-   Every design but Material (`.dk` on `.app`) draws its navigation as a floating pill of round, icon-only buttons at the bottom of the screen, centred on a
+   Every design but Material (`.dk` on `.app`) draws its navigation as a floating pill of round, icon-only buttons (a phone's, with the name under each icon) at the bottom of the screen, centred on a
    tablet and across the screen on a phone. It is the rail's own `<nav>` and tablist, drawn differently: `role="tab"`, one tab stop, the arrow keys and `aria-controls`
-   are the shell's. A button's name is its text, which is clipped to nothing here and read by a screen reader, and its tooltip (`title`); the open one has the selection
+   are the shell's. A button's name is its text, which is clipped to nothing here (a phone's and the side dock's with names draw it) and read by a screen reader, and its tooltip (`title`); the open one has the selection
    fill, the one blue on its icon and a soft glow. The tablet's dock shows every section the house has, as wide as the screen allows, and scrolls sideways only on a
    screen too narrow for all of them; the phone's shows the four sections of the bar and More. A band of the wallpaper under it (`.wrap::after`) fades out what
    scrolls behind it, so no text runs into the pill (the scroll edge). Material keeps its rail and its bar (tabs.css, phone.css). The sizes are the dock tokens of tokens.css.
@@ -130,6 +130,34 @@
   padding: 0;
   overflow: hidden;
   clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* the five touch the bar's width between them, with no gap: the names take what the gaps would */
+.app.tabsv.dk.cp .rail .rtabs {
+  gap: 0;
+}
+/* a phone's buttons carry their names under the icons, as an iPhone's tab bar does (#1019): the five share the bar's width, each a rounded square the dock's 50 px high instead of a circle, the icon over a
+   one-line name. A name is whole or it is the section's short name (`rowShortName`), never cut mid-word; the text size grows it up to 1.3 times (the largest step), so five names still fit 393 px. */
+.app.tabsv.dk.cp .rail .rtabs .rtab {
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: calc(2px * var(--dock-scale));
+  width: auto;
+  min-width: 0;
+  padding: 0 1px;
+  border-radius: var(--shape-control-sm);
+}
+.app.tabsv.dk.cp .rail .rtabs .rtab span {
+  position: static;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  margin: 0;
+  overflow: hidden;
+  clip-path: none;
+  font: 600 calc(11px * min(var(--tx, 1), 1.3)) / 1.15 var(--f-body);
+  text-align: center;
+  text-overflow: clip;
   white-space: nowrap;
 }
 /* the open one: the selection fill, the one blue and a glow, whichever section it is (a section never colours the navigation, docs/design.md) */
