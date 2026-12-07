@@ -31,6 +31,7 @@ export interface HomeItemContext extends ItemContext {
 
 type HomeKind = ItemKind<HomeItemContext>;
 
+const NOT_PLAYING = {music: false, tv: false} as const;
 const NO_DEPS: GlanceDeps = {history: null, now: 0};
 const glanceSource = (key: string) => GLANCE_SOURCES.find(s => `card:glance.${s.key}` === key);
 const always = () => true;
@@ -255,6 +256,8 @@ const KINDS: readonly HomeKind[] = [
         .image=${view?.image ?? null}
         .figures=${view?.figures ?? []}
         .capsules=${view?.capsules ?? []}
+        .playing=${view?.playing ?? NOT_PLAYING}
+        .playingWords=${view?.playingWords ?? []}
       ></hp-room-card>`;
     },
   },

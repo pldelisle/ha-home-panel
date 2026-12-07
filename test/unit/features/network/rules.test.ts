@@ -3,13 +3,16 @@
 // `watchList` is the config's watched devices as the Devices card lists them: expectations are literals over literal states; the names go through the real resolver, so a rename in the config is read as it is on the tablet.
 // The inputs are literal `HealthInputs`, and one test reads the issues through `homeHealth`, so an issue of a scope the panel drops is proven never to reach a tile.
 import {describe, expect, test} from 'vitest';
+import {ISSUE_IDS} from '../../../../src/core/i18n/issue-words.ts';
 import {createNames} from '../../../../src/core/i18n/names.ts';
 import {
   adminHints,
   cannotCheck,
+  downFor,
   firmwareCount,
   healthTiles,
-  ISSUE_IDS,
+  lineInUse,
+  responseTime,
   uptimeSpan,
   watchList,
 } from '../../../../src/features/network/rules.ts';
@@ -541,5 +544,82 @@ describe('cannotCheck', () => {
   test('is false with no bridge and with no scope at all', () => {
     expect(cannotCheck(null)).toBe(false);
     expect(cannotCheck(health({}))).toBe(false);
+  });
+});
+
+// the Internet card's rules (spec 27, Network 11): which line the house is on, how fast it answers, how long it has been down
+describe('lineInUse', () => {
+  const line = (group: string, up: boolean, priority: number | null) => ({group, up, priority});
+
+  test('is the primary while the lowest-priority line is up, even with the backup up too', () => {
+    expect(lineInUse([line('WAN', true, 1), line('WAN2', true, 2)])).toBe('primary');
+    expect(lineInUse([line('WAN', true, 1), line('WAN2', false, 2)])).toBe('primary');
+  });
+
+  test('is the backup when the primary is down and another line is up', () => {
+    expect(lineInUse([line('WAN', false, 1), line('WAN2', true, 2)])).toBe('backup');
+  });
+
+  test('is null when no line is up, and when the house has none', () => {
+    expect(lineInUse([line('WAN', false, 1), line('WAN2', false, 2)])).toBeNull();
+    expect(lineInUse([])).toBeNull();
+  });
+
+  test('is the primary for a house with one line, whatever its priority', () => {
+    expect(lineInUse([line('WAN', true, null)])).toBe('primary');
+    expect(lineInUse([line('WAN', true, 3)])).toBe('primary');
+  });
+});
+
+describe('responseTime', () => {
+  const rtt = (...ms: (number | null)[]) =>
+    ms.map((value, i) => ({target: i ? ('google' as const) : ('cloudflare' as const), ms: value}));
+  const bridge = (...ms: (number | null)[]) => ({internet: {rtt: rtt(...ms)}}) as unknown as HealthInputs;
+  const latency = (line: 'primary' | 'backup', ms: number | null) => ({line, ms});
+
+  test('is the quickest answer of the bridge’s two web targets', () => {
+    expect(responseTime(bridge(14, 12), [], 'primary')).toBe(12);
+  });
+
+  test('skips a target that has no reading', () => {
+    expect(responseTime(bridge(null, 14), [], 'primary')).toBe(14);
+  });
+
+  test('falls back to the integration’s latency on the line in use when the bridge has none', () => {
+    const lines = [latency('primary', 11), latency('primary', 13), latency('backup', 38)];
+    expect(responseTime(null, lines, 'primary')).toBe(11);
+    expect(responseTime(bridge(null, null), lines, 'primary')).toBe(11);
+    expect(responseTime(null, lines, 'backup')).toBe(38);
+  });
+
+  test('uses the primary’s latency when no line is known to be in use', () => {
+    expect(responseTime(null, [latency('primary', 11), latency('backup', 38)], null)).toBe(11);
+  });
+
+  test('uses any reading there is when the line in use has none', () => {
+    expect(responseTime(null, [latency('primary', null), latency('backup', 38)], 'primary')).toBe(38);
+  });
+
+  test('is null when nothing reads a number', () => {
+    expect(responseTime(null, [], 'primary')).toBeNull();
+    expect(responseTime(bridge(null), [latency('primary', null)], 'primary')).toBeNull();
+  });
+});
+
+describe('downFor', () => {
+  const NOW = Date.parse('2026-12-06T12:00:00Z');
+
+  test('is how long the internet has been down, for a down state', () => {
+    expect(downFor({state: 'down', since: NOW - 4 * 60e3}, NOW)).toBe(4 * 60e3);
+  });
+
+  test('is null when the internet is not down, or when no sensor says since when', () => {
+    expect(downFor({state: 'online', since: NOW - 4 * 60e3}, NOW)).toBeNull();
+    expect(downFor({state: 'backup', since: NOW - 4 * 60e3}, NOW)).toBeNull();
+    expect(downFor({state: 'down', since: null}, NOW)).toBeNull();
+  });
+
+  test('is never negative: a sensor ahead of the tablet’s clock reads as now', () => {
+    expect(downFor({state: 'down', since: NOW + 5000}, NOW)).toBe(0);
   });
 });

@@ -6,15 +6,24 @@
 // `healthTiles` is the four health tiles (`cannotCheck` says when none can be checked): one view for each area the house's rules have, in the order Internet, DNS, Network (the `unifi` scope) and Ad blocking (the `pihole` scope), with no merge of scopes. An area's state is its
 // scope's, whose number cannot say Recovering or Maintenance (only an issue's `phase` label does): a healthy scope whose top issue is one of those two takes it. The line is the top issue's by the severity order the provider sorted
 // the issues in, in the household's words (`network.issue.<id>`), with how long it has stood; an id the catalog lacks reads "{component} needs a look".
+// The Internet card's three: `lineInUse` says whether the house is on its main line or its backup (the provider's `activeLine` picks the line; this says which kind), `responseTime` is the quickest answer the bridge or the integration has (the line in use's, for the integration), `downFor` is how long the internet has been down.
 // Must not: import Lit, the DOM or the shell, read the clock (`now` is an argument), word a string but through `deps.t` and `deps.fmt` (the model words the rest), read an entity (`readNetwork` does) of a domain it does not name: a watched id of any other domain is unknown, not guessed at, or show an issue the provider dropped or the rules' English labels.
 import {DAY_MS, HOUR_MS, MINUTE_MS} from '../../core/figures.ts';
 import type {HassEntities, Registries} from '../../core/hass.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
 import type {Formatters} from '../../core/i18n/format.ts';
+import {issueWords} from '../../core/i18n/issue-words.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
 import type {Names} from '../../core/i18n/names.ts';
 import {nameOwner} from '../../core/registry.ts';
-import type {HealthInputs, HealthIssue, HealthState, ScopeKey} from '../../providers/home-health.ts';
+import {
+  activeLine,
+  type HealthInputs,
+  type HealthState,
+  type InternetLine,
+  type InternetState,
+  type ScopeKey,
+} from '../../providers/home-health.ts';
 import type {UnifiInputs} from '../../providers/unifi-network.ts';
 
 /** The number of firmware updates waiting, the access points' counted too. An update that is installing is still waiting: Home Assistant keeps its entity `on` until it is done. */
@@ -144,31 +153,6 @@ const STATES: Record<HealthState, {word: MessageKey; color: string}> = {
   maintenance: {word: 'network.health.maintenance', color: 'var(--fg3)'},
 };
 
-/** The household's words for each issue id of the four kept scopes. The `nas_*`, `disk*`, `storage_*`, `container_*` and `app_*` ids have none: the provider drops those issues, so nothing downstream meets them. */
-const ISSUE_WORDS = {
-  dns_failure: 'network.issue.dns_failure',
-  dns_failure_v6: 'network.issue.dns_failure_v6',
-  dns_ipv6_unverified: 'network.issue.dns_ipv6_unverified',
-  dns_slow: 'network.issue.dns_slow',
-  https_cloudflare: 'network.issue.https_cloudflare',
-  https_google: 'network.issue.https_google',
-  https_v6_cloudflare: 'network.issue.https_v6_cloudflare',
-  https_v6_google: 'network.issue.https_v6_google',
-  icmp_cloudflare: 'network.issue.icmp_cloudflare',
-  icmp_google: 'network.issue.icmp_google',
-  icmp_v6_cloudflare: 'network.issue.icmp_v6_cloudflare',
-  icmp_v6_google: 'network.issue.icmp_v6_google',
-  internet_both: 'network.issue.internet_both',
-  internet_v6: 'network.issue.internet_v6',
-  pihole_api: 'network.issue.pihole_api',
-  unifi_devices: 'network.issue.unifi_devices',
-  unifi_web: 'network.issue.unifi_web',
-  wan_down: 'network.issue.wan_down',
-} as const satisfies Record<string, MessageKey>;
-
-/** The issue ids the catalog words one by one (the `coverage_*` family has one message for all, with the component). */
-export const ISSUE_IDS: readonly string[] = Object.keys(ISSUE_WORDS);
-
 /** One of the four health tiles. */
 export interface HealthTileView {
   scope: ScopeKey;
@@ -183,14 +167,6 @@ export interface HealthTileView {
   line: string;
   /** What a screen reader says: the area, the state and the line. */
   aria: string;
-}
-
-/** The words of an issue: its catalog message, the `coverage_*` family's, or "{component} needs a look" for an id the panel does not know (a new rule shows up before the panel learns it). */
-function issueWords(issue: HealthIssue, area: string, t: Translate): string {
-  const component = issue.component || area;
-  const known = (ISSUE_WORDS as Record<string, MessageKey | undefined>)[issue.issue];
-  if (known) return t(known);
-  return t(issue.issue.startsWith('coverage_') ? 'network.issue.coverage' : 'network.issue.other', {component});
 }
 
 /**
@@ -216,7 +192,7 @@ export function healthTiles(health: HealthInputs | null, now: number, deps: Heal
       // the rules' age when it is a number, else how long the scope has been where it is
       const ageMs =
         top.ageS !== null ? top.ageS * 1000 : reading.since !== null ? Math.max(0, now - reading.since) : null;
-      const words = issueWords(top, area, t);
+      const words = issueWords(top.issue, top.component || area, t);
       line = ageMs === null ? words : t('network.health.aged', {line: words, age: fmt.durationShort(ageMs)});
     }
     return [
@@ -239,4 +215,38 @@ export function healthTiles(health: HealthInputs | null, now: number, deps: Heal
 export function cannotCheck(health: HealthInputs | null): boolean {
   const states = Object.values(health?.scopes ?? {});
   return states.length > 0 && states.every(scope => scope.state === 'unknown');
+}
+
+/** Which line the house is on: its main line (the lowest priority), its backup (any other) or none (no line is up, or the house has no line to say). */
+export function lineInUse(lines: readonly InternetLine[]): 'primary' | 'backup' | null {
+  const active = activeLine(lines);
+  if (!active) return null;
+  const rank = (line: InternetLine) => line.priority ?? Infinity;
+  const main = lines.reduce((best, line) => (rank(line) < rank(best) ? line : best));
+  return active === main || rank(active) === rank(main) ? 'primary' : 'backup';
+}
+
+const lowestOf = (values: readonly (number | null)[]): number | null => {
+  const numbers = values.filter((value): value is number => value !== null);
+  return numbers.length ? Math.min(...numbers) : null;
+};
+
+/**
+ * How fast the internet answers now, in milliseconds: the quickest of the bridge's web targets, else the quickest of the integration's latency sensors on the line in use (the main line's when none is known), else
+ * any of them (a backup line's latency is a reading too, when the line in use has none); null when nothing reads a number.
+ */
+export function responseTime(
+  health: Pick<HealthInputs, 'internet'> | null,
+  latency: readonly {line: 'primary' | 'backup'; ms: number | null}[],
+  inUse: 'primary' | 'backup' | null,
+): number | null {
+  const web = lowestOf(health?.internet?.rtt.map(target => target.ms) ?? []);
+  if (web !== null) return web;
+  const own = lowestOf(latency.filter(sensor => sensor.line === (inUse ?? 'primary')).map(sensor => sensor.ms));
+  return own ?? lowestOf(latency.map(sensor => sensor.ms));
+}
+
+/** How long the internet has been down at `now`, in milliseconds: null unless it is down and a sensor says since when; a time ahead of the clock is no time at all. */
+export function downFor(state: Pick<InternetState, 'state' | 'since'>, now: number): number | null {
+  return state.state === 'down' && state.since !== null ? Math.max(0, now - state.since) : null;
 }

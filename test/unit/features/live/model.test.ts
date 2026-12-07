@@ -42,7 +42,7 @@ describe('the pill', () => {
       label: 'Status',
       right: 'All clear',
       items: [],
-      clear: ['Car locked', 'Doors closed'],
+      clear: ['Car locked', 'Doors closed', 'Internet OK', 'DNS OK', 'Network OK', 'Ad blocking OK'],
       empty: 'Everything is reporting normally.',
     });
     expect(liveModel(idle, null, INITIAL_LIVE_STATE, fr).popup.status).toMatchObject({

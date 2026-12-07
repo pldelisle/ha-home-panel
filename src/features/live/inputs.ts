@@ -1,6 +1,6 @@
 // readLive: what the header's Status checks and live activities read of the house, composed from the providers.
 // Pattern: a composition of readers at one place (ADR 0025): powerNow, hiloRates, hiloChallenge, hiloGateway, hydroQuebec, heatPump,
-// warningCount, findCar and readCar, wallbox, doorMotionSensors, waterHeaterNow, infraAlerts and securityDigest, lightAreas (for the Home sentence, spec 33), and the device layer's readAlarms and readLeaks;
+// warningCount, findCar and readCar, wallbox, doorMotionSensors, waterHeaterNow, infraAlerts and securityDigest, homeHealth and unifiNetwork (spec 28, the network in the Status checks), lightAreas (for the Home sentence, spec 33), and the device layer's readAlarms and readLeaks;
 // this is the one file that knows which providers the header reads.
 // Must not: import a feature, word anything a person reads, read the clock (`now` is passed in), or touch the DOM or `hass`.
 import type {ResolvedConfig} from '../../core/config.ts';
@@ -13,6 +13,7 @@ import {doorMotionSensors, type SensorInputs} from '../../providers/door-motion.
 import {warningCount} from '../../providers/environment-canada.ts';
 import {findCar, readCar, type CarInputs} from '../../providers/fordpass.ts';
 import {heatPump, type HeatPumpInputs} from '../../providers/heat-pump.ts';
+import {homeHealth, type HealthInputs} from '../../providers/home-health.ts';
 import {
   hiloChallenge,
   hiloGateway,
@@ -30,7 +31,9 @@ import {
   type SecurityDigestInputs,
 } from '../../providers/infra-monitoring.ts';
 import {powerNow, waterHeaterNow, type PowerNow, type WaterHeaterNow} from '../../providers/power.ts';
+import {unifiDeviceStateIds, unifiNetwork, type UnifiInputs} from '../../providers/unifi-network.ts';
 import {wallbox, type WallboxInputs} from '../../providers/wallbox.ts';
+import {healthSensorIds} from './ids.ts';
 
 export interface LiveInputs {
   /** The instant the rules are read at, in milliseconds. */
@@ -57,6 +60,10 @@ export interface LiveInputs {
   infraAlerts: InfraAlertsInputs | null;
   /** The nightly security digest; null where the house has none. */
   securityDigest: SecurityDigestInputs | null;
+  /** The home health bridge (spec 27's `homeHealth`): the four areas' phases and the kept issues; null where the house has no bridge. */
+  health: HealthInputs | null;
+  /** The UniFi integration's equipment (the devices of spec 27's `unifiNetwork`), for a gateway or a switch that is offline without the bridge; null where the house has no UniFi integration. */
+  unifi: Pick<UnifiInputs, 'devices'> | null;
   /** The alarm panels (spec 31): one going off is the pill's first item. */
   alarms: AlarmInputs[];
   /** The leak sensors (spec 31): one that is wet is a red item in the pill, after the alarm. */
@@ -75,6 +82,10 @@ const alarmStates = (states: HassEntities): HassEntities =>
   Object.fromEntries(
     Object.keys(states).flatMap(id => (id.startsWith('alarm_control_panel.') ? [[id, states[id]]] : [])),
   );
+
+/** The states at these ids alone: a reader of them asks of the states only what the pill follows (`liveIds`). */
+const statesAt = (states: HassEntities, ids: string[]): HassEntities =>
+  Object.fromEntries(ids.flatMap(id => (id in states ? [[id, states[id]]] : [])));
 
 /** The leak sensors' states, found by their ids' domain and class without reading any other state. */
 const leakStates = (states: HassEntities): HassEntities =>
@@ -117,6 +128,9 @@ export function readLive(
     carBatteryKwh: config.car.battery_kwh || null,
     infraAlerts: infraAlerts(states, config),
     securityDigest: securityDigest(states, config),
+    // the bridge's scope and issues sensors, and the equipment's `device_state` sensors, alone: the internet's sensors, the trackers and the ports are not the pill's
+    health: homeHealth(statesAt(states, healthSensorIds(config)), config),
+    unifi: unifiNetwork(statesAt(states, unifiDeviceStateIds(registries)), registries, names),
     // the alarm panels' states alone: the kinds' walk would read every entity, and the pill follows only what it reads (`liveIds`)
     // the attention of the pill reads every alarm, whoever is signed in (spec 41, D16): a triggered one says so by name, with no control
     alarms: readAlarms({states: alarmStates(states), ...registries}, withSensitive(config), names),

@@ -33,6 +33,8 @@ export const ICONS = {
   // the equipment of the Network subject: a gateway (a router with its two aerials) and a switch (a rack unit with its ports), and a firmware update waiting (an arrow down into a tray)
   router: svg`<rect x="3.5" y="13" width="17" height="7" rx="2"/><path d="M7.5 16.5h.01M11 16.5h.01M7 13V8M17 13V8M7 8 5.5 5.5M17 8l1.5-2.5"/>`,
   switch: svg`<rect x="3" y="8" width="18" height="8" rx="2"/><path d="M7 11.5v1M10 11.5v1M13 11.5v1M16 11.5v1"/>`,
+  // the Internet card of the Network subject (spec 27): a globe, a circle with its meridian and two parallels
+  globe: svg`<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c-2.6 2.5-3.8 5.3-3.8 8.5s1.2 6 3.8 8.5M12 3.5c2.6 2.5 3.8 5.3 3.8 8.5s-1.2 6-3.8 8.5"/>`,
   download: svg`<path d="M12 4v10M7.5 10 12 14.5l4.5-4.5M5 19h14"/>`,
   wind: svg`<path d="M4 17c2-6 14-6 16 0M7 13l-1-3M12 12V8M17 13l1-3"/>`,
   minus: svg`<path d="M6.5 12h11" stroke-width="3"/>`,
@@ -43,6 +45,7 @@ export const ICONS = {
   clock: svg`<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>`,
   hum: svg`<path d="M7.5 19.8a9 9 0 1 1 9 0"/><path d="M12 7.5s3 3.2 3 5.4a3 3 0 0 1-6 0c0-2.2 3-5.4 3-5.4z"/>`,
   aq: svg`<path d="M7.5 19.8a9 9 0 1 1 9 0"/><path d="M10 9h.01M14 9h.01M8.5 12h.01M12 11h.01M15.5 12h.01M10 15h.01M14 15h.01M12 13.8h.01"/>`,
+  note: svg`<path d="M15 4v12.5M15 4c0 3 4 3.5 4 5.5"/><ellipse cx="11.8" cy="17" rx="3.2" ry="2.6" transform="rotate(-20 11.8 17)" fill="currentColor"/>`,
   tv: svg`<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 20h8"/>`,
   pp: svg`<path d="M5 6v12l8-6zM16 6v12M20 6v12"/>`,
   spk: svg`<rect x="6" y="3" width="12" height="18" rx="3"/><circle cx="12" cy="7.8" r="1.3"/><circle cx="12" cy="14.5" r="3"/>`,
