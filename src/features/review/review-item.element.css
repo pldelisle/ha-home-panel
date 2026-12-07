@@ -131,7 +131,7 @@ hp-hero-card {
 }
 .bar small {
   color: var(--fg2);
-  font-size: calc(10px * var(--tx, 1));
+  font-size: calc(11px * var(--tx, 1));
   text-align: center;
   overflow: hidden;
   white-space: nowrap;

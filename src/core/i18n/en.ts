@@ -149,6 +149,8 @@ export const en = {
   // the heading every tab but Home has, hidden: the page's one h1 names the panel (the tab's own title is the pane's h2)
   'header.panel': 'Home panel',
   'header.statusChecks': 'Status checks',
+  // the name of the header bar's chips while they scroll sideways (a tab stop of its own)
+  'bar.chips': 'Page details',
   'home.greeting.night': 'Good night',
   'home.greeting.morning': 'Good morning',
   'home.greeting.afternoon': 'Good afternoon',
@@ -1222,7 +1224,6 @@ export const en = {
   'energy.roomsOn': '{on} of {total} rooms on',
   'energy.unavailable': 'Unavailable',
   // the card's four tiles
-  'energy.now': 'Now',
   'energy.today': 'Today',
   'energy.tile.heat': 'Room heating',
   'energy.tile.water': 'Water heating',
@@ -1410,7 +1411,8 @@ export const en = {
   'climate.warmest': 'Warmest',
   'climate.coolest': 'Coolest',
   'climate.tile.opensChart': 'Shows its chart',
-  'climate.tile.line': '{now} now · {status}',
+  // the thermostat tile's accessible name after its reading: the setpoint, then the state ("Bedroom, 20.8°, setpoint 21°, Heating · 1.2 kW")
+  'climate.tile.spoken': 'setpoint {setpoint}, {status}',
   'climate.tile.setpointOf': '{name} setpoint',
   'climate.targetIs': 'Target · {n}°',
   'climate.targetOff': 'Target · Off',
@@ -2266,7 +2268,6 @@ export const en = {
   'stack.agenda.more': 'and {n} more',
   'stack.agenda.foot': 'From your calendars',
   'stack.brief': 'Morning brief',
-  'stack.briefFoot': 'Tap for the day and the night',
   'stack.away.label': 'Away',
   'stack.away.inside': 'inside',
   'stack.away.lightsOn': '{n, plural, one {# light on} other {# lights on}}',

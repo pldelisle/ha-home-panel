@@ -1,7 +1,8 @@
-// What the kit's dashboard elements share: a chip (a small glass capsule with an icon and a figure), the colour a tone gives a card, and the rules they draw with.
+// What the kit's dashboard elements share: a chip (a read-only fact: a small icon and a figure, plain text), the colour a tone gives a card, and the rules they draw with.
 // Pattern: shared template functions over one stylesheet (Lit docs, Templates and Composition): each element adopts `cardParts` in its own root and calls these in its own render,
 // so a chip is drawn the same in the header bar, the hero card and the row card (spec 44, "New kit items").
-// Must not: hold state, know a subject, word a string (the owner passes it worded), or import a feature or the shell.
+// A chip is a read-only fact, so it is plain text with a small icon: no fill, no edge, no capsule (Apple HIG, Buttons: a filled capsule means "tap me"; docs/design.md "Surfaces").
+// Must not: draw a chip as a capsule or give it a tap (what opens something is a button of its own), hold state, know a subject, word a string (the owner passes it worded), or import a feature or the shell.
 import {html, nothing, unsafeCSS, type TemplateResult} from 'lit';
 import {ico, type IconName} from './icons.ts';
 import type {Tone} from './device-tile-view.ts';
@@ -20,7 +21,7 @@ export const cardParts = unsafeCSS(forShadow(partsOwn));
 
 /** One chip, as a list item (the `chip` part, its words the `chip-text` part, so an owner may show the icon alone). A chip with a `label` is read by it and the drawn text is hidden from the tree, so its words are not read twice. */
 export const chipView = (chip: Chip): TemplateResult =>
-  html`<span class="chip hp-glass-well" part="chip" role="listitem"
+  html`<span class="chip" part="chip" role="listitem"
     >${ico(chip.icon, 16)}${
       chip.label
         ? html`<span part="chip-text" aria-hidden="true">${chip.text}</span><span class="vh">${chip.label}</span>`

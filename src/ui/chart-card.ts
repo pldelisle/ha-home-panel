@@ -1,5 +1,5 @@
 // <hp-chart-card>: a glass card with a title row (badge, name, a figure and its unit, a sub-line) over a curve drawn with the panel's own spline: an area under a line, dotted hour marks and up to five labelled points;
-// or, given `bars`, over stacked bars (one column per slot, each part in the colour the owner names for it, with axis words under them), and, given `meter`, a line of words with a thin progress bar under the plot.
+// or, given `bars`, over stacked bars (one column per slot, each part in the colour the owner names for it, with axis words under them), a `legend` (the kit's, a swatch and a name per colour, so colour is not the only key) and, given `meter`, a line of words with a thin progress bar under the plot.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the pure `curveLayout` (curve-layout.ts) and the monotone spline (src/core/spline.ts): it draws the paths and positions the labels the layout returns,
 // and tells its owner `card-open` on a tap and `range-change` on a range chip, the range tabs' event and detail (Lit docs, Events: properties down, events up). A button overlay is the tap, as the device tile's is,
 // so the chips can be buttons above it; the curve is hidden from the tree and the overlay's name carries its text alternative (`summary`, or the labelled values).
@@ -14,7 +14,7 @@ import {curveLayout, type CurveLayout, type CurvePoint} from './curve-layout.ts'
 import type {Tone} from './device-tile-view.ts';
 import {ico, type IconName} from './icons.ts';
 import type {RangeChangeDetail, RangeTab} from './range-tabs.ts';
-import {common, glass} from './styles/index.ts';
+import {chart, common, glass} from './styles/index.ts';
 import {forShadow} from './styles/host.ts';
 import chartCardOwn from './chart-card.element.css?inline';
 
@@ -24,6 +24,12 @@ const BOX = {width: 200, height: 80, margin: 0.22};
 const plain = (v: number): string => String(Math.round(v * 10) / 10);
 
 /** The line under the plot: what it says and how full its bar is. */
+/** One entry of the legend of a card's bars: the part's name and its colour (a CSS colour or `var(--token)`). */
+export interface ChartLegendItem {
+  name: string;
+  color: string;
+}
+
 export interface ChartMeter {
   text: string;
   aside: string;
@@ -55,6 +61,7 @@ export class HpChartCard extends LitElement {
     slots: {type: Number},
     axis: {attribute: false},
     meter: {attribute: false},
+    legend: {attribute: false},
   };
   /** The badge's icon. */
   declare icon: IconName;
@@ -97,9 +104,11 @@ export class HpChartCard extends LitElement {
   declare axis: readonly string[];
   /** A line under the plot: words at the left, words at the right and a thin bar filled to `fraction` (0 to 1). */
   declare meter: ChartMeter | undefined;
+  /** What the bars' colours mean, as the kit's legend draws it (a swatch and a name each) under the plot; none for the curve. */
+  declare legend: readonly ChartLegendItem[];
 
   // The host is a size container; the grid gives it a height (a `row` card gets its own from the stylesheet).
-  static override styles = [common, glass, cardParts, unsafeCSS(forShadow(chartCardOwn))];
+  static override styles = [common, glass, chart, cardParts, unsafeCSS(forShadow(chartCardOwn))];
 
   constructor() {
     super();
@@ -114,6 +123,7 @@ export class HpChartCard extends LitElement {
     this.maxLabels = 5;
     this.now = undefined;
     this.barColors = [];
+    this.legend = [];
     this.slots = 0;
     this.axis = [];
   }
@@ -149,7 +159,8 @@ export class HpChartCard extends LitElement {
     const write = this.formatValue ?? plain;
     const curve = this.summary || layout.labels.map(l => write(l.v)).join(', ');
     const meter = this.meter ? `${this.meter.text}, ${this.meter.aside}` : '';
-    return [this.name, [this.figure, this.unit].filter(Boolean).join(' '), this.sub, curve, meter]
+    const key = this.legend.map(item => item.name).join(', ');
+    return [this.name, [this.figure, this.unit].filter(Boolean).join(' '), this.sub, curve, key, meter]
       .filter(Boolean)
       .join(', ');
   }
@@ -233,6 +244,21 @@ export class HpChartCard extends LitElement {
     </div>`;
   }
 
+  // under the plot: the legend of the bars' colours, then the meter; one grid row, so a card with neither keeps its rows
+  private foot() {
+    if (!this.legend.length && !this.meter) return nothing;
+    return html`<div class="ch-foot">
+      ${
+        this.legend.length
+          ? html`<div class="legend" aria-hidden="true">
+              ${this.legend.map(({name, color}) => html`<span><b style=${styleMap({background: color})}></b>${name}</span>`)}
+            </div>`
+          : nothing
+      }
+      ${this.meterLine()}
+    </div>`;
+  }
+
   protected override render() {
     const layout = this.layout();
     const bars = !!this.bars?.length;
@@ -263,7 +289,7 @@ export class HpChartCard extends LitElement {
             </div>`
           : nothing
       }
-      ${bars ? this.barPlot() : this.plot(layout)} ${this.meterLine()}
+      ${bars ? this.barPlot() : this.plot(layout)} ${this.foot()}
       <button
         type="button"
         class="tap"

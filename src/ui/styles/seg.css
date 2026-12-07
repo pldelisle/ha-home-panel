@@ -207,3 +207,13 @@
 .app[data-design='material'] .seg button.more b {
   white-space: nowrap;
 }
+/* The segments' hit area: 44 square at least, the rule of button.css (#1020): the Car's amps are 38 wide on a tablet */
+:where(.seg button) {
+  position: relative;
+}
+:where(.seg button)::after {
+  content: '';
+  position: absolute;
+  /* reaches past an edge only where the control is under 44: (44 - size) / 2 each side, and an own ::after rule's inset (a sheet's close button) replaces it whole rather than being moved by it */
+  inset: min(0px, calc((100% - 44px) / 2));
+}
