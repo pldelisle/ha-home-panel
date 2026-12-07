@@ -8,6 +8,7 @@ import {createNames} from '../../../../src/core/i18n/names.ts';
 import {
   adminHints,
   cannotCheck,
+  dhcpPressure,
   downFor,
   firmwareCount,
   healthTiles,
@@ -15,6 +16,7 @@ import {
   responseTime,
   uptimeSpan,
   watchList,
+  weakSignal,
 } from '../../../../src/features/network/rules.ts';
 import type {UnifiDevice, UnifiInputs} from '../../../../src/providers/unifi-network.ts';
 import {HEALTH_IDS, homeHealth, type HealthInputs, type HealthIssue} from '../../../../src/providers/home-health.ts';
@@ -621,5 +623,62 @@ describe('downFor', () => {
 
   test('is never negative: a sensor ahead of the tablet’s clock reads as now', () => {
     expect(downFor({state: 'down', since: NOW + 5000}, NOW)).toBe(0);
+  });
+});
+
+const bridge = (over: Partial<HealthInputs>): HealthInputs => ({
+  scopes: {},
+  issues: [],
+  issueCount: 0,
+  internet: null,
+  dns: null,
+  wifi: null,
+  vpnUsers: null,
+  dhcp: null,
+  ...over,
+});
+
+describe('weakSignal', () => {
+  test('is the bridge’s count of devices with a weak signal', () => {
+    expect(weakSignal(bridge({wifi: {aps: [], weakSignal: 4}}))).toBe(4);
+  });
+
+  test('is 0 when none has one: a count, not an absence', () => {
+    expect(weakSignal(bridge({wifi: {aps: [], weakSignal: 0}}))).toBe(0);
+  });
+
+  test('is null with no bridge, no Wi-Fi block, or a sensor that reads no count', () => {
+    expect(weakSignal(null)).toBeNull();
+    expect(weakSignal(bridge({}))).toBeNull();
+    expect(weakSignal(bridge({wifi: {aps: [], weakSignal: null}}))).toBeNull();
+  });
+});
+
+describe('dhcpPressure', () => {
+  const pools = (...rows: [string, number][]) => bridge({dhcp: rows.map(([network, pct]) => ({network, pct}))});
+
+  test('is the pools at 80 percent or more, the fullest first', () => {
+    expect(dhcpPressure(pools(['Home', 42], ['Guests', 85], ['Cameras', 97.5]))).toEqual([
+      {network: 'Cameras', pct: 97.5},
+      {network: 'Guests', pct: 85},
+    ]);
+  });
+
+  test('counts 80 percent in, and 79.9 out', () => {
+    expect(dhcpPressure(pools(['Home', 80]))).toEqual([{network: 'Home', pct: 80}]);
+    expect(dhcpPressure(pools(['Home', 79.9]))).toEqual([]);
+  });
+
+  test('keeps the bridge’s order among pools as full as each other', () => {
+    expect(dhcpPressure(pools(['B', 90], ['A', 90]))).toEqual([
+      {network: 'B', pct: 90},
+      {network: 'A', pct: 90},
+    ]);
+  });
+
+  test('is empty with no pools, no sensor and no bridge', () => {
+    expect(dhcpPressure(pools())).toEqual([]);
+    expect(dhcpPressure(bridge({}))).toEqual([]);
+    expect(dhcpPressure(null)).toEqual([]);
   });
 });

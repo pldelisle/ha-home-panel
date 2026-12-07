@@ -146,8 +146,8 @@ describe('the ids', () => {
   test('the test house: every enabled entity of the integration for the bar, and a network’s count, an access point’s state and its devices for a tile', () => {
     const {store} = envOf(fullHouse);
     const all = networkIds(store);
-    // the integration's 48 entities, the bridge's five sensors the tiles read, its fifteen of the internet the bar reads and its two of DNS the page's items read
-    expect(all).toHaveLength(70);
+    // the integration's 48 entities, the bridge's five sensors the tiles read, its fifteen of the internet the bar reads, its two of DNS, its two of the access points and its three of the Devices card, which the page's items read
+    expect(all).toHaveLength(75);
     expect(all).toContain('device_tracker.tablet');
     expect(all).toContain('sensor.home_health_issues');
     const tiles = wifiIds(store);
@@ -158,6 +158,8 @@ describe('the ids', () => {
       'sensor.gateway_state',
       'sensor.hall_ap_clients',
       'sensor.hall_ap_state',
+      'sensor.network_ap_airtime',
+      'sensor.network_ap_retries',
       'sensor.switch_state',
       'sensor.upstairs_ap_clients',
       'sensor.upstairs_ap_state',
@@ -220,7 +222,8 @@ describe('the ids', () => {
 
   test('a house with no integration reads only where the bridge’s sensors would be, and a store that has not been told reads nothing', () => {
     expect(networkIds(envOf(houseOf([])).store)).toEqual(Object.values(HEALTH_IDS));
-    expect(wifiIds(envOf(houseOf([])).store)).toEqual([]);
+    // the bridge's two sensors of the access points need no registry: they are listened to where the config puts them, and a house without the package has none
+    expect(wifiIds(envOf(houseOf([])).store)).toEqual([HEALTH_IDS.network_ap_airtime, HEALTH_IDS.network_ap_retries]);
     expect(equipmentIds(envOf(houseOf([])).store)).toEqual([]);
     expect(mapIds(envOf(houseOf([])).store)).toEqual([]);
     const silent = {hass: undefined, config: envOf(houseOf([])).store.config};
@@ -324,6 +327,7 @@ describe('the model', () => {
         value: '4',
         unit: '\u00a0devices',
         tone: 'ok',
+        airtime: null,
       },
       {
         id: 'sensor.wlan_guests_clients',
@@ -332,6 +336,7 @@ describe('the model', () => {
         value: '1',
         unit: '\u00a0device',
         tone: 'ok',
+        airtime: null,
       },
       {
         id: 'sensor.wlan_things_clients',
@@ -340,12 +345,14 @@ describe('the model', () => {
         value: '3',
         unit: '\u00a0devices',
         tone: 'ok',
+        airtime: null,
       },
     ]);
-    expect(view.wifi?.accessPoints.map(ap => [ap.name, ap.sub, ap.value, ap.tone])).toEqual([
-      ['Garden AP', 'Online', '1', 'ok'],
-      ['Hall AP', 'Online', '4', 'ok'],
-      ['Upstairs AP', 'Online', '3', 'ok'],
+    // each access point says its airtime (the full house's bridge has 12, 22 and 35 percent) and draws it as a ring
+    expect(view.wifi?.accessPoints.map(ap => [ap.name, ap.sub, ap.value, ap.tone, ap.airtime])).toEqual([
+      ['Garden AP', 'Online · 12% airtime', '1', 'ok', 0.12],
+      ['Hall AP', 'Online · 22% airtime', '4', 'ok', 0.22],
+      ['Upstairs AP', 'Online · 35% airtime', '3', 'ok', 0.35],
     ]);
     expect(view.internet?.headline).toBe('Online');
     expect(view.health.map(tile => [tile.area, tile.word, tile.line])).toEqual([
@@ -493,7 +500,7 @@ describe('the model', () => {
     const view = networkModel(inputs, modelDeps(store));
     expect(view.line).toBe('En ligne · 9 appareils · 12\u00a0ms');
     expect(view.wifi?.networks[1]).toMatchObject({sub: 'Réseau Wi-Fi', value: '1', unit: '\u00a0appareil'});
-    expect(view.wifi?.accessPoints[0].sub).toBe('En ligne');
+    expect(view.wifi?.accessPoints[0].sub).toBe('En ligne · 12\u202f% d’occupation');
     expect(view.health.map(tile => tile.area)).toEqual(['Internet', 'DNS', 'Réseau', 'Blocage des pubs']);
   });
 
@@ -501,7 +508,7 @@ describe('the model', () => {
     const house = houseOf([...accessPoint('disconnected', '5'), WLAN]);
     const {inputs, store} = inputsOf(house);
     expect(networkModel(inputs, modelDeps(store)).wifi?.accessPoints).toEqual([
-      {id: 'ap', name: 'Spare AP', sub: 'Offline', value: undefined, unit: undefined, tone: 'bad'},
+      {id: 'ap', name: 'Spare AP', sub: 'Offline', value: undefined, unit: undefined, tone: 'bad', airtime: null},
     ]);
   });
 
@@ -1073,7 +1080,13 @@ describe('the Devices card', () => {
     expect(ids).toContain('sensor.desktop_link_speed');
     // the watched id the house does not have is still listened to, so the row appears when it does
     expect(ids).toContain('device_tracker.gone');
-    expect(ids.filter(id => !id.startsWith('device_tracker.'))).toEqual(['sensor.desktop_link_speed']);
+    // and the bridge's three counts: the devices with a weak signal, the people on the VPN and the DHCP pools
+    expect(ids.filter(id => !id.startsWith('device_tracker.'))).toEqual([
+      'sensor.desktop_link_speed',
+      'sensor.network_weak_signal',
+      'sensor.network_vpn_users',
+      'sensor.network_dhcp',
+    ]);
     expect(new Set(ids).size).toBe(ids.length);
     expect(deviceIds({hass: undefined, config: store.config})).toEqual([]);
   });
@@ -1081,7 +1094,13 @@ describe('the Devices card', () => {
   test('a house watching a binary sensor listens to it, once', () => {
     const house = houseOf([BARE_TRACKER], [entity('binary_sensor.gateway_link', 'on')]);
     const {store} = envOf(house, {network: {watch: ['binary_sensor.gateway_link', 'device_tracker.lone']}});
-    expect(deviceIds(store)).toEqual(['device_tracker.lone', 'binary_sensor.gateway_link']);
+    expect(deviceIds(store)).toEqual([
+      'device_tracker.lone',
+      'binary_sensor.gateway_link',
+      'sensor.network_weak_signal',
+      'sensor.network_vpn_users',
+      'sensor.network_dhcp',
+    ]);
   });
 
   test('says how many are connected, then each watched device with its state and link speed', () => {
@@ -1090,6 +1109,12 @@ describe('the Devices card', () => {
       title: 'Devices',
       figure: '9',
       unit: 'connected',
+      // the full house's bridge: four devices with a weak signal, no one on the VPN, and pools with room
+      counts: [
+        {id: 'weak', text: '4 with a weak signal'},
+        {id: 'vpn', text: 'No one on the VPN'},
+      ],
+      dhcp: [],
       rows: [
         {id: 'device_tracker.desktop', name: 'Desktop', state: 'online', word: 'Online', tone: 'ok', speed: '1 Gb/s'},
         {id: 'device_tracker.printer', name: 'Printer', state: 'online', word: 'Online', tone: 'ok', speed: undefined},
@@ -1121,6 +1146,8 @@ describe('the Devices card', () => {
       title: 'Devices',
       figure: undefined,
       unit: undefined,
+      counts: [],
+      dhcp: [],
       rows: [
         {
           id: 'binary_sensor.gateway_link',
@@ -1495,6 +1522,248 @@ describe('the DNS card (Network 12)', () => {
     expect(model.dns?.rows).toEqual([{id: 'response', label: 'Response time', value: '9 ms'}]);
     expect(model.internet).toBeNull();
     expect(networkLayout(inputs)).toEqual([{key: DNS_KEY, size: 'w'}]);
+  });
+});
+
+describe('Wi-Fi health from the bridge (Network 13)', () => {
+  const row = (metric: Record<string, string>, value: string | number) => ({
+    metric,
+    value: [1_700_000_000, String(value)],
+  });
+  const airtime = (...rows: unknown[]) => entity(HEALTH_IDS.network_ap_airtime, '20', {result: rows});
+  const modelOf = (hass: FakeHass, config: object = {}) => {
+    const {inputs, store} = inputsOf(hass, config);
+    return networkModel(inputs, modelDeps(store));
+  };
+  const spare = (state = 'connected', ...bridge: ReturnType<typeof entity>[]) =>
+    houseOf([...accessPoint(state, '5'), WLAN], bridge);
+  const apTile = (hass: FakeHass, config: object = {}) => modelOf(hass, config).wifi?.accessPoints[0];
+
+  describe('the access point’s ring', () => {
+    test('is the airtime over a hundred, and the line says it after the state', () => {
+      const tile = apTile(spare('connected', airtime(row({name: 'Spare AP', mac: 'AA:BB:CC:00:00:09'}, '63.4'))));
+      expect(tile).toMatchObject({sub: 'Online · 63% airtime', airtime: 0.634, tone: 'ok', value: '5'});
+    });
+
+    test('has no threshold: a nearly full airtime is the same ring, with no tone of its own', () => {
+      expect(apTile(spare('connected', airtime(row({name: 'Spare AP'}, 99))))).toMatchObject({
+        airtime: 0.99,
+        tone: 'ok',
+      });
+    });
+
+    test('is kept between 0 and 1 whatever the bridge says', () => {
+      expect(apTile(spare('connected', airtime(row({name: 'Spare AP'}, 140))))?.airtime).toBe(1);
+      expect(apTile(spare('connected', airtime(row({name: 'Spare AP'}, 0))))).toMatchObject({
+        airtime: 0,
+        sub: 'Online · 0% airtime',
+      });
+    });
+
+    test('joins by MAC when both have one, whatever the access point is called', () => {
+      const tile = apTile(spare('connected', airtime(row({name: 'Another name', mac: 'aa-bb-cc-00-00-09'}, 41))));
+      expect(tile?.airtime).toBe(0.41);
+    });
+
+    test('joins by the controller’s name when the series carry no MAC, never by the name the household gave', () => {
+      const bySeries = airtime(row({name: 'Spare AP'}, 41));
+      expect(apTile(spare('connected', bySeries))?.airtime).toBe(0.41);
+      // the household renamed the device in Home Assistant (name_by_user) and in the panel's names: the controller's name is still the join
+      const renamed = houseOf(
+        [['sensor.spare_state', 'connected', {}, unifi('ap', 'device_state'), {...AP, name_by_user: 'Study AP'}]],
+        [bySeries],
+      );
+      const tile = apTile(renamed, {names: {ap: {en: 'The attic AP', fr: 'La borne du grenier'}}});
+      expect([tile?.name, tile?.airtime]).toEqual(['The attic AP', 0.41]);
+      const byHousehold = airtime(row({name: 'Study AP'}, 41));
+      expect(
+        apTile(
+          houseOf(
+            [['sensor.spare_state', 'connected', {}, unifi('ap', 'device_state'), {...AP, name_by_user: 'Study AP'}]],
+            [byHousehold],
+          ),
+        )?.airtime,
+      ).toBeNull();
+    });
+
+    test('is absent for an access point the bridge does not see, and for a house with no airtime sensor', () => {
+      expect(apTile(spare('connected', airtime(row({name: 'Roof AP'}, 41))))).toMatchObject({
+        sub: 'Online',
+        airtime: null,
+      });
+      expect(apTile(spare('connected'))).toMatchObject({sub: 'Online', airtime: null});
+    });
+
+    test('is absent for an access point that is not online, whatever the last airtime was', () => {
+      expect(apTile(spare('disconnected', airtime(row({name: 'Spare AP'}, 41))))).toMatchObject({
+        sub: 'Offline',
+        airtime: null,
+        tone: 'bad',
+      });
+    });
+
+    test('is absent when the bridge’s row is no number', () => {
+      expect(apTile(spare('connected', airtime(row({name: 'Spare AP'}, 'NaN'))))).toMatchObject({
+        sub: 'Online',
+        airtime: null,
+      });
+    });
+
+    test('is drawn for each of the full house’s three access points: 22, 35 and 12 percent', () => {
+      const tiles = modelOf(fullHouse).wifi?.accessPoints;
+      expect(tiles?.map(tile => [tile.name, tile.airtime])).toEqual([
+        ['Garden AP', 0.12],
+        ['Hall AP', 0.22],
+        ['Upstairs AP', 0.35],
+      ]);
+    });
+
+    test('says it in French, the percent through the catalog’s own', () => {
+      const tiles = modelOf(inFrench).wifi?.accessPoints;
+      expect(tiles?.map(tile => tile.sub)).toEqual([
+        'En ligne · 12 % d’occupation',
+        'En ligne · 22 % d’occupation',
+        'En ligne · 35 % d’occupation',
+      ]);
+    });
+
+    test('a Wi-Fi network has no ring', () => {
+      expect(modelOf(fullHouse).wifi?.networks.map(tile => tile.airtime)).toEqual([null, null, null]);
+    });
+  });
+
+  describe('the Devices card’s counts', () => {
+    const counts = (hass: FakeHass) => modelOf(hass).devices?.counts.map(count => count.text);
+    const withBridge = (weak: string | null, vpn: string | null, language = 'en'): FakeHass => ({
+      ...fakeHassWithout(fullHouse, [HEALTH_IDS.network_weak_signal, HEALTH_IDS.network_vpn_users]),
+      locale: {language},
+      states: {
+        ...fakeHassWithout(fullHouse, [HEALTH_IDS.network_weak_signal, HEALTH_IDS.network_vpn_users]).states,
+        ...(weak === null ? {} : {[HEALTH_IDS.network_weak_signal]: entity(HEALTH_IDS.network_weak_signal, weak)}),
+        ...(vpn === null ? {} : {[HEALTH_IDS.network_vpn_users]: entity(HEALTH_IDS.network_vpn_users, vpn)}),
+      },
+    });
+
+    test('say how many devices have a weak signal and how many people are on the VPN', () => {
+      expect(counts(withBridge('4', '1'))).toEqual(['4 with a weak signal', '1 on the VPN']);
+      expect(counts(withBridge('2', '3'))).toEqual(['2 with a weak signal', '3 on the VPN']);
+    });
+
+    test('say it in the singular, and say none in words', () => {
+      expect(counts(withBridge('1', '1'))).toEqual(['1 with a weak signal', '1 on the VPN']);
+      expect(counts(withBridge('0', '0'))).toEqual(['None with a weak signal', 'No one on the VPN']);
+    });
+
+    test('say it in French', () => {
+      expect(counts(withBridge('4', '2', 'fr'))).toEqual([
+        '4 appareils avec un signal faible',
+        '2 personnes sur le VPN',
+      ]);
+      expect(counts(withBridge('1', '1', 'fr'))).toEqual(['1 appareil avec un signal faible', '1 personne sur le VPN']);
+      expect(counts(withBridge('0', '0', 'fr'))).toEqual([
+        'Aucun appareil avec un signal faible',
+        'Personne sur le VPN',
+      ]);
+    });
+
+    test('lose a line with its sensor, or with a sensor that reads no number', () => {
+      expect(counts(withBridge('4', null))).toEqual(['4 with a weak signal']);
+      expect(counts(withBridge(null, '1'))).toEqual(['1 on the VPN']);
+      expect(counts(withBridge('unknown', 'unavailable'))).toEqual([]);
+    });
+
+    test('are absent in a house with no bridge: the card has its count and watched devices alone', () => {
+      const bare = fakeHassWithout(fullHouse, Object.values(HEALTH_IDS));
+      expect(modelOf(bare).devices).toMatchObject({figure: '9', counts: [], dhcp: []});
+    });
+
+    test('a house with the bridge’s counts and no UniFi has the card with them alone', () => {
+      const house = houseOf([], [entity(HEALTH_IDS.network_weak_signal, '3')]);
+      const {inputs, store} = inputsOf(house);
+      expect(networkModel(inputs, modelDeps(store)).devices).toEqual({
+        title: 'Devices',
+        figure: undefined,
+        unit: undefined,
+        counts: [{id: 'weak', text: '3 with a weak signal'}],
+        dhcp: [],
+        rows: [],
+      });
+      expect(networkLayout(inputs)).toEqual([{key: DEVICES_KEY, size: 'w'}]);
+      expect(devicesKind.known(DEVICES_KEY, envOf(house).env)).toBe(true);
+    });
+  });
+
+  describe('the DHCP pool that is filling up', () => {
+    const pools = (...rows: [string, number][]): FakeHass => ({
+      ...fullHouse,
+      states: {
+        ...fullHouse.states,
+        [HEALTH_IDS.network_dhcp]: entity(HEALTH_IDS.network_dhcp, '85', {
+          result: rows.map(([network, pct]) => row({network}, pct)),
+        }),
+      },
+    });
+    const lines = (hass: FakeHass) => modelOf(hass).devices?.dhcp.map(line => line.text);
+
+    test('says which network is running out of addresses, at 85 percent', () => {
+      expect(modelOf(pools(['Home', 46], ['Guests', 85])).devices?.dhcp).toEqual([
+        {network: 'Guests', text: 'Guests is running out of addresses (85% used)'},
+      ]);
+    });
+
+    test('has no line for the full house’s pools, which have room', () => {
+      expect(modelOf(fullHouse).devices?.dhcp).toEqual([]);
+    });
+
+    test('begins at 80 percent', () => {
+      expect(lines(pools(['Home', 80]))).toHaveLength(1);
+      expect(lines(pools(['Home', 79.9]))).toEqual([]);
+    });
+
+    test('has a line for each pool that is full, the fullest first, the figures whole', () => {
+      expect(lines(pools(['Home', 91.4], ['Guests', 99.6], ['Cameras', 12]))).toEqual([
+        'Guests is running out of addresses (100% used)',
+        'Home is running out of addresses (91% used)',
+      ]);
+    });
+
+    test('says it in French', () => {
+      const french = {...pools(['Invités', 85]), locale: {language: 'fr'}} as FakeHass;
+      expect(lines(french)).toEqual(['Invités est presque à court d’adresses (85 % utilisées)']);
+    });
+
+    test('is a card of its own even with no other count: a pool at 90 percent and nothing else', () => {
+      const house = houseOf([], [entity(HEALTH_IDS.network_dhcp, '90', {result: [row({network: 'Home'}, 90)]})]);
+      const model = modelOf(house);
+      expect(model.devices?.dhcp).toHaveLength(1);
+      expect(model.devices?.counts).toEqual([]);
+      const quiet = houseOf([], [entity(HEALTH_IDS.network_dhcp, '30', {result: [row({network: 'Home'}, 30)]})]);
+      expect(modelOf(quiet).devices).toBeNull();
+    });
+  });
+
+  test('the sensors a config renames are read where it puts them', () => {
+    const house = {
+      ...fullHouse,
+      states: {
+        ...fullHouse.states,
+        'sensor.my_weak': entity('sensor.my_weak', '7'),
+        'sensor.my_airtime': entity('sensor.my_airtime', '50', {result: [row({name: 'Hall AP'}, 50)]}),
+      },
+    } as FakeHass;
+    const config = {entities: {network_weak_signal: 'sensor.my_weak', network_ap_airtime: 'sensor.my_airtime'}};
+    const model = modelOf(house, config);
+    expect(model.devices?.counts[0].text).toBe('7 with a weak signal');
+    expect(model.wifi?.accessPoints.map(tile => tile.airtime)).toEqual([null, 0.5, null]);
+    const {store} = envOf(house, config);
+    expect(wifiIds(store)).toEqual(expect.arrayContaining(['sensor.my_airtime']));
+    expect(deviceIds(store)).toEqual(expect.arrayContaining(['sensor.my_weak']));
+    expect(wifiIds(store)).not.toContain(HEALTH_IDS.network_ap_airtime);
+  });
+
+  test('none of the new sensors is the Internet card’s: with only them there is no Internet card', () => {
+    const house = houseOf([], [entity(HEALTH_IDS.network_weak_signal, '3'), airtime(row({name: 'Hall AP'}, 20))]);
+    expect(modelOf(house).internet).toBeNull();
   });
 });
 

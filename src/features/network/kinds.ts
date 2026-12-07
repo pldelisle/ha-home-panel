@@ -2,7 +2,7 @@
 // Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); `<hp-network-item>` draws the three tiles, told which by
 // `which` and `sel`, `<hp-internet-card>` the Internet card, `<hp-dns-card>` the DNS card, `<hp-equipment-card>` the card, which opens the device's sheet of ports, `<hp-network-map>` the map and `<hp-devices-card>` the Devices card. A kind is known while the house has what it shows: an area whose scope sensor
 // exists and is not absent from the rules (#287's note 3), a Wi-Fi network the integration lists, an access point or a gateway or a switch it has a device for (an item of a device that is gone is hidden), the map while it has a gateway,
-// the Devices card while there are trackers to count or devices to watch, the Internet card while the house has any sign of the internet (a sensor of the bridge's, or the integration's line latency), the DNS card while the bridge has either of its DNS sensors.
+// the Devices card while there are trackers to count, devices to watch, or a count of the bridge's to say (the weak signals, the VPN users, a pool that is filling up), the Internet card while the house has any sign of the internet (a sensor of the bridge's, or the integration's line latency), the DNS card while the bridge has either of its DNS sensors.
 // The library lists the health tiles and the Wi-Fi networks under Sensors, the access points and the equipment under Devices and the Internet card, the DNS card, the map and the Devices card under Cards.
 // Must not: read an entity but through `inputs.ts` (`networkOf`), draw (the element does), send a command, or import the shell or another feature.
 import {html} from 'lit';
@@ -184,7 +184,7 @@ export const dnsKind: ItemKind = {
 };
 
 /**
- * `network:devices`: how many devices are connected, and the devices the config watches with whether each is online and its wired link speed. The card is as tall as its rows (`data-fit`), so a long list is not clipped.
+ * `network:devices`: how many devices are connected, the bridge's weak-signal and VPN counts and any DHCP pool at 80 percent or more, and the devices the config watches with whether each is online and its wired link speed. The card is as tall as its rows (`data-fit`), so a long list is not clipped.
  * It opens nothing yet.
  */
 export const devicesKind: ItemKind = {

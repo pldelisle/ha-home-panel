@@ -424,6 +424,12 @@ export const en = {
   'network.dns.blocked': 'Lookups blocked, last 24 hours',
   'network.dns.response': 'Response time',
   'network.dns.unknown': "Can't check right now",
+  // the Wi-Fi's health from the bridge (spec 27, Network 13): an access point's airtime, and the Devices card's weak-signal and VPN counts and the DHCP pool that is filling up
+  'network.ap.airtime': '{state} · {share} airtime',
+  'network.devices.weak':
+    '{n, plural, =0 {None with a weak signal} one {# with a weak signal} other {# with a weak signal}}',
+  'network.devices.vpn': '{n, plural, =0 {No one on the VPN} one {# on the VPN} other {# on the VPN}}',
+  'network.devices.dhcp': '{network} is running out of addresses ({share} used)',
   'nav.more': 'More',
   // a section's name where the phone bar has room for one short word under its icon (the title stays the tooltip and the name a screen reader reads)
   'auto.short': 'Routines',
@@ -3244,6 +3250,21 @@ export const en = {
   'houseSettings.entities.network_dns_blocked.label': 'DNS lookups blocked',
   'houseSettings.entities.network_dns_blocked.help':
     "The home health bridge's sensor for the share of DNS lookups the ad blocker stopped in the last 24 hours, in percent. The default is sensor.network_dns_blocked.",
+  'houseSettings.entities.network_ap_airtime.label': 'Access point airtime',
+  'houseSettings.entities.network_ap_airtime.help':
+    "The home health bridge's sensor for how busy each access point's airtime is, in percent, one row for each access point. The default is sensor.network_ap_airtime.",
+  'houseSettings.entities.network_ap_retries.label': 'Access point retries',
+  'houseSettings.entities.network_ap_retries.help':
+    "The home health bridge's sensor for how many packets each access point had to resend for every 100 sent, one row for each access point. The default is sensor.network_ap_retries.",
+  'houseSettings.entities.network_weak_signal.label': 'Devices with a weak signal',
+  'houseSettings.entities.network_weak_signal.help':
+    "The home health bridge's sensor for the number of devices on Wi-Fi with a weak signal. The default is sensor.network_weak_signal.",
+  'houseSettings.entities.network_vpn_users.label': 'People on the VPN',
+  'houseSettings.entities.network_vpn_users.help':
+    "The home health bridge's sensor for the number of people connected to the VPN right now. The default is sensor.network_vpn_users.",
+  'houseSettings.entities.network_dhcp.label': 'DHCP pool use',
+  'houseSettings.entities.network_dhcp.help':
+    "The home health bridge's sensor for how full each network's pool of addresses is, in percent, and the fullest pool's use as its state. The default is sensor.network_dhcp.",
   // the Review tab (spec 45, Review 7): its name, the bar's stepper and sub-line, and the words its cards and sheets say of a month
   'review.title': 'Review',
   'review.monthYear': '{month} {year}',
