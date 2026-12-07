@@ -32,48 +32,6 @@ export type QuarantineQuery = {
 export const QUARANTINE: readonly Quarantined[] = [
   {
     engine: 'webkit',
-    file: 'climate-tile.spec.ts',
-    title: 'on a phone › a slide from 20 to 22 sets the setpoint: shown at once, one call once the hand rests',
-    kind: 'fails',
-    issue: 998,
-    project: 'phone-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'light-colour.spec.ts',
-    title: 'the wheel sends the hue and saturation under the pointer when it lifts',
-    kind: 'fails',
-    issue: 998,
-    project: 'phone-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'light-colour.spec.ts',
-    title: 'the wheel sends the hue and saturation under the pointer when it lifts',
-    kind: 'fails',
-    issue: 998,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'device-tile.spec.ts',
-    title:
-      'it feels like glass: the fill › it eases over the morph duration when the level changes from outside, and is fixed to the finger while sliding',
-    kind: 'fails',
-    issue: 1002,
-    project: 'phone-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'device-tile.spec.ts',
-    title:
-      'it feels like glass: the fill › it eases over the morph duration when the level changes from outside, and is fixed to the finger while sliding',
-    kind: 'fails',
-    issue: 1002,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the darkest wallpaper, in dark, with live blur › the device sheets and the Status popup hold 4.5:1 too',
