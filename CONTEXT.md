@@ -100,6 +100,14 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Status checks** — The list of things that need attention, opened from the attention pill or from the live-activity pill's popup. Avoid: status block (removed from the Home card).
 
+**Upkeep** — Home Assistant's own health as the panel shows it to an admin: repairs waiting, updates to install and a backup overdue, three links of the Status checks and one quiet smart-stack card (spec 49). About Home Assistant itself only: never another server, a NAS, the network or a device's firmware. Avoid: home health (the network's health rules, spec 28), system health, maintenance.
+
+**Repair** — An issue Home Assistant raises in Settings, Repairs (`repairs/list_issues`); one the admin ignored does not count. Avoid: issue (the health rules' word, see **Health scope**), alert, problem.
+
+**Update to install** — An `update` entity of Home Assistant's own software (the Supervisor's Core, Operating System, Supervisor and apps; the Marketplace's projects) that is on and not skipped. Avoid: firmware (a device's, spec 28), upgrade.
+
+**Backup overdue** — The backup integration's last successful automatic backup is older than `upkeep.backup_overdue_days` (7 by default) or its next scheduled one is more than three hours late; **Last backup failed** when the last attempt came after the last success. Avoid: backup missing, backup stale.
+
 **Home sentence** — One or two short sentences under the greeting, on Home only, that say how the house is the way a person would: a Lead, then up to three Clauses ("All good. Car reaches 80% by 6:00 am, doors closed, 2 lights on."). Text, not a control; written by rules, never a model; `home_sentence: false` turns it off and gives the greeting's line its attention count back (spec 33, ADR 0058). Avoid: status line, summary, headline.
 
 **Lead** — The Home sentence's first part, from the Status checks: "All good." when nothing needs attention, else the first (critical first) item's own title, and how many others there are. Avoid: headline, verdict.
