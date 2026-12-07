@@ -193,9 +193,7 @@ test('10 an item of the network is a button: a tap closes the popup and shows th
   expect(await violations(), 'the Network tab').toEqual([]);
 });
 
-test('11 an item of the integration, and the amber one that cannot be checked, open the Network tab too', async ({
-  house,
-}) => {
+test('11 an item of the integration, without the bridge, opens the Network tab too', async ({house}) => {
   await stopCharging(house);
   await withoutBridge(house);
   await house.setState('sensor.switch_state', {state: 'disconnected'});
@@ -205,7 +203,17 @@ test('11 an item of the integration, and the amber one that cannot be checked, o
   await expect(house.root().locator('#pane-network')).toBeVisible();
 });
 
-test('12 an item that is not the network’s stays words: no button, nothing to tap', async ({house}) => {
+test('12 the amber item of an area that cannot be checked opens the Network tab too', async ({house}) => {
+  await stopCharging(house);
+  await healthyBridge(house);
+  await scope(house, 'dns', 3);
+  const popup = await openPopup(house);
+  await popup.getByRole('button', {name: /Can't check DNS right now/}).click();
+  await expect(popup).toBeHidden();
+  await expect(house.root().locator('#pane-network')).toBeVisible();
+});
+
+test('13 an item that is not the network’s stays words: no button, nothing to tap', async ({house}) => {
   await stopCharging(house);
   await healthyBridge(house);
   await openFrontDoor(house);
