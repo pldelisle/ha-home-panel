@@ -282,6 +282,9 @@ describe.each([
       // a room's Scenes row (spec 44, Dashboards 13)
       'media.roomScenes',
       'media.history.onFor',
+      // a hold on the dock's Media button (spec 50) is new words, not moved ones
+      'media.dock.pause',
+      'media.dock.play',
     ],
   ],
   // the page's bar chip, the Last motion card, the quick actions and the history's words for a leak sensor, a lock, a garage door and an alarm (spec 44, Dashboards 11) are new words of the redesign, not moved ones; so are the door view's (spec 32)

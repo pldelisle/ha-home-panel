@@ -273,6 +273,8 @@ export const fr: Record<MessageKey, string> = {
   'media.tvTurnedOff': 'Télé éteinte',
   'media.speakerPlaying': '{name}\u00a0: en lecture',
   'media.speakerPaused': '{name}\u00a0: en pause',
+  'media.dock.pause': 'Pause\u00a0: {name}',
+  'media.dock.play': 'Lecture\u00a0: {name}',
   'media.sceneOn': '{name}\u00a0: activé',
   'media.modeOn': '{name}\u00a0: activé',
   'media.modeOff': '{name}\u00a0: désactivé',

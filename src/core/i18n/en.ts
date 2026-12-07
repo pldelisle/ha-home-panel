@@ -287,6 +287,8 @@ export const en = {
   'media.tvTurnedOff': 'TV turned off',
   'media.speakerPlaying': '{name} playing',
   'media.speakerPaused': '{name} paused',
+  'media.dock.pause': 'Pause {name}',
+  'media.dock.play': 'Play {name}',
   'media.sceneOn': '{name} on',
   'media.modeOn': '{name} on',
   'media.modeOff': '{name} off',
