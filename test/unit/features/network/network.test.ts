@@ -4,6 +4,7 @@ import {describe, expect, test} from 'vitest';
 import type {LayoutClass} from '../../../../src/core/layout.ts';
 import {
   DEVICES_KEY,
+  DNS_KEY,
   apKey,
   apOfKey,
   deviceKey,
@@ -18,6 +19,7 @@ import {
 } from '../../../../src/features/network/dashboard.ts';
 import {
   deviceIds,
+  dnsIds,
   equipmentIds,
   healthTileIds,
   internetIds,
@@ -32,6 +34,7 @@ import {
   apKind,
   deviceKind,
   devicesKind,
+  dnsKind,
   healthKind,
   internetKind,
   mapKind,
@@ -68,6 +71,8 @@ const modelDeps = (store: ReturnType<typeof storeOf>, now = NOW, isAdmin = false
 });
 /** The bridge's five sensors the health tiles read: the four scopes and the issues. */
 const TILE_IDS = Object.values(HEALTH_IDS).slice(0, 5);
+/** The bridge's two sensors of DNS. */
+const DNS_SENSORS = [HEALTH_IDS.network_dns_response, HEALTH_IDS.network_dns_blocked];
 const inFrench = {...fullHouse, locale: {language: 'fr'}} as FakeHass;
 
 const unifi = (device_id: string | null, translation_key: string | null, extra: object = {}) => ({
@@ -141,8 +146,8 @@ describe('the ids', () => {
   test('the test house: every enabled entity of the integration for the bar, and a network’s count, an access point’s state and its devices for a tile', () => {
     const {store} = envOf(fullHouse);
     const all = networkIds(store);
-    // the integration's 48 entities, the bridge's five sensors the tiles read and its fifteen of the internet the bar reads
-    expect(all).toHaveLength(68);
+    // the integration's 48 entities, the bridge's five sensors the tiles read, its fifteen of the internet the bar reads and its two of DNS the page's items read
+    expect(all).toHaveLength(70);
     expect(all).toContain('device_tracker.tablet');
     expect(all).toContain('sensor.home_health_issues');
     const tiles = wifiIds(store);
@@ -537,6 +542,7 @@ describe('the model', () => {
       health: [],
       wifi: null,
       internet: null,
+      dns: null,
       devices: null,
       equipment: null,
     });
@@ -764,6 +770,7 @@ describe('the layout', () => {
       {key: 'network:health:unifi', size: 's'},
       {key: 'network:health:pihole', size: 's'},
       {key: 'network:internet', size: 'l'},
+      {key: 'network:dns', size: 'w'},
       {key: 'network:wifi:sensor.wlan_family_clients', size: 's'},
       {key: 'network:wifi:sensor.wlan_guests_clients', size: 's'},
       {key: 'network:wifi:sensor.wlan_things_clients', size: 's'},
@@ -825,7 +832,7 @@ describe('the kinds', () => {
     const {env} = inputsOf(fullHouse);
     expect(networkFeature.items).toBe(networkKinds);
     const all = networkKinds.flatMap(kind => kind.keys(env, 'tablet'));
-    expect(all).toHaveLength(15);
+    expect(all).toHaveLength(16);
     for (const kind of networkKinds)
       for (const key of kind.keys(env, 'tablet')) {
         expect(key.startsWith(kind.prefix), key).toBe(true);
@@ -875,6 +882,21 @@ describe('the kinds', () => {
     const bare = inputsOf(houseOf([BARE_TRACKER])).env;
     expect(internetKind.keys(bare, 'tablet')).toEqual([]);
     expect(internetKind.known('network:internet', bare, 'tablet')).toBe(false);
+  });
+
+  test('the DNS card is listed under Cards, a wide one by default and a full row at most, known while the bridge has a DNS sensor and not for another key', () => {
+    const {env} = inputsOf(fullHouse);
+    expect([dnsKind.group, dnsKind.default, dnsKind.sizes]).toEqual(['cards', 'w', ['w', 'row']]);
+    expect(dnsKind.keys(env, 'tablet')).toEqual([DNS_KEY]);
+    expect(dnsKind.known(DNS_KEY, env, 'tablet')).toBe(true);
+    expect(dnsKind.known('network:dns:other', env, 'tablet')).toBe(false);
+    expect(dnsKind.name(DNS_KEY, env)).toBe('DNS');
+    for (const bare of [inputsOf(houseOf([BARE_TRACKER])).env, inputsOf(fakeHassWithout(fullHouse, DNS_SENSORS)).env]) {
+      expect(dnsKind.keys(bare, 'tablet')).toEqual([]);
+      expect(dnsKind.known(DNS_KEY, bare, 'tablet')).toBe(false);
+    }
+    const one = inputsOf(fakeHassWithout(fullHouse, [HEALTH_IDS.network_dns_response])).env;
+    expect(dnsKind.known(DNS_KEY, one, 'tablet')).toBe(true);
   });
 
   test('the Devices card is listed under Cards, a wide one by default and a full row at most', () => {
@@ -953,6 +975,9 @@ describe('the kinds', () => {
     const device = deviceKind.template(deviceKey('u_gw'), 'w', env, ctx);
     expect(device.strings.join('')).toContain('<hp-equipment-card');
     expect(device.values).toEqual(['network:device:u_gw', 'w', 'u_gw', true]);
+    const dns = dnsKind.template(DNS_KEY, 'w', env, ctx);
+    expect(dns.strings.join('')).toContain('<hp-dns-card');
+    expect(dns.values).toEqual([DNS_KEY, 'w', true]);
     const map = mapKind.template(MAP_KEY, 'row', env, ctx);
     expect(map.strings.join('')).toContain('<hp-network-map');
     expect(map.values).toEqual([MAP_KEY, 'row', true]);
@@ -1363,6 +1388,113 @@ describe('the Internet card (Network 11)', () => {
       value: '7 this month',
     });
     expect(internetIds(store)).toContain('sensor.my_drops');
+  });
+});
+
+describe('the DNS card (Network 12)', () => {
+  const dnsOf = (hass: FakeHass) => {
+    const {inputs, store} = inputsOf(hass);
+    return networkModel(inputs, modelDeps(store)).dns;
+  };
+  const withDns = (blocked: string | null, response: string | null, language = 'en'): FakeHass => ({
+    ...fakeHassWithout(fullHouse, DNS_SENSORS),
+    locale: {language},
+    states: {
+      ...fakeHassWithout(fullHouse, DNS_SENSORS).states,
+      ...(blocked === null ? {} : {[HEALTH_IDS.network_dns_blocked]: entity(HEALTH_IDS.network_dns_blocked, blocked)}),
+      ...(response === null
+        ? {}
+        : {[HEALTH_IDS.network_dns_response]: entity(HEALTH_IDS.network_dns_response, response)}),
+    },
+  });
+  test('the healthy test house blocks 18 percent and answers in 9 ms: one line each', () => {
+    expect(dnsOf(fullHouse)).toEqual({
+      title: 'DNS',
+      rows: [
+        {id: 'blocked', label: 'Lookups blocked, last 24 hours', value: '18%'},
+        {id: 'response', label: 'Response time', value: '9 ms'},
+      ],
+      note: null,
+    });
+  });
+
+  test('says the same in French, the percent and the unit after a no-break space', () => {
+    expect(dnsOf(withDns('18', '9', 'fr'))).toEqual({
+      title: 'DNS',
+      rows: [
+        {id: 'blocked', label: 'Recherches bloquées, dernières 24\u00a0heures', value: '18\u202f%'},
+        {id: 'response', label: 'Temps de réponse', value: '9\u00a0ms'},
+      ],
+      note: null,
+    });
+  });
+
+  test('a missing sensor takes its line with it', () => {
+    expect(dnsOf(withDns('18', null))?.rows.map(row => row.id)).toEqual(['blocked']);
+    expect(dnsOf(withDns(null, '9'))?.rows.map(row => row.id)).toEqual(['response']);
+    expect(dnsOf(withDns(null, '9'))?.note).toBeNull();
+  });
+
+  test('a sensor that is no number takes its line with it too', () => {
+    expect(dnsOf(withDns('unknown', '9'))?.rows.map(row => row.id)).toEqual(['response']);
+    expect(dnsOf(withDns('18', 'unavailable'))?.rows.map(row => row.id)).toEqual(['blocked']);
+    expect(dnsOf(withDns('NaN', '9'))?.rows.map(row => row.id)).toEqual(['response']);
+  });
+
+  test('no blocked lookup is a reading ("0%"), not a missing one', () => {
+    expect(dnsOf(withDns('0', '9'))?.rows[0]).toMatchObject({id: 'blocked', value: '0%'});
+  });
+
+  test('figures are whole, through the formatters', () => {
+    expect(dnsOf(withDns('18.6', '9.4'))?.rows.map(row => row.value)).toEqual(['19%', '9 ms']);
+    expect(dnsOf(withDns('1234.5', '1234.5'))?.rows.at(-1)?.value).toBe('1,235 ms');
+  });
+
+  test('with sensors that all read nothing, the card says it can’t check, in both languages', () => {
+    expect(dnsOf(withDns('unknown', 'unavailable'))).toEqual({title: 'DNS', rows: [], note: "Can't check right now"});
+    expect(dnsOf(withDns('unknown', 'unavailable', 'fr'))?.note).toBe('Impossible de vérifier pour le moment');
+  });
+
+  test('with neither sensor there is no card, and a DNS scope alone is no card either', () => {
+    expect(dnsOf(fakeHassWithout(fullHouse, DNS_SENSORS))).toBeNull();
+    expect(dnsOf(houseOf([], [entity(HEALTH_IDS.home_health_dns, '0')]))).toBeNull();
+    expect(dnsOf(houseOf([BARE_TRACKER]))).toBeNull();
+  });
+
+  test('the card is the page’s only draw of DNS: the Internet card and the bar do not change when it is gone', () => {
+    const {inputs, store} = inputsOf(fullHouse);
+    const bare = inputsOf(fakeHassWithout(fullHouse, DNS_SENSORS));
+    const [a, b] = [networkModel(inputs, modelDeps(store)), networkModel(bare.inputs, modelDeps(bare.store))];
+    expect(a.internet).toEqual(b.internet);
+    expect(a.line).toBe(b.line);
+  });
+
+  test('the ids the card listens to are the two DNS sensors where the config puts them, and nothing else', () => {
+    const {store} = envOf(fullHouse);
+    expect(dnsIds(store)).toEqual(DNS_SENSORS);
+    expect(networkIds(store)).toEqual(expect.arrayContaining(DNS_SENSORS));
+    expect(internetIds(store)).not.toEqual(expect.arrayContaining(DNS_SENSORS));
+    expect(dnsIds({...store, hass: undefined} as unknown as typeof store)).toEqual([]);
+    const mine = envOf(fullHouse, {entities: {network_dns_blocked: 'sensor.my_blocked'}}).store;
+    expect(dnsIds(mine)).toEqual([HEALTH_IDS.network_dns_response, 'sensor.my_blocked']);
+  });
+
+  test('a sensor that the config renames is read where the config puts it', () => {
+    const house = {
+      ...fullHouse,
+      states: {...fullHouse.states, 'sensor.my_blocked': entity('sensor.my_blocked', '42')},
+    } as FakeHass;
+    const {inputs, store} = inputsOf(house, {entities: {network_dns_blocked: 'sensor.my_blocked'}});
+    expect(networkModel(inputs, modelDeps(store)).dns?.rows[0]).toMatchObject({id: 'blocked', value: '42%'});
+  });
+
+  test('a DNS sensor alone gives a bridge and a DNS card, and no Internet card', () => {
+    const house = houseOf([], [entity(HEALTH_IDS.network_dns_response, '9')]);
+    const {inputs, store} = inputsOf(house);
+    const model = networkModel(inputs, modelDeps(store));
+    expect(model.dns?.rows).toEqual([{id: 'response', label: 'Response time', value: '9 ms'}]);
+    expect(model.internet).toBeNull();
+    expect(networkLayout(inputs)).toEqual([{key: DNS_KEY, size: 'w'}]);
   });
 });
 

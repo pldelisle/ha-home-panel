@@ -1,5 +1,7 @@
-// The home's health rules as Home Assistant sensors: four scope sensors (Internet, DNS, Pi-hole, UniFi), the issues sensor and the internet's sensors
-// of the bridge package (`examples/packages/home-health.yaml`), read into `HealthInputs`; and the pure rules that read them, `internetState`, `activeLine` and `internetOutages` (the spans the Internet scope sat at Problem, from its state history), here (not in the Network feature) because the header and the smart stack need them too and may not import a feature (the two-adapters rule).
+// The home's health rules as Home Assistant sensors: four scope sensors (Internet, DNS, Pi-hole, UniFi), the issues sensor, the internet's sensors and the two
+// of DNS of the bridge package (`examples/packages/home-health.yaml`), read into `HealthInputs`; and the pure rules that read them, `internetState`, `activeLine`
+// and `internetOutages` (the spans the Internet scope sat at Problem, from its state history), here (not in the Network feature) because the header and the
+// smart stack need them too and may not import a feature (the two-adapters rule).
 // The package fixes the default ids; the config's `entities:` may rename them.
 // Pattern: an anti-corruption layer (Evans) over Prometheus's vector shape, parsed once with superstruct at the boundary (ADR 0015: parse, don't validate:
 // a row that does not parse is dropped, `NaN` and `±Inf` are no number); a scope or an issue the panel has no word for is dropped here, so nothing downstream can show it.
@@ -54,6 +56,14 @@ export interface InternetInputs {
   since: {web: number | null; lines: number | null};
 }
 
+/** What the bridge says of DNS: how fast lookups are answered and how many the ad blocker stopped. */
+export interface DnsInputs {
+  /** How long DNS takes to answer, in milliseconds. */
+  responseMs: number | null;
+  /** The share of lookups blocked in the last 24 hours (a rolling day, not since midnight), in percent: 18 is 18 %. */
+  blockedShare: number | null;
+}
+
 export interface HealthInputs {
   /** A scope the house's rules lack is absent; `since` is the sensor's `last_changed` in milliseconds. */
   scopes: Partial<Record<ScopeKey, {state: HealthState; since: number | null}>>;
@@ -63,7 +73,8 @@ export interface HealthInputs {
   issueCount: number;
   /** Null when the house has none of the internet's sensors, so the block hides by construction; the blocks below stay null until the later tickets fill them in. */
   internet: InternetInputs | null;
-  dns: {responseMs: number | null; blockedPct: number | null} | null;
+  /** The DNS card's two figures: null when the house has neither sensor, else each part is null when its sensor is missing or reads no number. */
+  dns: DnsInputs | null;
   wifi: {
     aps: {mac: string | null; name: string; airtimePct: number | null; retriesPer100: number | null}[];
     weakSignal: number | null;
@@ -94,6 +105,8 @@ export const HEALTH_IDS = {
   network_plan_download: 'sensor.network_plan_download',
   network_plan_upload: 'sensor.network_plan_upload',
   network_drops_month: 'sensor.network_drops_month',
+  network_dns_response: 'sensor.network_dns_response',
+  network_dns_blocked: 'sensor.network_dns_blocked',
 } as const;
 export type HealthIdKey = keyof typeof HEALTH_IDS;
 
@@ -119,6 +132,8 @@ const OVERRIDE = {
   network_plan_download: 'networkPlanDownload',
   network_plan_upload: 'networkPlanUpload',
   network_drops_month: 'networkDropsMonth',
+  network_dns_response: 'networkDnsResponse',
+  network_dns_blocked: 'networkDnsBlocked',
 } as const satisfies Record<HealthIdKey, EntityKey>;
 
 /** The ids to read: the defaults, each replaced by the `entities:` override when the config gives one. */
@@ -229,8 +244,13 @@ const sinceOf = (states: HassEntities, id: string): number | null => {
   return Number.isNaN(at) ? null : at;
 };
 
-/** The sensors of the internet block: the house has the block when it has any of them. */
-const INTERNET_KEYS: HealthIdKey[] = Object.keys(HEALTH_IDS).filter(k => k.startsWith('network_')) as HealthIdKey[];
+/** The sensors of the DNS block: the house has the block when it has either of them. */
+export const DNS_KEYS = ['network_dns_response', 'network_dns_blocked'] as const satisfies readonly HealthIdKey[];
+
+/** The sensors of the internet block (every `network_` sensor but the DNS ones): the house has the block when it has any of them. */
+export const INTERNET_KEYS: readonly HealthIdKey[] = (Object.keys(HEALTH_IDS) as HealthIdKey[]).filter(
+  k => k.startsWith('network_') && !(DNS_KEYS as readonly string[]).includes(k),
+);
 
 /** 1 is true, 0 is false, anything else (no number, 0.5, 2) is no reading. */
 function flagOf(states: HassEntities, id: string): boolean | null {
@@ -268,6 +288,15 @@ function readLines(states: HassEntities, ids: Record<HealthIdKey, string>): Inte
     if (line) line.priority = lowest(line.priority, value);
   }
   return [...lines.values()].sort(byPriority);
+}
+
+/** The DNS block; null when the house has neither of its sensors. */
+function readDns(states: HassEntities, ids: Record<HealthIdKey, string>): DnsInputs | null {
+  if (!DNS_KEYS.some(k => hasState(states, ids[k]))) return null;
+  return {
+    responseMs: numberOf(states, ids.network_dns_response),
+    blockedShare: numberOf(states, ids.network_dns_blocked),
+  };
 }
 
 /** The internet's block; null when the house has none of its sensors. */
@@ -310,7 +339,9 @@ export function homeHealth(states: HassEntities, config: Pick<ResolvedConfig, 'e
   const ids = healthIds(config);
   const scopes = (Object.keys(SCOPE_SENSOR) as ScopeKey[]).filter(scope => hasState(states, ids[SCOPE_SENSOR[scope]]));
   const internet = readInternet(states, ids);
-  if (scopes.length === 0 && !hasState(states, ids.home_health_issues) && internet === null) return null;
+  const dns = readDns(states, ids);
+  if (scopes.length === 0 && !hasState(states, ids.home_health_issues) && internet === null && dns === null)
+    return null;
   const issues = readIssues(attributeOf(states, ids.home_health_issues, 'result'));
   const readings = scopes.map(scope => {
     const id = ids[SCOPE_SENSOR[scope]];
@@ -327,7 +358,7 @@ export function homeHealth(states: HassEntities, config: Pick<ResolvedConfig, 'e
     issues,
     issueCount: issues.filter(i => i.phase !== 'maintenance').length,
     internet,
-    dns: null,
+    dns,
     wifi: null,
     vpnUsers: null,
     dhcp: null,

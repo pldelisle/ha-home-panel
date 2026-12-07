@@ -666,6 +666,9 @@ b.add('sensor.network_speedtest_at', fromNow(-2 * 3600e3), {
 b.add('sensor.network_plan_download', 1000, {friendly_name: 'Network plan download', unit_of_measurement: 'Mb/s'});
 b.add('sensor.network_plan_upload', 100, {friendly_name: 'Network plan upload', unit_of_measurement: 'Mb/s'});
 b.add('sensor.network_drops_month', 3, {friendly_name: 'Network drops month'});
+// and DNS (Network 12): 18 percent of the last 24 hours' lookups blocked, and DNS answering in 9 ms
+b.add('sensor.network_dns_blocked', 18, {friendly_name: 'Network DNS blocked', unit_of_measurement: '%'});
+b.add('sensor.network_dns_response', 9, {friendly_name: 'Network DNS response', unit_of_measurement: 'ms'});
 
 export const {states, entities, devices} = b.data;
 export {areas};

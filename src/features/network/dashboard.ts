@@ -1,6 +1,6 @@
 // networkBar, networkLayout and the item keys: what Network is as a dashboard (spec 44, ADR 0047): the header bar's properties and the default items of the page, from the house's inputs.
 // Pattern: pure functions over plain data at the language seam (ADR 0013; Bernhardt, functional core), after Air's `dashboard.ts`: inputs in, the bar and the ordered keys of the page out, every word through `deps.t`.
-// The page is the health tiles first (`network:health:<scope>`, `s`, one for each area the house's rules have), then the Internet card (`l`) where the house has any sign of the internet, then a tile (`s`) for each Wi-Fi network, then a tile for each access point, then a card (`w`) for the gateway and for each switch, then the Devices card (`w`) where the house has one, then the map (`row`) while the house has a gateway, which ends the page; a house with no bridge has no health tile and a house with no UniFi has no other.
+// The page is the health tiles first (`network:health:<scope>`, `s`, one for each area the house's rules have), then the Internet card (`l`) where the house has any sign of the internet, then the DNS card (`w`) where it has a DNS sensor of the bridge, then a tile (`s`) for each Wi-Fi network, then a tile for each access point, then a card (`w`) for the gateway and for each switch, then the Devices card (`w`) where the house has one, then the map (`row`) while the house has a gateway, which ends the page; a house with no bridge has no health tile and a house with no UniFi has no other.
 // The bar says "Network" and, under it, whether the internet works with how many devices are on the network and how fast it answers ("Online · 9 devices · 12 ms"), or that it can't check when every area of the bridge is unknown, and carries a chip when firmware updates are waiting.
 // Must not: import Lit or the DOM, read an entity (`readNetwork` does), read the clock, word a string but through `deps.t`, or know the shell: a feature never imports it (ADR 0017).
 import type {Formatters} from '../../core/i18n/format.ts';
@@ -10,7 +10,7 @@ import type {ScopeKey} from '../../providers/home-health.ts';
 import type {UnifiInputs} from '../../providers/unifi-network.ts';
 import type {HeaderBarView} from '../../ui/feature.ts';
 import type {NetworkInputs} from './inputs.ts';
-import {hasDevices, hasInternet, networkLine} from './model.ts';
+import {hasDevices, hasDns, hasInternet, networkLine} from './model.ts';
 import {HEALTH_SCOPES, firmwareCount} from './rules.ts';
 
 export const WIFI_PREFIX = 'network:wifi:';
@@ -21,6 +21,8 @@ export const HEALTH_PREFIX = 'network:health:';
 export const MAP_KEY = 'network:map';
 /** The key of the Internet card: the one item of its kind. */
 export const INTERNET_KEY = 'network:internet';
+/** The key of the DNS card: the one item of its kind. */
+export const DNS_KEY = 'network:dns';
 /** The key of the Devices card: the one item of its kind. */
 export const DEVICES_KEY = 'network:devices';
 
@@ -69,12 +71,13 @@ export const hasGateway = (unifi: UnifiInputs): boolean => unifi.devices.some(de
 
 const item = (key: string, size: Size): Item => ({key, size});
 
-/** The items of the page with nothing saved, the same for a phone, a tablet and a wide screen: the health tiles first (Internet, DNS, Network, Ad blocking), each `s`, then the Internet card, `l`, where the house has any sign of the internet, then a tile for each Wi-Fi network, then one for each access point, each `s`, then a card for the gateway and for each switch, each `w`, then the Devices card, `w`, where the house has one, then the map, a `row`, when the house has a gateway. */
+/** The items of the page with nothing saved, the same for a phone, a tablet and a wide screen: the health tiles first (Internet, DNS, Network, Ad blocking), each `s`, then the Internet card, `l`, where the house has any sign of the internet, then the DNS card, `w`, where it has a DNS sensor of the bridge, then a tile for each Wi-Fi network, then one for each access point, each `s`, then a card for the gateway and for each switch, each `w`, then the Devices card, `w`, where the house has one, then the map, a `row`, when the house has a gateway. */
 export function networkLayout(inputs: NetworkInputs): Item[] {
   const {unifi, health} = inputs;
   return [
     ...HEALTH_SCOPES.filter(scope => health?.scopes[scope]).map(scope => item(healthKey(scope), 's')),
     ...(hasInternet(inputs) ? [item(INTERNET_KEY, 'l')] : []),
+    ...(hasDns(inputs) ? [item(DNS_KEY, 'w')] : []),
     ...(unifi?.wlans.map(({id}) => item(wifiKey(id), 's')) ?? []),
     ...(unifi?.devices.filter(device => device.kind === 'ap').map(({id}) => item(apKey(id), 's')) ?? []),
     ...(unifi?.devices.filter(device => device.kind !== 'ap').map(({id}) => item(deviceKey(id), 'w')) ?? []),

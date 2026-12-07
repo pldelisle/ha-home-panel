@@ -98,6 +98,8 @@ export const DEFAULT_ENTITIES = {
   networkPlanDownload: null,
   networkPlanUpload: null,
   networkDropsMonth: null,
+  networkDnsResponse: null,
+  networkDnsBlocked: null,
 } satisfies Record<string, string | null>;
 /** The keys of DEFAULT_ENTITIES: the entities each card reads. */
 export type EntityKey = keyof typeof DEFAULT_ENTITIES;
@@ -194,6 +196,8 @@ export const ENTITY_ALIAS: Record<string, EntityKey> = {
   network_plan_download: 'networkPlanDownload',
   network_plan_upload: 'networkPlanUpload',
   network_drops_month: 'networkDropsMonth',
+  network_dns_response: 'networkDnsResponse',
+  network_dns_blocked: 'networkDnsBlocked',
 };
 /** Every key the `entities:` block accepts: both spellings. */
 export const ENTITY_KEYS = [...Object.keys(ENTITY_ALIAS), ...Object.keys(DEFAULT_ENTITIES)];
