@@ -11,7 +11,7 @@
 // side with and without its names, and the Settings popup's Appearance submenu that chooses it.
 // Not measured: text drawn inside a chart's SVG (the chart's own colours are tested with the chart), a disabled control and decoration hidden from
 // screen readers (WCAG exempts both) and text that is not on screen.
-import {test, expect, eachShownTab, isPhone, slowerInWebKit, type House} from './fixtures';
+import {test, expect, eachShownTab, fontsLoaded, isPhone, slowerInWebKit, type House} from './fixtures';
 import {AFTERNOON, PINS_CFG, PHONE_TABS} from './houses';
 import {openOfficeSheet} from './lights';
 import {goIdle} from './idle';
@@ -427,6 +427,8 @@ const setBlur = async (house: House, blur: Blur, glassT?: number) => {
   if (glassT !== undefined) await expect(app).toHaveCSS('--g-m', glassT === 0 ? '1.800' : '0.200');
   await expect(app).toHaveAttribute('data-house', '');
   if (blur === 'light') await expect(app).toHaveCSS('--hp-frost-img', /^url\("blob:/);
+  // the text is drawn in the fallback face until each weight arrives, and the layout moves when it does (the side dock's width follows its names): read after it
+  await fontsLoaded(house);
 };
 
 for (const [wallpaper, picture] of Object.entries(PICTURES))
