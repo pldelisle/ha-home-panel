@@ -306,8 +306,20 @@
   white-space: nowrap;
 }
 /* ---- the line under the plot (`meter`): words at both ends over a thin bar ---- */
-.meter {
+.ch-foot {
   grid-row: 4;
+  display: grid;
+  row-gap: calc(var(--tile-pad, 6.5) * 0.5cqmin);
+  min-width: 0;
+}
+/* the kit's legend, set to the card's small type and sat in the foot, not 8px below it */
+.ch-foot .legend {
+  margin-top: 0;
+  gap: 2px 12px;
+  font-size: max(calc(11px * var(--tx, 1)), calc(3.2cqmin * var(--tx, 1)));
+  line-height: 1.25;
+}
+.meter {
   position: relative;
   z-index: 1;
   pointer-events: none;
@@ -356,7 +368,8 @@
 /* ---- container queries: the card gives up what does not fit ---- */
 @container (height < 150px) or (width < 250px) {
   .pt,
-  .marks {
+  .marks,
+  .ch-foot .legend {
     display: none;
   }
 }

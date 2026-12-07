@@ -234,6 +234,19 @@ test.describe('the tablet', () => {
     expect(calls(house, 'media_player.volume_set'), 'nothing changed, nothing sent').toHaveLength(0);
   });
 
+  // #1020: the knob is 28 px, but a finger lands on the rail, whose invisible ::before is 44 tall (HIG, Buttons): so the knob is no control of its own to enlarge
+  test("a finger 21 px above or below the knob's centre is on the rail, which takes the touch", async ({house}) => {
+    await openMedia(house);
+    const probes = await slider(house).evaluate(k => {
+      const r = k.getBoundingClientRect();
+      const root = k.getRootNode() as ShadowRoot;
+      return [-21, 21].map(
+        dy => !!root.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2 + dy)?.closest('.sl-rail'),
+      );
+    });
+    expect(probes).toEqual([true, true]);
+  });
+
   test("the keys set a speaker's volume: a step, ten steps and the ends, each shown at once and one volume_set after", async ({
     house,
   }) => {

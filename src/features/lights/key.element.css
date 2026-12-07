@@ -1,5 +1,5 @@
 /*
- * <hp-lights-key>'s own rules (spec 44): the pill that sits with the bar's chips. It is a glass button (button.css, spec 43) 36 px high, so it lines up with the chips beside it; the keyboard's stop and the pointer's target are the button itself.
+ * <hp-lights-key>'s own rules (spec 44): the pill that sits with the bar's chips. It is a glass button (button.css, spec 43) 36 px high, so it lines up with the chips beside it; the keyboard's stop is the button itself and the pointer's target is 44 high, the kit's `::after` (button.css, #1020).
  * Material's All off keeps its look from the page it came from: the primary container, a large rounded square that tightens to a medium corner when pressed.
  */
 :host {

@@ -619,18 +619,25 @@ test.describe('it feels like glass: the fill', () => {
     });
     expect(await timing(fill), 'the morph duration on the standard curve').toEqual(tokens);
     expect(tokens.duration).toBe('0.3s');
-    // from outside: the owner sets another level, and the fill is still on its way a frame later. The frame is read in the page: a second
-    // round trip from the test would read it as late as a busy machine answers, by which time a 300 ms transition may be nearly done
-    const {target, mid} = await tile(kit, '#slide-tile').evaluate(async el => {
+    // from outside: the owner sets another level, and the fill sets out on a transition of its width over the morph duration. The transition is read
+    // from the page's animations, not from the width a frame later: the kit page is thousands of pixels long and WebKit does not run an animation of what
+    // is off the screen (it stays pending, and the width reads where it began or already at the end), and even on screen it reads a width it has not
+    // yet interpolated in the callback of the frame. A transition of the morph's duration that ends at the level is what a glide is.
+    await tile(kit, '#slide-tile').scrollIntoViewIfNeeded();
+    const glide = await tile(kit, '#slide-tile').evaluate(async el => {
       const t = el as HTMLElement & {level: number; updateComplete: Promise<unknown>};
       t.level = 0.9;
       await t.updateComplete;
-      await new Promise(requestAnimationFrame);
       const wash = t.shadowRoot!.querySelector('.wash.fill')!;
-      return {target: t.getBoundingClientRect().width * 0.9, mid: wash.getBoundingClientRect().width};
+      // asking for the animations brings the style up to date, which is when the transition begins
+      const moves = wash.getAnimations().filter(a => (a as CSSTransition).transitionProperty === 'width');
+      const duration = moves.map(a => Number(a.effect!.getTiming().duration));
+      await Promise.all(moves.map(a => a.finished));
+      return {target: t.getBoundingClientRect().width * 0.9, duration};
     });
-    expect(mid, 'not there yet').toBeLessThan(target - 20);
-    await expect.poll(async () => (await fill.boundingBox())!.width).toBeCloseTo(target, 0);
+    expect(glide.duration, 'one transition of the fill’s width, over the morph duration').toEqual([300]);
+    const {target} = glide;
+    await expect.poll(async () => (await fill.boundingBox())!.width, 'and it ends at the level').toBeCloseTo(target, 0);
     // under the finger: no transition at all
     const at = await centreOf(tile(kit, '#slide-tile'));
     await house.page.mouse.move(at.x, at.y);

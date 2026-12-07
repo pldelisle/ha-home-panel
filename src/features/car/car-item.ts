@@ -1,8 +1,8 @@
 // <hp-car-item>: one item of the Car dashboard (spec 44): the car's hero card, the charger, the lock, the charging switch, the map of where it is parked, the tires, the departure, the odometer or the charging history, as the page grid's cell.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model: the words and shapes are `carModel`'s and `carActions`', `chargerControls`' and `departureControls`' (the same pure views the old pane's blocks were drawn from), placed
-// with the kit's cards and tiles (`<hp-hero-card>`, `<hp-group-tile>` and `<hp-device-tile>`, `<hp-chart-card>`) and spec 43's controls (`<hp-seg>`, `<hp-switch>`). A store controller on `carIds` (ADR 0012), only while the page is on screen;
+// with the kit's cards and tiles (`<hp-hero-card>`, `<hp-group-tile>` and `<hp-device-tile>`, `<hp-chart-card>`) and spec 43's controls (`<hp-seg>`). A store controller on `carIds` (ADR 0012), only while the page is on screen;
 // the history card loads the Car's two windows through the panel's cache (`CarHistory`, ADR 0028). A tap on a tile or card asks the sheet host for its sheet (ADR 0021), which `<hp-car-pane>` draws: the part's trend first, then its controls
-// (`sheets.ts`); a tile's quick action (the lock's, the charging switch's and the departure's badge, the charger's amps and lock) stays on the tile and runs a `Command` through the kit's `CommandRunner` (ADR 0023).
+// (`sheets.ts`); a tile's quick action (the lock's, the charging switch's and the departure's badge, the charger's amps) stays on the tile and runs a `Command` through the kit's `CommandRunner` (ADR 0023).
 // Must not: read an entity but through `inputs.ts` (`carOf`), build a command by hand (commands.ts does), open a sheet itself (it asks), word a string the model does not, send an unlock or a start before its question, or keep a range.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
@@ -31,12 +31,10 @@ import '../../ui/seg.ts'; // defines <hp-seg>
 import type {SegChangeDetail} from '../../ui/seg.ts';
 import {common, glass} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
-import '../../ui/switch.ts'; // defines <hp-switch>
-import type {SwitchChangeDetail} from '../../ui/switch.ts';
 import {carArt, carTop} from './car-art.ts';
 import itemOwn from './car-item.element.css?inline';
 import './car-map.ts'; // defines <hp-car-map>
-import {lockCar, setAmps, toggleChargerLock, toggleDeparture, togglePause, unlockCar} from './commands.ts';
+import {lockCar, setAmps, toggleDeparture, togglePause, unlockCar} from './commands.ts';
 import {carActions, chargerControls, departureControls, type ActionsView, type ChargerView} from './controls.ts';
 import {partOf, type CarPart} from './dashboard.ts';
 import {carIds} from './ids.ts';
@@ -358,13 +356,13 @@ export class CarItemElement extends LitElement {
     >`;
   }
 
-  // the charger: the current limit it is set to, its status under the name, and (on a tile big enough) the amps to choose and its lock
+  // the charger: the current limit it is set to, its status under the name, and (on a tile big enough) the amps to choose; its lock is a labelled row of its sheet, not a bare switch on the tile (HIG, Toggles)
   private renderCharger(inputs: CarFeatureInputs) {
     const {charger: wallbox} = inputs;
     const view = this.charger;
     const {t} = this.storeController.store;
     if (!view) return nothing;
-    const {power, lock} = view;
+    const {power} = view;
     const amps = power.chosen ?? '';
     const controls = !view.available
       ? nothing
@@ -382,15 +380,6 @@ export class CarItemElement extends LitElement {
               if (power.id !== null) this.ask(setAmps({id: power.id}, Number(e.detail.value)), Number(e.detail.value));
             }}
           ></hp-seg>
-          <hp-switch
-            .checked=${lock.on}
-            .disabled=${lock.disabled}
-            .label=${lock.label}
-            @change=${(e: CustomEvent<SwitchChangeDetail>) => {
-              e.stopPropagation();
-              if (lock.id !== null) this.ask(toggleChargerLock({id: lock.id}, e.detail.checked), e.detail.checked);
-            }}
-          ></hp-switch>
         </div>`;
     const charging = (wallbox.power ?? 0) > 0;
     return this.tile(

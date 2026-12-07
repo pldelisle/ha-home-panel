@@ -24,6 +24,8 @@
   font: 600 calc(14px * var(--tx)) var(--f-body);
   padding: var(--hp-range-tab-block, 12px) var(--hp-range-tab-inline, 16px);
   min-height: var(--hp-range-tab-height, 44px);
+  /* never narrower than a target (HIG, Buttons: 44 pt; #1020): the target stays inside the tab's own box, as a target reaching sideways would widen the pill's scroll and the tab's own */
+  min-width: 44px;
   border-radius: var(--shape-pill);
   cursor: pointer;
   white-space: nowrap;

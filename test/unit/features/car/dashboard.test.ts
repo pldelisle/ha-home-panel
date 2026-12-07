@@ -27,7 +27,8 @@ describe('carBar', () => {
     const bar = carBar(inputs, store);
     expect(bar.heading).toBe('Car');
     expect(bar.ranges).toBeUndefined();
-    expect(bar.chips.map(chip => chip.text)).toContain('Locked');
+    // the lock is the hero's chip: the page says "Locked" once
+    expect(bar.chips.map(chip => chip.text)).not.toContain('Locked');
     expect(bar.chips.some(chip => /^checked /.test(chip.text))).toBe(true);
   });
 

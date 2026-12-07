@@ -98,7 +98,13 @@ test.describe('the page, on a tablet', () => {
     await expect(house.root().getByRole('heading', {level: 1})).toHaveCount(1);
     const chips = bar(house).locator('.chip');
     await expect(chips.filter({hasText: 'Parked at home'})).toHaveCount(1);
-    await expect(chips.filter({hasText: /^Locked$/})).toHaveCount(1);
+    await expect(chips.filter({hasText: /^Locked$/})).toHaveCount(0); // the hero says it, once
+    await expect(
+      house
+        .root()
+        .locator('#pane-car .chip')
+        .filter({hasText: /^Locked$/}),
+    ).toHaveCount(1);
     await expect(chips.filter({hasText: /^checked \d+:\d\d\s?[ap]m$/})).toHaveCount(1);
     // the car has no range choice: each sheet's chart has its own tabs
     await expect(bar(house).locator('hp-range-tabs')).toHaveCount(0);
@@ -309,6 +315,19 @@ test.describe('the page, on a phone', () => {
     await expect(bar(house).locator('.chip').first()).toContainText('Parked at home');
     expect(await itemKeys(house)).toEqual(KEPT_ORDER);
     await expect(pane(house).locator('hp-sheet .sheet:visible')).toHaveCount(0);
+  });
+
+  // #1025 (audit 2026-12-06): the limit's mark on the battery bar is named on the phone as on the tablet, and the three labels of the scale do not run into each other
+  test('the battery bar names its limit mark "Limit 90%", and the scale’s labels keep clear of each other', async ({
+    house,
+  }) => {
+    const labels = itemOf(house, 'hero').locator('.soc .socscale span');
+    await expect(labels).toHaveText(['0%', 'Limit 90%', '100%']);
+    for (const label of await labels.all()) await expect(label).toBeVisible();
+    const boxes = (await labels.all()).map(label => label.boundingBox());
+    const [start, limit, end] = (await Promise.all(boxes)).map(box => box!);
+    expect(start.x + start.width).toBeLessThanOrEqual(limit.x);
+    expect(limit.x + limit.width).toBeLessThanOrEqual(end.x);
   });
 
   // #427: the sheet over the page is a modal dialog
@@ -1047,6 +1066,27 @@ test.describe('the controls, in the sheets', () => {
     }
   });
 
+  // #1025 (audit 2026-12-06, the Nov 7 and Nov 17 checks for item 10): a chosen day is told from the others by more than its colour
+  test('the days of the editor are told apart by a check mark, not by colour alone, and by their state for a screen reader', async ({
+    house,
+  }) => {
+    await house.setState(DEPARTURE, {state: 'on'});
+    await openTab(house, 'departure');
+    await departure(house).locator('button.open').click();
+    const monday = editor(house).getByRole('checkbox', {name: 'Every Monday'});
+    const tuesday = editor(house).getByRole('checkbox', {name: 'Every Tuesday'});
+    for (const day of [monday, tuesday]) await expect(day).toHaveAttribute('aria-checked', 'false');
+    await expect(monday.locator('.chk svg')).toHaveCount(0);
+    await monday.click();
+    await expect(monday).toHaveAttribute('aria-checked', 'true');
+    await expect(monday.locator('.chk svg')).toBeVisible();
+    // the next day is still plain: only the chosen one carries the mark
+    await expect(tuesday.locator('.chk svg')).toHaveCount(0);
+    await expect(tuesday).toHaveAttribute('aria-checked', 'false');
+    await monday.click();
+    await expect(monday.locator('.chk svg')).toHaveCount(0);
+  });
+
   test('the editor saves only on Save: it waits for a cabin and a day and says why, then sends one call in five-minute steps', async ({
     house,
   }) => {
@@ -1233,15 +1273,35 @@ test.describe('the quick actions, on the tiles', () => {
     await expect(trend(house).getByRole('region', {name: 'Departure times'})).toBeVisible();
   });
 
-  test('the charger’s amps and lock are on its tile, send their calls and open no sheet', async ({house}) => {
+  test('the charger’s amps are on its tile, send their call and open no sheet', async ({house}) => {
     tabletOnly();
     const charger = itemOf(house, 'charger');
     await charger.getByRole('radio', {name: /^24 A/}).click();
     await expectCall(house, /^number\.set_value \{"entity_id":"number\.charger_max_current","value":24\}$/);
     await expect(charger.getByRole('radio', {name: /^24 A/})).toHaveAttribute('aria-checked', 'true');
-    await charger.getByRole('switch', {name: 'Lock charger'}).click();
-    await expectCall(house, /^lock\.lock \{"entity_id":"lock\.charger_lock"\}$/);
     await noSheet(house);
+  });
+
+  // HIG, Toggles: a switch belongs in a labelled list row; on a tile it is a bare control, so the lock is the charger sheet's row ("Lock charger") and the tile has no switch
+  test('no switch on a tile lacks a visible label next to it: the charger’s lock is in its sheet, not on its tile', async ({
+    house,
+  }) => {
+    const tiles = page(house).locator('hp-device-tile, hp-group-tile');
+    await expect(tiles.first()).toBeVisible();
+    for (const sw of await tiles.getByRole('switch').all()) {
+      const name = (await sw.getAttribute('aria-label')) ?? '';
+      const tile = sw.locator('xpath=ancestor::*[self::hp-device-tile or self::hp-group-tile][1]');
+      await expect(
+        tile.getByText(name, {exact: true}).first(),
+        `the switch "${name}" has a visible name`,
+      ).toBeVisible();
+    }
+    await expect(itemOf(house, 'charger').getByRole('switch')).toHaveCount(0);
+    await open(house, 'charger');
+    const row = detail(house).locator('hp-charger-controls hp-switch-row');
+    await expect(row).toContainText('Lock charger');
+    await row.getByRole('switch', {name: 'Lock charger'}).click();
+    await expectCall(house, /^lock\.lock \{"entity_id":"lock\.charger_lock"\}$/);
   });
 
   test('the tiles’ badges are 44 pt targets that keep their names', async ({house}) => {

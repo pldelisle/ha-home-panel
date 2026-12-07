@@ -623,6 +623,11 @@ b.add(
 b.add('update.gateway_firmware', 'on', {friendly_name: 'Gateway Firmware', in_progress: false}, unifi('u_gw', null));
 b.add('update.switch_firmware', 'off', {friendly_name: 'Switch Firmware', in_progress: false}, unifi('u_sw', null));
 
+// the home health bridge (spec 27, Network 9; ADR 0068): the four scopes the panel shows, each at 0 (healthy), and the issues sensor with no issue; the package's `rest` sensors, which are in no registry here
+for (const scope of ['internet', 'dns', 'pihole', 'unifi'])
+  b.add(`sensor.home_health_${scope}`, 0, {friendly_name: `Home health ${scope}`});
+b.add('sensor.home_health_issues', 0, {friendly_name: 'Home health issues', result: []});
+
 export const {states, entities, devices} = b.data;
 export {areas};
 export const {config, user, users, services} = bare;

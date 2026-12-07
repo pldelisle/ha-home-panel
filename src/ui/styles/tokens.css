@@ -676,6 +676,9 @@
   /* text, first and second, on glass (a step darker than the solid card's, for the wallpaper behind) */
   --glass-text: #22201e;
   --glass-text-2: #4f4a45;
+  /* second text on a tinted tile (the device tile's kind line, its summary line and note): a step further from the ground than `--glass-text-2`, since the tone's wash over a warm wallpaper
+     left it 3.9:1 to 4.3:1 against 4.5:1 (#1016); this one holds 4.9:1 or more there. `test/e2e/glass-text-contrast.spec.ts` reads it from pixels. */
+  --glass-text-2-tint: #3f3a36;
   /* the face: the body face of today in two weights, 600 and 800 (800 draws with the 700 file, src/ui/fonts.ts) */
   --glass-weight: 600;
   --glass-weight-strong: 800;
@@ -712,6 +715,7 @@
 .app[data-theme='dark'] {
   --glass-text: #f5f2ec;
   --glass-text-2: #c2bdb5;
+  --glass-text-2-tint: #dcd8d0;
   --glass-fill: rgba(28, 30, 40, 0.42);
   --glass-fill-strong: rgba(52, 56, 72, 0.6);
   --glass-well-fill: rgba(0, 0, 0, 0.2);
@@ -917,7 +921,7 @@
   --tile-wash-cool: rgba(90, 155, 240, 0.34);
   --tile-wash-cool-deep: rgba(90, 155, 240, 0.56);
   --tile-glow-cool: #5c9ee8;
-  --tone-ink-heat: #f08a5e;
+  --tone-ink-heat: #f5a37f;
   --tone-ink-cool: #7db4f5;
   --o-hi: #dfe3ef;
   --o-1: #b7bdd0;

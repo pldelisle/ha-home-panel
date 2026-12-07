@@ -30,7 +30,8 @@ const flow = (house: House) => detail(house).locator('hp-power-flow');
 const water = (house: House) => house.root().locator('hp-water-card');
 const hilo = (house: House) => house.root().locator('hp-hilo-card');
 const loadSheet = (house: House) => pane(house).locator('hp-energy-load');
-const rangeTab = (house: House, name: string) => sheet(house).locator('hp-range-tabs').getByRole('tab', {name});
+const rangeTab = (house: House, name: string) =>
+  sheet(house).locator('hp-range-tabs').getByRole('tab', {name, exact: true});
 const chip = (house: House, name: string) => itemOf(house, 'energy:today').getByRole('button', {name, exact: true});
 const STATISTICS = 'recorder/statistics_during_period';
 const GRID_POWER = 'sensor.house_power';
@@ -235,17 +236,25 @@ test.describe('the page, on both shapes', () => {
     house,
   }) => {
     await expect(itemOf(house, 'energy:today').locator('hp-chart-card .ch-rng')).toHaveText([
-      'Now',
+      'Day',
       'Today',
       'Week',
       'Month',
     ]);
     await expect(chip(house, 'Today')).toHaveAttribute('aria-pressed', 'true');
     await expect(itemOf(house, 'energy:today').locator(CARD)).toHaveAccessibleName(/since midnight/);
+    // the bars' colours are named under them, the kit's legend as the sheet's chart has it; the curve of the other ranges has none
+    await expect(itemOf(house, 'energy:today').locator('hp-chart-card .legend span')).toHaveText([
+      'Room heating',
+      'Water heating',
+      'EV charging',
+      'Rest of home',
+    ]);
     await chip(house, 'Week').click();
     await expect(chip(house, 'Week')).toHaveAttribute('aria-pressed', 'true');
     await expect(chip(house, 'Today')).toHaveAttribute('aria-pressed', 'false');
     await expect(itemOf(house, 'energy:today').locator(CARD)).toHaveAccessibleName(/last 7 days/);
+    await expect(itemOf(house, 'energy:today').locator('hp-chart-card .legend')).toHaveCount(0);
     // a chip is no tap on the card: no sheet is open
     await expect(sheet(house)).toHaveCount(0);
     await itemOf(house, 'energy:today').locator(CARD).click();
@@ -261,11 +270,11 @@ test.describe('the page, on both shapes', () => {
   test('a tap on Now with the page on Now opens the history on a chart, and the tabs are still the five', async ({
     house,
   }) => {
-    await chip(house, 'Now').click();
+    await chip(house, 'Day').click();
     await itemOf(house, 'energy:now').locator(HERO).click();
     await expect(rangeTab(house, 'Today')).toHaveAttribute('aria-selected', 'true');
     await expect(sheet(house).locator('.inner').first().locator('hp-chart .apexcharts-canvas')).toBeVisible();
-    await expect(sheet(house).getByRole('tab')).toHaveText(['Now', 'Today', 'Week', 'Month', 'Year']);
+    await expect(sheet(house).getByRole('tab')).toHaveText(['Day', 'Today', 'Week', 'Month', 'Year']);
   });
 
   test('a load’s sheet has its own range tabs, the sum of the range and the one use’s chart', async ({house}) => {
@@ -620,14 +629,14 @@ test.describe('the history sheet', () => {
   }) => {
     await open(house);
     await itemOf(house, 'energy:now').locator(HERO).click();
-    await rangeTab(house, 'Now').click();
+    await rangeTab(house, 'Day').click();
     await expect(detail(house).locator('.sankeyblock hp-power-flow svg')).toBeVisible();
     const before = await asked(house);
     const note = detail(house).locator('.sankeyblock p');
     // no control of its own: the sheet's only tabs are the header's five
     await expect(sheet(house).getByRole('tab')).toHaveCount(5);
     await expect(detail(house).getByRole('tab')).toHaveCount(0);
-    await expect(rangeTab(house, 'Now')).toHaveAttribute('aria-selected', 'true');
+    await expect(rangeTab(house, 'Day')).toHaveAttribute('aria-selected', 'true');
     await expect(detail(house).locator('hp-sankey')).toHaveCount(0);
     await expect(note).toHaveText("Live power: the Hilo meter on the left, each device's own sensor on the right.");
     await rangeTab(house, 'Month').click();
@@ -644,7 +653,7 @@ test.describe('the history sheet', () => {
     await rangeTab(house, 'Today').click();
     await expect(note).toHaveText(/^Energy since midnight, [\d.]+ kWh so far\.$/);
     await expect(detail(house).locator('hp-sankey svg path').first()).toBeVisible();
-    await rangeTab(house, 'Now').click();
+    await rangeTab(house, 'Day').click();
     await expect(detail(house).locator('hp-sankey')).toHaveCount(0);
     await expect(detail(house).locator('.sankeyblock hp-power-flow svg')).toBeVisible();
     expect(await asked(house), 'statistics requests after six taps').toBe(before);
@@ -668,7 +677,7 @@ test.describe('the history sheet', () => {
     await expect(rows.locator('td.r:nth-child(3)')).toHaveText(['67%', '17%', '17%', '0%']);
     // the test house's devices (106 kWh of hours) outrun its meter (which reads 0.0 today): the live flow and the uses each say so once
     await expect(detail(house).locator('.histnote')).toHaveText('Devices report more than the meter today.');
-    await rangeTab(house, 'Now').click();
+    await rangeTab(house, 'Day').click();
     await expect(flow(house).locator('svg text', {hasText: 'Devices report more'})).toHaveCount(1);
     await expect(flow(house).locator('svg text', {hasText: 'than the meter'})).toHaveCount(1);
     await expect(flow(house).locator('svg')).not.toContainText('Rest of home');
@@ -770,7 +779,7 @@ test.describe('the history sheet on a phone', () => {
     await expect(rangeTab(house, 'Today')).toHaveAttribute('aria-selected', 'true');
     await expect(detail(house).locator('.inner > hp-chart .apexcharts-canvas')).toBeVisible();
     await expect(over.locator(':scope > [slot="sub"]')).toContainText('Grid supplying 3.2 kW');
-    await rangeTab(house, 'Now').click();
+    await rangeTab(house, 'Day').click();
     await expect(detail(house).locator('hp-power-flow svg')).toBeVisible();
     await rangeTab(house, 'Month').click();
     await expect(detail(house).locator('.inner h3').first()).toHaveText('Last 30 days, day by day');
@@ -790,8 +799,8 @@ test.describe('Now and Today, and the hours’ axis', () => {
   }) => {
     await open(house);
     await itemOf(house, 'energy:now').locator(HERO).click();
-    await rangeTab(house, 'Now').click();
-    await expect(rangeTab(house, 'Now')).toHaveAttribute('aria-selected', 'true');
+    await rangeTab(house, 'Day').click();
+    await expect(rangeTab(house, 'Day')).toHaveAttribute('aria-selected', 'true');
     await expect(flow(house).locator('svg')).toBeVisible();
     await expect(detail(house).locator('hp-chart, .donut')).toHaveCount(0);
     await expect(detail(house).locator('.inner h3')).toHaveText(['Where the power goes']);
@@ -831,7 +840,7 @@ test.describe('the bare house, with no history yet', () => {
     await expect(sheet(house)).toBeVisible();
     const cards = detail(house).locator('.inner');
     // Now is the live flow alone, which has no reading from the grid, so the Sankey says that and the history's cards are not there
-    await rangeTab(house, 'Now').click();
+    await rangeTab(house, 'Day').click();
     await expect(cards.locator('h3')).toHaveText(['Where the power goes']);
     await expect(detail(house).locator('.sankey p.loading')).toHaveText('No reading');
     await expect(cards.locator('p.loading', {hasText: NO_HISTORY})).toHaveCount(0);
@@ -941,8 +950,8 @@ test.describe('in French', () => {
     await expect(bar(house).getByRole('heading', {level: 1, name: 'Énergie'})).toBeVisible();
     await expect(bar(house).locator('.chiprow .chip')).toHaveText(['3,2 kW']);
     await expect(itemOf(house, 'energy:today').locator('hp-chart-card .ch-rng')).toHaveText([
-      'Direct',
       'Jour',
+      "Aujourd'hui",
       'Semaine',
       'Mois',
     ]);
@@ -972,14 +981,14 @@ test.describe('in French', () => {
     ]);
   });
 
-  // French says Direct and Jour, short enough that the five fit a phone's width: none is hidden past the pill's edge
+  // French says Jour and Aujourd'hui, short enough that the five fit a phone's width: none is hidden past the pill's edge
   test('the five range tabs of the sheet are French and all fit on the screen, and the last one can be chosen', async ({
     house,
   }) => {
     await open(house);
     await itemOf(house, 'energy:now').locator(HERO).click();
     const tabs = sheet(house).locator('hp-range-tabs');
-    await expect(tabs.getByRole('tab')).toHaveText(['Direct', 'Jour', 'Semaine', 'Mois', 'Année']);
+    await expect(tabs.getByRole('tab')).toHaveText(['Jour', "Aujourd'hui", 'Semaine', 'Mois', 'Année']);
     const pill = (await tabs.getByRole('tablist').boundingBox())!;
     const last = (await tabs.getByRole('tab', {name: 'Année'}).boundingBox())!;
     expect(last.x + last.width, 'the last tab ends inside the pill').toBeLessThanOrEqual(pill.x + pill.width + 0.5);
