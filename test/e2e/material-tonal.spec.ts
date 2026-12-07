@@ -337,7 +337,7 @@ for (const theme of ['light', 'dark'] as const)
         await root.locator('hp-page-editor').getByRole('dialog').getByRole('button', {name: 'Cancel'}).click();
         if (isPhone(house)) {
           await root.locator('#moretab').click();
-          await root.locator(`hp-more-sheet .morecell[data-key="${PAGE}"] .moremenu`).click();
+          await root.locator(`hp-more-page .morecell[data-key="${PAGE}"] .moremenu`).click();
         } else await root.locator(`.rtab[data-tab="${PAGE}"] .dockmenu`).click();
         await expect(root.locator('hp-page-menu').getByRole('menu')).toBeVisible();
         await flat('hp-page-menu');

@@ -422,7 +422,7 @@ test.describe('the Security part of a room', () => {
   });
 });
 
-// Rooms where there are no room cards (#511): the phone's Home draws a Rooms row of chips and its More sheet lists the rooms; Material's tablet has the
+// Rooms where there are no room cards (#511): the phone's Home draws a Rooms row of chips and its More page lists the rooms; Material's tablet has the
 // row too; the Liquid Glass tablet has the cards instead, so no row. A room view on the phone has a Back button to Home.
 const chips = (house: House) => house.root().locator('#hrooms .hroom');
 const selectedTabs = (house: House) => house.root().locator('#rail .rtab[aria-selected="true"]');
@@ -477,7 +477,7 @@ test.describe('rooms on the phone, Liquid Glass', () => {
     await expect(house.root().locator('#pane-home')).toBeVisible();
     await expect.poll(() => focusIn(house, '#pane-home')).toBe(true);
     await house.root().locator('#moretab').click();
-    await house.root().locator('hp-more-sheet #morerooms .arow', {hasText: 'Kitchen'}).click();
+    await house.root().locator('hp-more-page #morerooms .arow', {hasText: 'Kitchen'}).click();
     await expect(pane(house)).toBeVisible();
     await expect.poll(() => focusIn(house, '#pane-room')).toBe(true);
   });
@@ -496,10 +496,10 @@ test.describe('rooms on the phone, Liquid Glass', () => {
     ).toBe('auto');
   });
 
-  test('the More sheet lists the rooms below its sections, and a row closes it and shows the room', async ({house}) => {
+  test('the More page lists the rooms below its sections, and a row shows the room in its place', async ({house}) => {
     phoneOnly();
     await house.root().locator('#moretab').click();
-    const sheet = house.root().locator('hp-more-sheet');
+    const sheet = house.root().locator('hp-more-page');
     await expect(sheet.getByRole('heading', {name: 'Rooms'})).toBeVisible();
     await expect(sheet.locator('#morerooms .arow b')).toHaveText([
       'Bedroom',
@@ -509,7 +509,7 @@ test.describe('rooms on the phone, Liquid Glass', () => {
       'Office',
     ]);
     await sheet.locator('#morerooms .arow', {hasText: 'Kitchen'}).click();
-    await expect(sheet.getByRole('dialog')).toBeHidden();
+    await expect(house.root().locator('#pane-more')).toBeHidden();
     await expect(pane(house).locator('hp-header-bar h1')).toHaveText('Kitchen');
     await expect(selectedTabs(house)).toHaveCount(0);
   });
@@ -579,6 +579,6 @@ test.describe('rooms under Material', () => {
     await pane(house).getByRole('button', {name: 'Home'}).click();
     await expect(house.root().locator('#pane-home')).toBeVisible();
     await house.root().locator('#moretab').click();
-    await expect(house.root().locator('hp-more-sheet #morerooms .arow')).toHaveCount(5);
+    await expect(house.root().locator('hp-more-page #morerooms .arow')).toHaveCount(5);
   });
 });

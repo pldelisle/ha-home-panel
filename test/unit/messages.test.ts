@@ -92,6 +92,7 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'network.health.internet',
   'network.health.dns',
   'network.health.aged',
+  'auto.short',
   'nav.sections',
   'settings.theme.auto',
   'settings.theme.autoState',
