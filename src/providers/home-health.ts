@@ -196,6 +196,22 @@ export function internetStateIds(config: Pick<ResolvedConfig, 'entities'>): stri
   return INTERNET_STATE_KEYS.map(key => ids[key]);
 }
 
+/** The last speed test's sensors and the plan's: what the stack's "speed below plan" card reads (the line's speed now and the drops stay the Network page's). */
+const SPEED_PLAN_KEYS = [
+  'network_speedtest_download',
+  'network_speedtest_upload',
+  'network_speedtest_ping',
+  'network_speedtest_at',
+  'network_plan_download',
+  'network_plan_upload',
+] as const satisfies readonly HealthIdKey[];
+
+/** The ids the last speed test and the plan are read from, whatever the config renamed them to. */
+export function speedPlanIds(config: Pick<ResolvedConfig, 'entities'>): string[] {
+  const ids = healthIds(config);
+  return SPEED_PLAN_KEYS.map(key => ids[key]);
+}
+
 /** One row of a Prometheus instant vector: its labels, its value (null when `NaN` or `±Inf`) and its timestamp. */
 export interface VectorRow {
   metric: Record<string, string>;

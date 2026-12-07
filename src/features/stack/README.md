@@ -1,6 +1,6 @@
 # The smart stack
 
-The cards that take turns in the Home card on a tablet and beside the idle clock ([spec 24](../../../docs/specs/24-home.md)): a door left open, lights that stopped answering, a weather warning, the car low at night, presence that froze, the hour before sunrise, the config's reminders, a critical peak or a Hilo challenge, a speaker playing, someone who came or left, today's events in the morning, Away mode, a room's poor air, tomorrow's weather in the evening, the car charging overnight, the internet when it is down, on the backup line or back (spec 28, Home health 4), and two fillers (energy today, who's home). The stack is no tab, so the folder has no descriptor: the shell composes `<hp-smart-stack>` on the Home pane and the idle screen (#266, spec 26). The pure half came with #265, the elements with #266, which deleted the legacy stack (`src/stack.js`).
+The cards that take turns in the Home card on a tablet and beside the idle clock ([spec 24](../../../docs/specs/24-home.md)): a door left open, lights that stopped answering, a weather warning, the car low at night, presence that froze, the hour before sunrise, the config's reminders, a critical peak or a Hilo challenge, a speaker playing, someone who came or left, today's events in the morning, Away mode, a room's poor air, tomorrow's weather in the evening, the car charging overnight, the internet when it is down, on the backup line or back (spec 28, Home health 4), the last speed test when it was under half the plan (Home health 5), and three fillers (energy today, the network updates waiting in the evening, who's home). The stack is no tab, so the folder has no descriptor: the shell composes `<hp-smart-stack>` on the Home pane and the idle screen (#266, spec 26). The pure half came with #265, the elements with #266, which deleted the legacy stack (`src/stack.js`).
 
 ## The folder
 
@@ -10,7 +10,7 @@ src/features/stack/
   index.ts                 the feature's export: SmartStack (importing it defines the elements)
   ids.ts                   stackIds(store): every id the rules read, once each
   inputs.ts                readStack(states, registries, config, names, {now, fmt, location, forecast, history}): StackInputs
-  cards.ts                 RULES: StackRule[] (twenty links, the nineteen cards and the who's-home filler); stackCards(inputs, deps): StackCard[]
+  cards.ts                 RULES: StackRule[] (twenty-three links: the cards, then the Energy, network updates and who's-home fillers); stackCards(inputs, deps): StackCard[]
   rotation.ts              pickStack(cards, now), inHours, reminderLeft, STACK_TURN_MS: the legacy rotation, typed
   model.ts                 stackModel(cards, now, mode, only?): the card for this tick, its place and how many take turns
   loader.ts                StackHistory: the Energy-today filler's three windows through the panel's statistics cache
@@ -43,6 +43,13 @@ Three rules over `internetState` (the provider's, `src/providers/home-health.ts`
 - `internetBack` (key `netback`): no tone, for 30 minutes (`BACK_SHOWN_MS`) after the last span at Problem that lasted more than a minute, once the scope is Healthy (Checking, Warning and Recovering are not back) and the internet is `online`: "Internet back" with "after 12 min". A blip of a minute or less makes no card.
 
 The rule is pure over `outages`, the spans `OutageHistory` read from the scope sensor's state history through the panel's statistics cache. It asks when the sensor's state changes (once per change, the window starting a day before it) and only while that change is under half an hour old, so a quiet house reads no history. `stackIds` follows only what `internetState` reads: the Internet scope, the issues, the two web checks, the two line vectors, the two response times and the gateway's line latency, never the speed or the plan.
+
+## The speed and the network updates
+
+Two more rules of spec 28 (Home health 5), each with `go: {tab: 'network'}`:
+
+- `speedBelowPlan` (key `netspeed`): amber, placed after the internet cards, when the bridge's last speed test (`health.internet.speedtest`) is under a day old (`SPEED_FRESH_MS`) and its download is under half the plan's (`SPEED_PLAN_SHARE`, strictly: exactly half is no card). The big figure is the test's download in Mb/s, "of 1,000 Mb/s" the plan's, and the card's right-hand corner says when the test ran. A house with no bridge, no test or no plan has no card, and neither has one whose test is above half (the test house's is 612 of 1000). The speed test and the plan reach the stack as the six sensors `speedPlanIds` lists (the provider's), never the line's speed now or the drops.
+- `firmwareWaiting` (key `netfirmware`): a filler, from 18:00 up to 22:00 (`FIRMWARE_HOURS`, the one constant that names the window; the hour is `inHours`' half-open one, so 22:00 is out), when the UniFi integration has a firmware update waiting: "2 network updates waiting". It counts the updates that are available, an update that is installing included, as the Network page does. It sits after the Energy filler and before who's home, so the fillers take turns in that order. The updates are `StackInputs.updates` (`unifiUpdates`, the provider's), and `stackIds` follows `unifiUpdateIds`. The test house has one update waiting, so an evening clock would show this filler; its harness clock is 14:00, outside the window, and the speaker that plays keeps every filler out of the rotation anyway.
 
 ## The rotation and the model
 

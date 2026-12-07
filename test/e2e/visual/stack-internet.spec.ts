@@ -1,4 +1,4 @@
-// The internet in the smart stack (spec 28, Home health 4): the red "Internet down" card beside the idle clock, and the amber "On the backup line" card on the Home card.
+// The internet in the smart stack (spec 28, Home health 4): the red "Internet down" card beside the idle clock, and the amber "On the backup line" card on the Home card; Home health 5 adds the amber "Speed below plan" card.
 // The house is the made-up full house at 11:30 pm; the bridge's sensors are set the way Home Assistant hands the panel a new state, with the time they changed counted on the page's clock.
 // Baselines live in test/e2e/__screenshots__/visual/stack-internet.spec.ts/ and are recorded only inside the Playwright image (CI's visual job, or `npm run test:visual:update`); none is committed with this ticket.
 import {test, expect, fontsLoaded, tabletOnly, type House} from '../fixtures';
@@ -48,6 +48,11 @@ async function onBackupLine(house: House) {
   );
 }
 
+/** the last speed test gave 400 Mb/s two hours ago, under half of the plan's 1000: the amber card, set the way Home Assistant hands the panel a new state */
+async function slowSpeedTest(house: House) {
+  await house.setState('sensor.network_speedtest_download', {state: '400'});
+}
+
 for (const viewport of ['tablet', 'phone'] as const) {
   test.describe(viewport, () => {
     test.use({viewport: VIEWPORTS[viewport]});
@@ -83,6 +88,18 @@ for (const viewport of ['tablet', 'phone'] as const) {
             await expect(card).toHaveAttribute('data-k', 'netbackup');
             await settled(house);
             await expect(card).toHaveScreenshot(`home-stack-backup-${viewport}-${theme}-en.png`);
+          });
+
+        // a phone's Home card has no stack
+        if (viewport === 'tablet')
+          test('Home card with the speed below the plan', async ({house}) => {
+            tabletOnly();
+            await slowSpeedTest(house);
+            const card = house.root().locator('#hstk .sc');
+            // the amber card goes first in the rotation
+            await expect(card).toHaveAttribute('data-k', 'netspeed');
+            await settled(house);
+            await expect(card).toHaveScreenshot(`home-stack-speed-${viewport}-${theme}-en.png`);
           });
       });
     }
