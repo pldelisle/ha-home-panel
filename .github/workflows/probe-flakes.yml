@@ -13,7 +13,6 @@ jobs:
       fail-fast: false
       matrix:
         spec:
-          - test/e2e/zz-probe-dock.spec.ts
           - test/e2e/zz-probe-goto.spec.ts
     env:
       PLAYWRIGHT_HTML_OPEN: never

@@ -38,6 +38,29 @@ const topAt = (house: House, x: number, y: number) =>
     },
     [x, y] as const,
   );
+/**
+ * Waits until the shell has measured the column. Edit mode gives each named row its badge, so the column grows; the shell reads its width (a ResizeObserver) into `--dock-w`, which the page, the edit bar and a toast
+ * keep clear of, and that follows the growth by a frame. WebKit delivers the observation in a frame of its own, and a page that is only being read (no animation, no input) may not draw one for a while: the wait asks
+ * for each frame it polls, and ends when the measure is the width the column has.
+ */
+const columnMeasured = (house: House) =>
+  expect
+    .poll(
+      () =>
+        house.root().evaluate(
+          host =>
+            new Promise<string>(resolve =>
+              requestAnimationFrame(() => {
+                const root = host.shadowRoot!;
+                const width = Math.ceil(root.querySelector('#rail')!.getBoundingClientRect().width);
+                const measured = root.querySelector<HTMLElement>('#app')!.style.getPropertyValue('--dock-w');
+                resolve(`${measured} for a column of ${width}px`);
+              }),
+            ),
+        ),
+      {message: 'the shell has measured the column'},
+    )
+    .toMatch(/^(\d+)px for a column of \1px$/);
 const edit = async (house: House) => {
   await house.root().locator('#gear').click();
   await house.root().locator('[data-edit]').click();
@@ -388,6 +411,7 @@ test.describe('the dock on the side, with names', () => {
   test('the edit bar is centred in the room beside the column', async ({house}) => {
     tabletOnly();
     await edit(house);
+    await columnMeasured(house);
     const bar = await box(house, '.editbar');
     const p = await box(house, '#rail');
     const size = house.page.viewportSize()!;
@@ -499,6 +523,7 @@ test.describe('beside Home Assistant’s sidebar', () => {
         tabletOnly();
         await offset(house, 256);
         await edit(house);
+        await columnMeasured(house);
         const p = await box(house, '#rail');
         expect(p.left).toBe(276);
         const bar = await box(house, '.editbar');
