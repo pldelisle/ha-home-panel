@@ -545,14 +545,17 @@ test.describe('beside Home Assistant’s sidebar', () => {
         await scene(house).click();
         const toast = house.root().locator('hp-toast #toast');
         await expect(toast).toBeVisible();
-        const p = await box(house, '#rail');
-        const t = await toast.evaluate(el => {
-          const r = el.getBoundingClientRect();
-          return {left: r.left, right: r.right};
-        });
         const width = house.page.viewportSize()!.width;
-        expect(t.left).toBeGreaterThan(p.right);
-        expect(Math.abs((t.left + t.right) / 2 - (p.right + 24 + width) / 2)).toBeLessThanOrEqual(2);
+        // the panel's left edge reaches the toast in the next frame (`--panel-left`, #988)
+        await expect(async () => {
+          const p = await box(house, '#rail');
+          const t = await toast.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return {left: r.left, right: r.right};
+          });
+          expect(t.left).toBeGreaterThan(p.right);
+          expect(Math.abs((t.left + t.right) / 2 - (p.right + 24 + width) / 2)).toBeLessThanOrEqual(2);
+        }).toPass();
       });
     });
   }
