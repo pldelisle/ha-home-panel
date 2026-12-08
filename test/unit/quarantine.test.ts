@@ -102,10 +102,10 @@ describe('the unstable shots', () => {
   });
 });
 
-describe('the lists that hold WebKit and the sweep back', () => {
-  // The gate of #557 (#585) is these three lists at zero. Until then this is a ceiling at today's count, so a count can only be raised on
-  // purpose: an entry is added together with an issue, and this number is raised in the same pull request. The ten are #1006, the one
-  // quarantine entry that is not a test's to fix: Playwright's WebKit draws no `backdrop-filter`. The gate's pull request sets all three to 0.
+describe('the gate of the WebKit run', () => {
+  // The gate of #557 (#585): a ceiling on each list, so a count can only be raised on purpose: an entry is added together with an issue,
+  // and its number here is raised in the same pull request. The ten quarantined are #1006 and stay for good (the owner's decision,
+  // 2026-12-07): Playwright's WebKit draws no `backdrop-filter`, so those live-blur contrast tests cannot pass in it. The other two lists stay empty.
   const CEILING = {quarantine: 10, unstableShots: 0, known: 0};
 
   test('none holds more than its ceiling', () => {
