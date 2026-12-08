@@ -28,6 +28,36 @@ export interface TvInputs {
   muted: boolean;
   /** What the player says it does: `playing` or `paused`; `unknown` for a set that reports only `on`, whose button cannot say what a press does. */
   playback: 'playing' | 'paused' | 'unknown';
+  /** The volume, from 0 to 1, or null when the set reports none. */
+  volume: number | null;
+  /** `supported_features`, a bit field; 0 when the set gives none. */
+  features: number;
+  /** What the set says is on (`media_title`), or null. */
+  title: string | null;
+  /** The picture of what is on, as the set gives its address, or null. */
+  picture: string | null;
+  /** The set's `source_list`: its inputs and, for some sets, its apps; empty when it gives none. */
+  sources: string[];
+  /** The input as Home Assistant names it (the `source_list` entry), uncut, or null. */
+  rawSource: string | null;
+  /** The `remote.*` of the same set, or null: the remote's arrows are sent through it. */
+  remote: string | null;
+  /** The remote's key names for this platform (spec 53), or null when the source does not know them: no arrows then. */
+  keys: RemoteKeys | null;
+  /** The apps to offer when `sources` lists none, each launched by its id (`play_media`, type `app`); empty when the source knows none. */
+  apps: readonly TvApp[];
+}
+
+/** The remote's keys, as the remote sheet draws them (spec 53). */
+export type RemoteKey = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'home';
+
+/** A platform's names for the remote's keys, which `remote.send_command` takes. */
+export type RemoteKeys = Readonly<Record<RemoteKey, string>>;
+
+/** An app a set can open by its id, when its source list does not name its apps. */
+export interface TvApp {
+  name: string;
+  id: string;
 }
 
 export interface TvSource {
@@ -68,7 +98,7 @@ export function readSet(
   registries: Registries,
   names: Names,
   fallbackName: () => string | null,
-): Omit<TvInputs, 'defaultName'> {
+): Omit<TvInputs, 'defaultName' | 'keys' | 'apps'> {
   const deviceId = registries.entities?.[id]?.device_id ?? '';
   const device = registries.devices?.[deviceId];
   const state = states[id];
@@ -82,5 +112,32 @@ export function readSet(
     summarySource: withoutDetail(state.attributes.source),
     muted: !!state.attributes.is_volume_muted,
     playback: state.state === 'playing' || state.state === 'paused' ? state.state : 'unknown',
+    volume: typeof state.attributes.volume_level === 'number' ? state.attributes.volume_level : null,
+    features: typeof state.attributes.supported_features === 'number' ? state.attributes.supported_features : 0,
+    title:
+      typeof state.attributes.media_title === 'string' && state.attributes.media_title
+        ? state.attributes.media_title
+        : null,
+    picture: typeof state.attributes.entity_picture === 'string' ? state.attributes.entity_picture : null,
+    sources: Array.isArray(state.attributes.source_list)
+      ? state.attributes.source_list.filter((entry): entry is string => typeof entry === 'string')
+      : [],
+    rawSource: typeof state.attributes.source === 'string' ? state.attributes.source : null,
+    remote: remoteOf(id, states, registries),
   };
 }
+
+/**
+ * The `remote.*` of the same set: the visible one on the player's device, else the one whose object id is the player's
+ * (`media_player.living_room_tv` and `remote.living_room_tv`), else null.
+ */
+export function remoteOf(id: string, states: HassEntities, registries: Registries): string | null {
+  const deviceId = registries.entities?.[id]?.device_id;
+  const remotes = Object.keys(states).filter(other => other.startsWith('remote.') && !isHidden(other, registries));
+  const sameDevice = deviceId ? remotes.find(other => registries.entities?.[other]?.device_id === deviceId) : undefined;
+  return sameDevice ?? remotes.find(other => other === `remote.${id.slice('media_player.'.length)}`) ?? null;
+}
+
+/** The platform of an entity in the registry, or an empty string. */
+export const platformOf = (id: string | null, registries: Registries): string =>
+  (id && registries.entities?.[id]?.platform) || '';

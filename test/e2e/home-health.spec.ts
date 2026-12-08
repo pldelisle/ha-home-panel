@@ -343,3 +343,65 @@ test.describe('the internet on the Home card', () => {
     await expect(house.root().locator('#hstk .sc')).toContainText('On the backup line');
   });
 });
+
+// Home health 5: the evening's "network updates waiting" filler and the amber "speed below plan" card.
+// The made-up house has one firmware update waiting and a speed test two hours old at 612 of a 1000 Mb/s plan.
+
+/** the last speed test gave `down` Mb/s, `agoH` hours ago (the plan is 1000 Mb/s) */
+const speedTest = async (house: House, down: number, agoH = 2) => {
+  // the page's clock is the made-up house's, not the test runner's
+  const at = await house.page.evaluate(ago => new Date(Date.now() - ago).toISOString(), agoH * 3_600_000);
+  await house.setState('sensor.network_speedtest_download', {state: String(down)});
+  await house.setState('sensor.network_speedtest_at', {state: at});
+};
+
+test.describe('the speed below the plan', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: NIGHT}});
+
+  test('21 a speed test under half the plan is an amber card with both numbers, and the made-up house’s own is none', async ({
+    house,
+  }) => {
+    await goIdle(house);
+    await expect(house.root().locator('#istk .sc[data-k="netspeed"]')).toHaveCount(0);
+    await speedTest(house, 400);
+    const card = house.root().locator('#istk .sc[data-k="netspeed"]');
+    await expect.poll(() => stackKey(house, '#istk')).toBe('netspeed');
+    await expect(card).toHaveClass(/amber/);
+    await expect(card).toContainText('Speed below plan');
+    await expect(card).toContainText('400');
+    await expect(card).toContainText('of 1,000 Mb/s');
+    await card.click();
+    await expect(house.root().locator('#pane-network')).toBeVisible();
+  });
+
+  test('22 a test a day old, or at half the plan, makes no card', async ({house}) => {
+    await goIdle(house);
+    await speedTest(house, 400, 25);
+    await expect(house.root().locator('#istk .sc[data-k="netspeed"]')).toHaveCount(0);
+    await speedTest(house, 500, 1);
+    await expect(house.root().locator('#istk .sc[data-k="netspeed"]')).toHaveCount(0);
+  });
+
+  test('23 the card reads in French', async ({house}) => {
+    await house.setLanguage('fr');
+    await speedTest(house, 400);
+    await goIdle(house);
+    await expect(house.root().locator('#istk .sc[data-k="netspeed"]')).toContainText('Vitesse sous le forfait');
+  });
+});
+
+test.describe('the network updates in the evening', () => {
+  // 7:30 pm, with the speaker stopped: the fillers show only when no other card does
+  test.use({houseOpts: {cfg: FULL_CFG, time: '2026-11-07T19:30:00-05:00'}});
+
+  test('24 the made-up house’s waiting update is a filler in the evening, and it opens Network', async ({house}) => {
+    await house.setState('media_player.living_room_speaker', {state: 'idle'});
+    await goIdle(house);
+    // the fillers (Energy today, this one and who's home) take turns, a turn every twenty seconds
+    for (let i = 0; i < 3 && (await stackKey(house, '#istk')) !== 'netfirmware'; i++) await house.clock.runFor(20_000);
+    await expect(house.root().locator('#istk .sc')).toHaveAttribute('data-k', 'netfirmware');
+    await expect(house.root().locator('#istk .sc')).toContainText('1 network update waiting');
+    await house.root().locator('#istk .sc').click();
+    await expect(house.root().locator('#pane-network')).toBeVisible();
+  });
+});

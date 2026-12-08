@@ -90,7 +90,7 @@ export class MediaItem extends LitElement {
       const tile = this.view?.tiles.find(candidate => candidate.key === speaker.id);
       return tile ? html`<hp-media-tile fill .tile=${tile}></hp-media-tile>` : nothing;
     }
-    return html`<hp-media-card .speaker=${speaker} .hint=${t('media.history.hint')}></hp-media-card>`;
+    return html`<hp-media-card .speaker=${speaker} .hint=${t('media.opensControls')}></hp-media-card>`;
   }
 
   private renderTv() {
@@ -106,7 +106,7 @@ export class MediaItem extends LitElement {
         type="button"
         class="tap"
         aria-label=${`${tv.name}, ${tv.status}`}
-        aria-description=${t('media.history.hint')}
+        aria-description=${t('media.opensControls')}
         @click=${this.openTv}
       ></button>
       <hp-tv-box fill .tv=${tv}></hp-tv-box>

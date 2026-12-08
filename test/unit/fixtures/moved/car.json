@@ -939,31 +939,94 @@
       "written": "Enregistrer"
     },
     {
-      "key": "car.departure.time",
-      "written": "Heure"
-    },
-    {
-      "key": "car.departure.cabin",
-      "written": "Habitacle"
-    },
-    {
       "key": "car.departure.choose",
       "written": "Choisir"
     },
     {
-      "key": "car.departure.repeat",
-      "written": "Répéter"
-    },
-    {
-      "key": "car.departure.every",
-      "values": {
-        "day": "monday"
-      },
-      "written": "Chaque lundi"
-    },
-    {
       "key": "car.departure.foot",
       "written": "Ford ne transmet pas le réglage d’habitacle d’un horaire enregistré."
+    },
+    {
+      "key": "car.departure.all",
+      "written": "Toutes les heures de départ"
+    },
+    {
+      "key": "car.departure.add",
+      "written": "Ajouter une heure de départ"
+    },
+    {
+      "key": "car.departure.editRow",
+      "values": {
+        "time": "12 h 00",
+        "days": "Jeudi"
+      },
+      "written": "12 h 00, Jeudi : modifier"
+    },
+    {
+      "key": "car.departure.new",
+      "written": "Nouvelle heure de départ"
+    },
+    {
+      "key": "car.departure.edit",
+      "written": "Modifier l’heure de départ"
+    },
+    {
+      "key": "car.departure.departBy",
+      "written": "Partir à"
+    },
+    {
+      "key": "car.departure.hour",
+      "written": "Heure"
+    },
+    {
+      "key": "car.departure.minute",
+      "written": "Minute"
+    },
+    {
+      "key": "car.departure.period",
+      "written": "AM ou PM"
+    },
+    {
+      "key": "car.departure.am",
+      "written": "AM"
+    },
+    {
+      "key": "car.departure.pm",
+      "written": "PM"
+    },
+    {
+      "key": "car.departure.days",
+      "written": "Jours"
+    },
+    {
+      "key": "car.departure.dayChip",
+      "values": {
+        "day": "thursday"
+      },
+      "written": "Je"
+    },
+    {
+      "key": "car.departure.dayLong",
+      "values": {
+        "day": "thursday"
+      },
+      "written": "jeudi"
+    },
+    {
+      "key": "car.departure.climate",
+      "written": "Climatisation"
+    },
+    {
+      "key": "car.departure.temperature",
+      "written": "Température"
+    },
+    {
+      "key": "car.departure.delete",
+      "written": "Supprimer"
+    },
+    {
+      "key": "car.departureDeleted",
+      "written": "Heure de départ supprimée"
     },
     {
       "key": "car.action.startOptions",

@@ -26,6 +26,7 @@ describe('the houses load', () => {
       automations: h.automations,
       calendars: h.calendars,
       todos: h.todos,
+      repairs: h.repairs,
       config: h.config,
       user: h.user,
       users: h.users,

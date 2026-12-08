@@ -260,7 +260,7 @@ describe('the descriptors', () => {
   test('each section is there, in order, with the optional blocks last', () => {
     const sections = [...new Set(FIELDS.map(f => f.section))];
     expect(sections).toStrictEqual([...SECTION_IDS]);
-    expect(SECTION_IDS.slice(-3)).toStrictEqual(['ask', 'climate_station', 'review']);
+    expect(SECTION_IDS.slice(-4)).toStrictEqual(['ask', 'climate_station', 'review', 'upkeep']);
     // the pinned sensors are devices' (spec 31), so they sit in the Devices section beside Hide, Show and the battery threshold, and so do the
     // door view's pairings of a door sensor and a camera (spec 32)
     expect(FIELDS.filter(f => f.section === 'devices').map(f => f.path)).toStrictEqual([
@@ -286,6 +286,11 @@ describe('the descriptors', () => {
   test('the number fields say their unit and limits, a pair of lights is exactly two, and a time is a time', () => {
     expect(find('devices.battery_low')).toMatchObject({kind: 'number', unit: '%', min: 1, max: 99});
     expect(find('car.battery_kwh')).toMatchObject({kind: 'number', unit: 'kWh'});
+    // Home Assistant's own health (spec 49): a switch, the days a backup may go without a success, and the integrations whose updates count
+    expect(find('upkeep.enabled')).toMatchObject({kind: 'yesno', section: 'upkeep'});
+    expect(find('upkeep.backup_overdue_days')).toMatchObject({kind: 'number', min: 1, max: 60, step: 1});
+    expect(find('upkeep.update_platforms')).toMatchObject({kind: 'list', section: 'upkeep'});
+    expect(find('upkeep.update_platforms[]').kind).toBe('text');
     // a row per reminder with its time, title, text and lead: the shell's reminders editor (Install 13)
     expect(find('idle_stack.reminders')).toMatchObject({kind: 'custom', element: 'hp-reminders-editor'});
     expect(find('car.color').kind).toBe('color');
@@ -417,6 +422,7 @@ describe('formModel', () => {
       'Ask',
       'Climate station',
       'Review',
+      'Home Assistant',
     ]);
     const entities = sections.find(s => s.id === 'entities')!;
     expect(entities.groups.map(g => g.id)).toStrictEqual([...GROUP_IDS]);

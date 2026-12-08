@@ -3,7 +3,7 @@
 // controls, the chart) and the history (the chart first, then the heatmap). The test house has four thermostats (Bedroom 20.8 and Living room 20.0 heating, Garage 21.2 and Office 20.4 idle, all at 21 degrees) and no heat pump, which
 // the later tests add.
 import AxeBuilder from '@axe-core/playwright';
-import {test, expect, expectCall, phoneOnly, tabletOnly, type House} from './fixtures';
+import {test, expect, expectCall, phoneOnly, slowerInWebKit, tabletOnly, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 import {callData, callsMessage} from './lights';
 import {openRoom} from './rooms-nav';
@@ -192,6 +192,8 @@ test.describe('the page, on a tablet', () => {
 
   // every tile and card opens a sheet that leads with history where it has one: the history's first block is its chart, a room's detail holds its chart beside the controls
   test('a tap on each kind of item opens its sheet, and the history sheets open on a chart', async ({house}) => {
+    // eight sheets opened and closed, each action waiting for the page to hold still: in WebKit on the runner a click takes one to two seconds, measured, the page being drawn in software (about 35 s in all, 5 in Chromium)
+    slowerInWebKit(3, 'eight sheets, a click of one to two seconds each');
     const historyFirst = async (key: string, title: string | RegExp, selector: string) => {
       await page(house).locator(`hp-climate-item[data-key="${key}"] ${selector}`).click();
       await expect(sheet(house)).toHaveAttribute('open', '');

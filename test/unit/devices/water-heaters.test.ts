@@ -15,6 +15,8 @@ import {deviceKeys} from '../../../src/providers/device-commands.ts';
 import type {Overlay} from '../../../src/ui/overlay-store.ts';
 import {FULL_CFG} from '../../e2e/houses.ts';
 import {entity, fakeHass} from '../fake-hass.ts';
+import {ENERGY_WATER_SHEET} from '../../../src/providers/water-heater-switch.ts';
+import {WATER_SHEET} from '../../../src/features/energy/sheets.ts';
 import {depsOf, fullHouse, storeOf} from '../features/media/support.ts';
 
 const none: Overlay = (_key, current) => current;
@@ -37,6 +39,9 @@ const heaterOf = (mode: string, more: Partial<WaterHeaterInputs> = {}): WaterHea
   modes: ['eco', 'electric', 'off'],
   away: false,
   can: {target: true, mode: true, away: true},
+  switched: false,
+  heating: null,
+  reads: [],
   ...more,
 });
 
@@ -183,5 +188,89 @@ describe('the sheet', () => {
     expect([unlimited.target?.min, unlimited.target?.max]).toEqual([30, 70]);
     const gone = waterHeaterSheet(heaterOf('unavailable'), none, en);
     expect([gone.state, gone.enabled]).toEqual(['Unavailable', false]);
+  });
+});
+
+// A load controller's tank: no `water_heater` entity, a switch and two sensors on one device. The switch is the water heater, not a plug.
+describe('a water heater its switch drives', () => {
+  const houseOf = (state: string, watts: string, more: Record<string, ReturnType<typeof entity>> = {}) =>
+    fakeHass({
+      states: {
+        'switch.tank_controller': entity('switch.tank_controller', state, {
+          friendly_name: 'Tank',
+          icon: 'mdi:power-plug',
+        }),
+        'sensor.tank_power': entity('sensor.tank_power', watts, {unit_of_measurement: 'W'}),
+        'sensor.tank_temperature': entity('sensor.tank_temperature', '41.2', {unit_of_measurement: '°C'}),
+        ...more,
+      },
+      entities: {
+        'switch.tank_controller': {entity_id: 'switch.tank_controller', device_id: 'dev_tank', platform: 'hilo'},
+        'sensor.tank_power': {entity_id: 'sensor.tank_power', device_id: 'dev_tank', platform: 'hilo'},
+        'sensor.tank_temperature': {
+          entity_id: 'sensor.tank_temperature',
+          device_id: 'dev_tank',
+          platform: 'hilo',
+        },
+      },
+      devices: {dev_tank: {id: 'dev_tank', name: 'Tank', area_id: 'garage'}},
+    });
+  const CONFIG = {
+    entities: {water_heater_power: 'sensor.tank_power', water_heater_temperature: 'sensor.tank_temperature'},
+  };
+  const read = (hass: ReturnType<typeof houseOf>, config: unknown = CONFIG) => {
+    const store = storeOf(hass, config);
+    return readWaterHeaters(hass, store.config, store.names);
+  };
+
+  test('found on the power sensor’s device: in its room, the tank’s temperature, nothing to set; its tile listens to the sensors too', () => {
+    const [heater] = read(houseOf('on', '4619'));
+    expect([
+      heater.id,
+      heater.name,
+      heater.areaId,
+      heater.state,
+      heater.current,
+      heater.switched,
+      heater.heating,
+    ]).toEqual(['switch.tank_controller', 'Tank', 'garage', 'on', 41.2, true, true]);
+    expect([heater.can, heater.modes, heater.away, heater.target]).toEqual([
+      {target: false, mode: false, away: false},
+      [],
+      null,
+      null,
+    ]);
+    expect(waterHeaterIds([heater])).toEqual([
+      'switch.tank_controller',
+      'sensor.tank_temperature',
+      'sensor.tank_power',
+    ]);
+  });
+
+  test('without the config naming the tank’s sensors it is a plain switch', () => {
+    expect(read(houseOf('on', '0'), {})).toEqual([]);
+  });
+
+  // switch state, power in W, English, French, lit
+  const TABLE: [string, string, string, string, boolean][] = [
+    ['on', '4619', '41.2° · Heating', '41,2° · Chauffe', true],
+    ['on', '0', '41.2° · Idle', '41,2° · Au repos', true],
+    ['off', '0', 'Off', 'Éteint', false],
+  ];
+  test.each(TABLE)('%s at %s W: %s / %s', (state, watts, english, french, lit) => {
+    const [heater] = read(houseOf(state, watts));
+    expect(waterHeaterTile(heater, none, en).model.state).toBe(english);
+    expect(waterHeaterTile(heater, none, fr).model.state).toBe(french);
+    expect(waterHeaterTile(heater, none, en).model.active).toBe(lit);
+  });
+
+  test('with no power sensor it says On; an Off asked for shows at once', () => {
+    const heater: WaterHeaterInputs = {...read(houseOf('on', '0'))[0], heating: null};
+    expect(waterHeaterTile(heater, none, en).model.state).toBe('41.2° · On');
+    expect(waterHeaterTile(heater, holding(deviceKeys.state(heater.id), 'off'), en).model.state).toBe('Off');
+  });
+
+  test('its tap opens Energy’s water heater sheet, which the provider names for the device layer', () => {
+    expect(ENERGY_WATER_SHEET).toBe(WATER_SHEET);
   });
 });

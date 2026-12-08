@@ -23,6 +23,7 @@ import type {ForecastDay} from '../../providers/weather-source.ts';
 import type {FlowRow} from '../../providers/power-history.ts';
 import type {IconName} from '../../ui/icons.ts';
 import type {StackInputs} from './inputs.ts';
+import {backupLate} from '../../providers/upkeep.ts';
 import {inHours, reminderLeft, type Tone} from './rotation.ts';
 
 /** Where a tap on a card leads: a tab, a sheet (with what it is about), or a sensor's history. */
@@ -112,7 +113,14 @@ const MOVED_MINUTES = 30;
 const AGENDA_HOURS = [6, 11] as const;
 const TOMORROW_HOURS = [17, 24] as const;
 const ENERGY_HOURS = [8, 21] as const;
+/** The hours the backup card shows in: the day, never at night (spec 49). */
+const BACKUP_HOURS = [8, 21] as const;
 const WHO_FILLER_HOURS = [7, 22] as const;
+/** The network updates filler shows in the evening only: 18:00 to 22:00 (the hour is `inHours`' half-open one). One constant, so a harness clock that moves into the evening is a change here, not a surprise in a baseline. */
+export const FIRMWARE_HOURS = [18, 22] as const;
+/** The last speed test counts for this long, and is below the plan under this share of the plan's download speed. */
+const SPEED_FRESH_MS = DAY_MS;
+const SPEED_PLAN_SHARE = 0.5;
 /** A pollutant at this level or above (poor) is worth a card. */
 const AIR_POOR = 2;
 /** "Internet back" shows this long after an outage that lasted more than `BACK_MIN_OUTAGE_MS` (the history is asked only while a change of the scope is that recent): a blip of a minute or less is no news. */
@@ -300,6 +308,32 @@ export const internetBack: StackRule = {
         color: 'var(--ok)',
         go: {tab: 'network'},
         body: [mid(t('stack.backAfter', {d: fmt.durationShort(last.to - last.from)}))],
+      }),
+    ];
+  },
+};
+
+/** "Speed below plan": the last speed test, within a day, gave under half the plan's download speed. Both numbers, the test's and the plan's, are the card. */
+export const speedBelowPlan: StackRule = {
+  key: 'speedBelowPlan',
+  run: ({health, now}, {t, fmt}) => {
+    const test = health?.internet?.speedtest;
+    const plan = health?.internet?.plan;
+    if (!test || !plan || now - test.at >= SPEED_FRESH_MS || !(test.downMbps < SPEED_PLAN_SHARE * plan.downMbps))
+      return [];
+    return [
+      card({
+        key: 'netspeed',
+        icon: 'download',
+        label: t('stack.speedBelowPlan'),
+        color: WARN,
+        tone: 'amber',
+        right: when(test.at, now, fmt),
+        go: {tab: 'network'},
+        body: [
+          big(fmt.integer(test.downMbps), 'Mb/s'),
+          mid(t('stack.speedOfPlan', {plan: fmt.integer(plan.downMbps)})),
+        ],
       }),
     ];
   },
@@ -710,6 +744,28 @@ export const chargingOvernight: StackRule = {
   },
 };
 
+/** Home Assistant's automatic backup overdue or failed, for an admin: a quiet card in the day, no tone, no destination (spec 49). */
+export const upkeepBackupCard: StackRule = {
+  key: 'upkeepBackup',
+  run: ({upkeep, now}, {t, fmt}) => {
+    if (!upkeep?.backup || !inHours(fmt.hourNow(now), ...BACKUP_HOURS)) return [];
+    const late = backupLate(upkeep.backup, now, upkeep.overdueDays);
+    if (late === null) return [];
+    const {lastSuccess} = upkeep.backup;
+    return [
+      card({
+        key: 'upkeepBackup',
+        icon: 'clock',
+        label: t('stack.upkeep.label'),
+        color: WARN,
+        body: [mid(t(late === 'failed' ? 'stack.upkeep.failed' : 'stack.upkeep.overdue'))],
+        foot:
+          lastSuccess === null ? t('live.upkeep.backupNever') : t('live.upkeep.backupLast', fmt.ago(lastSuccess, now)),
+      }),
+    ];
+  },
+};
+
 export const energyToday: StackRule = {
   key: 'energy',
   run: ({history, now}, {t, fmt}) => {
@@ -752,6 +808,27 @@ export const energyToday: StackRule = {
   },
 };
 
+/** The network updates filler: the UniFi firmware that waits (an update that is installing still waits, as the Network page counts it), in the evening. */
+export const firmwareWaiting: StackRule = {
+  key: 'firmwareWaiting',
+  run: ({updates, now}, {t, fmt}) => {
+    const n = updates.filter(update => update.available).length;
+    if (n === 0 || !inHours(fmt.hourNow(now), ...FIRMWARE_HOURS)) return [];
+    return [
+      card({
+        key: 'netfirmware',
+        icon: 'wifi',
+        label: t('stack.firmwareWaiting', {n}),
+        color: 'var(--c-home)',
+        filler: true,
+        go: {tab: 'network'},
+        body: [],
+        foot: t('stack.tapForDetails'),
+      }),
+    ];
+  },
+};
+
 /** The who's-home filler: someone's person entity says when they came or left, no came-or-left card shows, in the waking hours. */
 export const whoFiller: StackRule = {
   key: 'whoFiller',
@@ -761,13 +838,14 @@ export const whoFiller: StackRule = {
       : [],
 };
 
-/** The chain, in the legacy stack's order: red first, then amber, the rest, and the two fillers last. */
+/** The chain, in the legacy stack's order: red first, then amber, the rest, and the fillers last. */
 export const RULES: readonly StackRule[] = [
   doorOpen,
   lightsUnreachable,
   internetDown,
   onBackupLine,
   internetBack,
+  speedBelowPlan,
   weatherWarning,
   carLow,
   presenceFrozen,
@@ -782,7 +860,9 @@ export const RULES: readonly StackRule[] = [
   poorAir,
   tomorrow,
   chargingOvernight,
+  upkeepBackupCard,
   energyToday,
+  firmwareWaiting,
   whoFiller,
 ];
 

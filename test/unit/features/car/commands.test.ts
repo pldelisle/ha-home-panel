@@ -5,6 +5,7 @@ import {
   honk,
   lockCar,
   remoteStart,
+  deleteDeparture,
   saveSchedule,
   setAmps,
   toggleChargerLock,
@@ -161,5 +162,28 @@ describe('saveSchedule', () => {
 
   test('throws for a draft with no time: validate refuses it before, and `NaN` is never sent', () => {
     expect(() => saveSchedule(draft({time: ''}), en)).toThrow('validate refuses it');
+  });
+});
+
+describe('deleteDeparture', () => {
+  test('saves the times left as one: their days, at the first one’s time, with the cabin picked', () => {
+    expect(
+      deleteDeparture(
+        [
+          {hours: 7, minutes: 15, days: ['monday', 'friday']},
+          {hours: 12, minutes: 0, days: ['thursday']},
+        ],
+        'off',
+      ),
+    ).toEqual({
+      domain: 'fordpass',
+      service: 'update_departure_schedule',
+      data: {hour: 7, minute: 15, schedule_days: ['monday', 'friday', 'thursday'], precondition_temperature: 'off'},
+      done: {key: 'car.departureDeleted'},
+    });
+  });
+
+  test('refuses to delete the last time, which the editor never offers', () => {
+    expect(() => deleteDeparture([], 'off')).toThrow(/no departure time is left/);
   });
 });

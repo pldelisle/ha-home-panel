@@ -5,11 +5,12 @@ import {
   carActions,
   chargerControls,
   departureControls,
+  departureEditor,
   type ControlsDeps,
 } from '../../../../src/features/car/controls.ts';
 import {readCarFeature} from '../../../../src/features/car/inputs.ts';
 import {K} from '../../../../src/features/car/keys.ts';
-import {draftFromSchedule} from '../../../../src/features/car/schedule.ts';
+import {draftFromDeparture, newDraft, type ScheduleDraft} from '../../../../src/features/car/schedule.ts';
 import {pauseHold} from '../../../../src/providers/wallbox.ts';
 import {FULL_CFG} from '../../../e2e/houses.ts';
 import {entity, type FakeHass} from '../../fake-hass.ts';
@@ -185,74 +186,103 @@ describe('the charger’s card, from literal houses', () => {
   });
 });
 
-describe('the departure row and its editor', () => {
+describe('the departure list and its editor', () => {
   const hass = carHouse();
-  const saved = draftFromSchedule(inputsOf(hass).car!.schedule);
-  const view = departureControls(inputsOf(hass), saved, depsFor(hass))!;
+  const view = departureControls(inputsOf(hass), depsFor(hass))!;
+  const twoTimes = carHouse({
+    [id('sensor', 'departureschedules')]: car('sensor', 'departureschedules', 'ok', {
+      schedule: {
+        thursday: {timeOfDay: {hours: 12, minutes: 0}},
+        monday: {timeOfDay: {hours: 7, minutes: 15}},
+        friday: {timeOfDay: {hours: 7, minutes: 15}},
+      },
+    }),
+  });
+  const editorOf = (draft: ScheduleDraft, editing: number | null, count: number, language: Language = 'en') =>
+    departureEditor(draft, editing, count, depsFor(hass, language));
 
-  test('the row says what Ford saved and whether it is on, and only opens the editor; the switch is the editor’s first row', () => {
+  test('the tile’s words say what Ford saved and whether it is on; the switch for all departure times leads the list', () => {
     expect(view.row).toEqual({title: 'Departure', line: 'Weekdays at 8:30 am · On'});
-    expect(view.editor.departure).toEqual({
+    expect(view.all).toEqual({
       id: id('switch', 'departuretimes'),
-      label: 'Departure times',
+      label: 'All departure times',
       on: true,
       disabled: false,
     });
+    expect(view.add).toBe('Add departure time');
   });
 
-  test('the editor: Cancel and Save, the time, the cabin to choose, and the seven days as a checkmark list', () => {
-    expect(view.editor).toMatchObject({
-      title: 'Departure',
+  test('each time Ford saved is a row: the time in the house’s format and its days, earliest first', () => {
+    expect(view.times).toEqual([{index: 0, time: '8:30 am', days: 'Weekdays', label: '8:30 am, Weekdays: edit'}]);
+    const two = departureControls(inputsOf(twoTimes), depsFor(twoTimes))!;
+    expect(two.times.map(({time, days}) => [time, days])).toEqual([
+      ['7:15 am', 'Mon, Fri'],
+      ['12:00 pm', 'Thursday'],
+    ]);
+  });
+
+  test('with no schedule saved the list says so and the tile’s line too', () => {
+    const none = carHouse({[id('sensor', 'departureschedules')]: null});
+    const list = departureControls(inputsOf(none), depsFor(none))!;
+    expect(list.times).toEqual([]);
+    expect(list.empty).toBe('No times saved');
+    expect(list.row.line).toBe('No times saved · On');
+    expect(departureControls(inputsOf(none), depsFor(none, 'fr'))?.row.line).toBe('Aucun horaire enregistré · Activé');
+  });
+
+  test('a car with no departure switch has the switch disabled and off; a house with no car has no list', () => {
+    const none = carHouse({[id('switch', 'departuretimes')]: null});
+    expect(departureControls(inputsOf(none), depsFor(none))!.all).toMatchObject({on: false, disabled: true});
+    expect(departureControls(inputsOf(houseOf([], [])), depsFor(houseOf([], [])))).toBeNull();
+  });
+
+  test('the editor: Depart by as a wheel on the house’s clock, seven day chips, the temperature to choose, and Cancel and Save', () => {
+    const editor = editorOf(draftFromDeparture(inputsOf(twoTimes).car!.departures[1], null), 1, 2);
+    expect(editor).toMatchObject({
+      title: 'Edit departure time',
       cancel: 'Cancel',
       save: 'Save',
-      time: {label: 'Time', value: '08:30', shown: '8:30 am'},
-      live: true,
-      cabin: {label: 'Cabin', chosen: undefined, choose: 'Choose', shown: 'Choose'},
-      repeat: 'Repeat',
+      departBy: 'Depart by',
+      wheel: {value: '12:00', twelve: true, words: {hour: 'Hour', minute: 'Minute', am: 'AM', pm: 'PM'}},
+      daysLabel: 'Days',
+      climate: 'Climate settings',
+      cabin: {label: 'Temperature', chosen: undefined, choose: 'Choose', shown: 'Choose'},
       foot: "Ford doesn't report the cabin setting of a saved schedule.",
     });
-    expect(view.editor.cabin.options.map(({label}) => label)).toEqual(['Cool', 'Medium', 'Warm', 'Off']);
-    expect(view.editor.days[0]).toEqual({day: 'monday', name: 'Every Monday', checked: true});
-    expect(view.editor.days.map(({checked}) => checked)).toEqual([true, true, true, true, true, false, false]);
+    expect(editor.cabin.options.map(({label}) => label)).toEqual(['Cool', 'Medium', 'Warm', 'Off']);
+    expect(editor.days.map(({chip}) => chip)).toEqual(['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']);
+    expect(editor.days[3]).toEqual({day: 'thursday', chip: 'Th', name: 'Thursday', chosen: true});
+    expect(editor.days.filter(({chosen}) => chosen)).toHaveLength(1);
   });
 
   test('Save waits for what is missing and says what it is: the cabin first, then a day', () => {
-    expect(view.editor).toMatchObject({canSave: false, reason: 'Pick a cabin temperature first'});
-    const noDays = departureControls(inputsOf(hass), {...saved, temp: 'high', days: []}, depsFor(hass))!;
-    expect(noDays.editor).toMatchObject({canSave: false, reason: 'Pick at least one day'});
-    const ready = departureControls(inputsOf(hass), {...saved, temp: 'high'}, depsFor(hass))!;
-    expect(ready.editor).toMatchObject({canSave: true, reason: '', cabin: {chosen: 'high', shown: 'Warm'}});
+    expect(editorOf(newDraft(null), null, 1)).toMatchObject({
+      title: 'New departure time',
+      canSave: false,
+      reason: 'Pick a cabin temperature first',
+    });
+    expect(editorOf(newDraft('high'), null, 1)).toMatchObject({canSave: false, reason: 'Pick at least one day'});
+    const ready = editorOf({...newDraft('high'), days: ['monday']}, null, 1);
+    expect(ready).toMatchObject({canSave: true, reason: '', cabin: {chosen: 'high', shown: 'Warm'}});
   });
 
-  test('with no schedule saved the row says so, not the editor’s default time', () => {
-    const none = carHouse({[id('sensor', 'departureschedules')]: null});
-    expect(departureControls(inputsOf(none), draftFromSchedule(null), depsFor(none))?.row.line).toBe(
-      'No times saved · On',
-    );
-    expect(departureControls(inputsOf(none), draftFromSchedule(null), depsFor(none, 'fr'))?.row.line).toBe(
-      'Aucun horaire enregistré · Activé',
-    );
+  test('Delete is offered for a saved time while another is left, and waits for a cabin to save the rest with', () => {
+    const draft = draftFromDeparture({hours: 7, minutes: 15, days: ['monday']}, null);
+    expect(editorOf(draft, null, 2).delete).toBeNull();
+    expect(editorOf(draft, 0, 1).delete).toBeNull();
+    expect(editorOf(draft, 0, 2).delete).toEqual({label: 'Delete', enabled: false});
+    expect(editorOf({...draft, temp: 'off'}, 0, 2).delete).toEqual({label: 'Delete', enabled: true});
   });
 
-  test('a car with no departure switch has the row disabled and off; a house with no car has none', () => {
-    const none = carHouse({[id('switch', 'departuretimes')]: null});
-    const view = departureControls(inputsOf(none), saved, depsFor(none))!;
-    expect(view.editor.departure).toMatchObject({on: false, disabled: true});
-    expect(view.row.line).toBe('Weekdays at 8:30 am · Off');
-    // a car with no switch has none that is off: its rows stay live, and the time reads in the house's format
-    expect(view.editor).toMatchObject({live: true, time: {shown: '8:30 am'}});
-    // with the switch there and off the rows below are not live (the sheet dims them)
-    const off = carHouse({[id('switch', 'departuretimes')]: car('switch', 'departuretimes', 'off')});
-    expect(departureControls(inputsOf(off), saved, depsFor(off))!.editor.live).toBe(false);
-    expect(departureControls(inputsOf(houseOf([], [])), saved, depsFor(houseOf([], [])))).toBeNull();
-  });
-
-  test('in French', () => {
-    const fr = departureControls(inputsOf(hass), saved, depsFor(hass, 'fr'))!;
+  test('in French: a 24-hour wheel and the days as Québec French writes them', () => {
+    const fr = departureControls(inputsOf(hass), depsFor(hass, 'fr'))!;
     expect(fr.row.title).toBe('Départ');
-    expect(fr.editor.days[0].name).toBe('Chaque lundi');
-    expect(fr.editor.time.shown).toBe('8 h 30');
-    expect(fr.editor).toMatchObject({cancel: 'Annuler', save: 'Enregistrer', repeat: 'Répéter'});
+    expect(fr.all.label).toBe('Toutes les heures de départ');
+    expect(fr.times[0]).toMatchObject({time: '8 h 30', days: 'En semaine'});
+    const editor = editorOf(newDraft(null), null, 0, 'fr');
+    expect(editor).toMatchObject({title: 'Nouvelle heure de départ', cancel: 'Annuler', save: 'Enregistrer'});
+    expect(editor.wheel.twelve).toBe(false);
+    expect(editor.days.map(({chip}) => chip)).toEqual(['Lu', 'Ma', 'Me', 'Je', 'Ve', 'Sa', 'Di']);
   });
 });
 

@@ -7,7 +7,7 @@
 // the `Appearance` type they carry lives here too.
 // Must not: hold a value (the shell's providers do), or be imported by the core, which knows no context.
 import {createContext} from '@lit/context';
-import type {PanelApi} from '../core/api.ts';
+import type {PanelApi, RepairIssue} from '../core/api.ts';
 import type {StatisticsArchive} from '../core/archive-statistics.ts';
 import type {Blur} from '../core/blur.ts';
 import type {ForecastEntry} from '../core/ha.ts';
@@ -47,6 +47,8 @@ export const optimisticContext = createContext<OverlayStore>(Symbol('home-panel.
 export const forecastContext = createContext<readonly ForecastEntry[]>(Symbol('home-panel.forecast'));
 /** The weather entity's hourly forecast, heard the same way: the Weather dashboard's hero reads the next hours (spec 44, Dashboards 10); empty until the first message. */
 export const hourlyForecastContext = createContext<readonly ForecastEntry[]>(Symbol('home-panel.hourly-forecast'));
+/** The repairs Home Assistant has waiting, as the shell's one subscription last heard them (spec 49, ADR 0070); null when not read: not an admin, not yet, or the subscription failed. */
+export const repairsContext = createContext<readonly RepairIssue[] | null>(Symbol('home-panel.repairs'));
 
 /**
  * How the panel looks now, as one value the shell replaces whole when anything in it changes, so a consumer compares

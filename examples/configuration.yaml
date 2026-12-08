@@ -7,7 +7,7 @@ panel_custom:
     sidebar_icon: mdi:home-analytics
     url_path: home-panel
     # bump ?v= after each update: HA serves /local/ files with a 31-day cache
-    module_url: /local/home-panel/home-panel.js?v=3.3.0
+    module_url: /local/home-panel/home-panel.js?v=3.4.0
     require_admin: false
     # Everything below is optional. Left out, the panel finds what it can on its own.
     config:
@@ -50,6 +50,8 @@ panel_custom:
         water_heater_power: sensor.water_heater_power
         water_heater_temperature: sensor.water_heater_temperature
         water_heater_energy: sensor.water_heater_energy
+        # the switch that turns a water heater with no water_heater entity on and off (a load controller's); default: the one switch on its power sensor's device
+        water_heater_switch: switch.water_heater
         ev_charger_power: sensor.charger_power
         ev_charger_status: sensor.charger_status
         ev_charger_current: number.charger_max_current
@@ -111,6 +113,14 @@ panel_custom:
       # (below) can be keyed by its own light group, to give it an instance of its own.
       adaptive_lighting_areas:
         hallway: switch.adaptive_lighting_upstairs
+      # the Lights key: Back on turns on bare (never a brightness or a colour), so Adaptive Lighting picks the look. All keys are optional.
+      # lights_key:
+      #   bring_back: last        # last (default): the lights on when the house went dark; set: always `lights`
+      #   lights: [light.living_room_1, light.kitchen_island]   # a group counts as its lights
+      #   remember_hours: 24      # 1 to 168: how far back the memory looks
+      #   scenes:                 # rooms without Adaptive Lighting only; a scene with an adaptive light is skipped
+      #     - {at: '06:00', scene: scene.morning}
+      #     - {at: '18:00', scene: scene.dinner}
       # HA areas whose light groups (and lights outside a group) each get their own card instead of one card for the area
       split_light_areas: [kitchen]
       # light cards that move together: one switch or slider reaches both cards of a pair. A card is an area id or a light entity.
@@ -172,6 +182,11 @@ panel_custom:
       #   figures:
       #     - {name: Shower runs, statistic: sensor.shower_flow, how: runs, threshold: 2, gap_minutes: 10, icon: drop}
       #   summary: {entity: ai_task.local_model, instructions: Mention the car first.}
+      # Home Assistant's own health in the Status checks, for an admin (see the README): repairs waiting, updates to install and a backup overdue
+      # upkeep:
+      #   enabled: true # false: none of it in the Status checks
+      #   backup_overdue_days: 7 # a backup older than this is overdue (1 to 60)
+      #   update_platforms: [hassio, marketplace, hacs] # the integrations whose updates are Home Assistant's own; a device's firmware never counts
       # the idle clock's smart stack: one card beside the clock that changes with the moment (see the README)
       idle_stack:
         enabled: true # false keeps the clock alone

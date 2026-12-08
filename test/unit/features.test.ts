@@ -493,3 +493,29 @@ describe('the Devices part of a room view', () => {
     expect(rooms).toEqual(['bedroom', 'garage', 'kitchen', 'living_room', 'office']);
   });
 });
+
+describe('the dock actions of the registry (spec 50)', () => {
+  const env = () => {
+    const store = createStore({defaultTimeZone: 'America/Toronto', resolve: resolveConfig});
+    store.setHass(fakeHass.fromHouse(full));
+    return {store, sheetOpen: () => false, sheetDetail: () => undefined, attention: 0} as unknown as Parameters<
+      NonNullable<typeof lightsFeature.dockActions>
+    >[0];
+  };
+
+  test('only Lights and Media declare them', () => {
+    expect(FEATURES.filter(f => f.dockActions).map(f => f.key)).toEqual(['lights', 'media']);
+  });
+
+  test("Lights answers All off, then the test house's scenes alphabetically (its config lists no scenes:)", () => {
+    expect(lightsFeature.dockActions?.(env()).map(a => a.id)).toEqual([
+      'lights.allOff',
+      'scene.scene.dinner',
+      'scene.scene.movie_night',
+    ]);
+  });
+
+  test('Media answers Pause Living room', () => {
+    expect(mediaFeature.dockActions?.(env()).map(a => a.label)).toEqual(['Pause Living room']);
+  });
+});

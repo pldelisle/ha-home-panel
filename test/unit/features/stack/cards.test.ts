@@ -11,8 +11,11 @@ import {
   cameOrLeft,
   carLow,
   chargingOvernight,
+  upkeepBackupCard,
   doorOpen,
   energyToday,
+  FIRMWARE_HOURS,
+  firmwareWaiting,
   internetBack,
   internetDown,
   lightsUnreachable,
@@ -24,6 +27,7 @@ import {
   reminders,
   RULES,
   stackCards,
+  speedBelowPlan,
   sunrise,
   tomorrow,
   weatherWarning,
@@ -51,6 +55,7 @@ const house: StackInputs = readStack(fullHouse.states, registriesOf(fullHouse), 
   location: fullHouse.config,
   forecast: [],
   history: null,
+  admin: false,
   outages: [],
 });
 const car = house.car!;
@@ -82,6 +87,7 @@ describe('the test house', () => {
       'internetDown',
       'onBackupLine',
       'internetBack',
+      'speedBelowPlan',
       'wxwarn',
       'carlow',
       'presence',
@@ -96,7 +102,9 @@ describe('the test house', () => {
       'air',
       'tomorrow',
       'car',
+      'upkeepBackup',
       'energy',
+      'firmwareWaiting',
       'whoFiller',
     ]);
   });
@@ -314,6 +322,80 @@ describe('the internet is back', () => {
         frDeps,
       )[0],
     ).toMatchObject({label: 'Internet rétabli', body: [{kind: 'mid', text: 'après 12 min'}]});
+  });
+});
+
+describe('the speed below the plan', () => {
+  /** The bridge with the last speed test `ageH` hours before `now` at `down` of a plan of `plan` Mb/s. */
+  const tested = (down: number, ageH: number, plan: number | null = 1000, now = NOW): HealthInputs => {
+    const base = bridge('healthy', now);
+    return {
+      ...base,
+      internet: {
+        ...base.internet!,
+        speedtest: {downMbps: down, upMbps: 40, pingMs: 9, at: now - ageH * HOUR_MS},
+        plan: plan === null ? null : {downMbps: plan, upMbps: 100},
+      },
+    };
+  };
+
+  test('is an amber card when the test within a day was under half the plan, with both numbers, and opens the Network tab', () => {
+    const c = one(speedBelowPlan, {health: tested(400, 2)});
+    expect(c).toMatchObject({
+      key: 'netspeed',
+      tone: 'amber',
+      filler: false,
+      icon: 'download',
+      label: 'Speed below plan',
+      right: '12:00 pm',
+      go: {tab: 'network'},
+      body: [
+        {kind: 'big', value: '400', unit: 'Mb/s'},
+        {kind: 'mid', text: 'of 1,000 Mb/s'},
+      ],
+    });
+  });
+
+  test('holds the age at a day: 23 hours is shown, 25 hours is not, and a day to the millisecond is not', () => {
+    expect(run(speedBelowPlan, {health: tested(400, 23)})).toHaveLength(1);
+    expect(run(speedBelowPlan, {health: tested(400, 25)})).toEqual([]);
+    expect(run(speedBelowPlan, {health: tested(400, 24)})).toEqual([]);
+    expect(run(speedBelowPlan, {health: tested(400, 24 - 1 / 3600)})).toHaveLength(1);
+  });
+
+  test('holds the share at half the plan: 49 percent is below, 50 and 51 are not', () => {
+    expect(run(speedBelowPlan, {health: tested(490, 1)})).toHaveLength(1);
+    expect(run(speedBelowPlan, {health: tested(500, 1)})).toEqual([]);
+    expect(run(speedBelowPlan, {health: tested(510, 1)})).toEqual([]);
+  });
+
+  test('says a date, not a time, when the test was not today', () => {
+    expect(one(speedBelowPlan, {health: tested(400, 20)}).right).toBe('Nov 6');
+  });
+
+  test('needs the bridge, a test and a plan', () => {
+    expect(run(speedBelowPlan, {health: null})).toEqual([]);
+    expect(run(speedBelowPlan, {health: tested(400, 1, null)})).toEqual([]);
+    expect(run(speedBelowPlan, {health: tested(400, 1, 0)})).toEqual([]);
+    expect(run(speedBelowPlan, {health: bridge('healthy', NOW)})).toEqual([]);
+  });
+
+  test('a test from the future of the tablet’s clock is a fresh one', () => {
+    expect(run(speedBelowPlan, {health: tested(400, -1 / 60)})).toHaveLength(1);
+  });
+
+  test('the test house’s own test, at 612 of 1000 Mb/s, makes no card', () => {
+    expect(run(speedBelowPlan, {})).toEqual([]);
+  });
+
+  test('in French', () => {
+    expect(one(speedBelowPlan, {health: tested(400, 2)}, frDeps)).toMatchObject({
+      label: 'Vitesse sous le forfait',
+      body: [
+        {kind: 'big', value: '400', unit: 'Mb/s'},
+        {kind: 'mid', text: 'sur 1\u202f000\u00a0Mb/s'},
+      ],
+    });
   });
 });
 
@@ -863,5 +945,128 @@ describe('the Energy-today filler', () => {
     expect(one(energyToday, {history: {...history, flow: []}})).toMatchObject({body: [{kind: 'big'}], foot: ''});
     expect(run(energyToday, {history, now: at(21)})).toEqual([]);
     expect(run(energyToday, {history: null})).toEqual([]);
+  });
+});
+
+describe('upkeepBackupCard', () => {
+  const LATE = {lastSuccess: NOW - 9 * DAY_MS, lastAttempt: NOW - 9 * DAY_MS, next: NOW - 5 * HOUR_MS, running: false};
+  const upkeep = (backup: Partial<typeof LATE> | null) => ({
+    upkeep: {backup: backup && {...LATE, ...backup}, overdueDays: 7},
+  });
+
+  test('shows from 8:00 to 21:00 only: not at 7:59 or 21:00', () => {
+    const early = {...upkeep({lastSuccess: at(7, 59) - 9 * DAY_MS, next: null}), now: at(7, 59)};
+    expect(run(upkeepBackupCard, early)).toEqual([]);
+    for (const [h, m] of [
+      [8, 0],
+      [20, 59],
+    ] as const)
+      expect(
+        run(upkeepBackupCard, {...upkeep({next: null, lastSuccess: at(h, m) - 9 * DAY_MS}), now: at(h, m)}),
+      ).toHaveLength(1);
+    expect(run(upkeepBackupCard, {...upkeep({next: null, lastSuccess: at(21) - 9 * DAY_MS}), now: at(21)})).toEqual([]);
+  });
+
+  test('is quiet: no tone, no filler, no destination, amber icon, with when the last good backup was', () => {
+    const c = one(upkeepBackupCard, upkeep({}));
+    expect(c).toMatchObject({
+      key: 'upkeepBackup',
+      tone: null,
+      filler: false,
+      go: null,
+      icon: 'clock',
+      color: 'var(--warn)',
+      label: 'Backup',
+      body: [{kind: 'mid', text: 'Overdue'}],
+    });
+    expect(c.foot).toMatch(/^Last good backup on /);
+  });
+
+  test('a failed last attempt says so, and with no success the foot says none has succeeded', () => {
+    const c = one(
+      upkeepBackupCard,
+      upkeep({lastAttempt: NOW - HOUR_MS, lastSuccess: NOW - DAY_MS, next: NOW + HOUR_MS}),
+    );
+    expect(c.body).toEqual([{kind: 'mid', text: 'Last one failed'}]);
+    expect(one(upkeepBackupCard, upkeep({lastSuccess: null, lastAttempt: NOW})).foot).toBe(
+      'No automatic backup has succeeded yet',
+    );
+    expect(one(upkeepBackupCard, upkeep({}), frDeps).label).toBe('Sauvegarde');
+  });
+
+  test('nothing for a non-admin, a house with no backup, a backup that runs, one on time or one not set up', () => {
+    expect(run(upkeepBackupCard, {upkeep: null})).toEqual([]);
+    expect(run(upkeepBackupCard, upkeep(null))).toEqual([]);
+    expect(run(upkeepBackupCard, upkeep({running: true}))).toEqual([]);
+    expect(
+      run(upkeepBackupCard, upkeep({lastSuccess: NOW - HOUR_MS, lastAttempt: NOW - HOUR_MS, next: NOW + HOUR_MS})),
+    ).toEqual([]);
+    expect(run(upkeepBackupCard, upkeep({lastSuccess: null, lastAttempt: null, next: null}))).toEqual([]);
+    // the test house, as an admin, has a healthy backup
+    expect(house.upkeep).toBeNull();
+  });
+});
+
+describe('the network updates filler', () => {
+  const update = (id: string, available: boolean, installing = false) => ({id, device: '', available, installing});
+  const two = [update('update.a', true), update('update.b', true), update('update.c', false)];
+
+  test('the evening window is one named constant, 18:00 to 22:00', () => {
+    expect(FIRMWARE_HOURS).toEqual([18, 22]);
+  });
+
+  test('shows from 18:00 up to 22:00: 17:59 and 22:00 are out, 18:00 and 21:59 are in', () => {
+    expect(run(firmwareWaiting, {updates: two, now: at(17, 59)})).toEqual([]);
+    expect(run(firmwareWaiting, {updates: two, now: at(18)})).toHaveLength(1);
+    expect(run(firmwareWaiting, {updates: two, now: at(21, 59)})).toHaveLength(1);
+    expect(run(firmwareWaiting, {updates: two, now: at(22)})).toEqual([]);
+    expect(run(firmwareWaiting, {updates: two, now: at(22, 1)})).toEqual([]);
+  });
+
+  test('is a filler that counts the updates waiting and opens the Network tab', () => {
+    expect(one(firmwareWaiting, {updates: two, now: at(19)})).toMatchObject({
+      key: 'netfirmware',
+      tone: null,
+      filler: true,
+      icon: 'wifi',
+      label: '2 network updates waiting',
+      go: {tab: 'network'},
+      foot: 'Tap for the details',
+    });
+    expect(one(firmwareWaiting, {updates: [update('update.a', true)], now: at(19)}).label).toBe(
+      '1 network update waiting',
+    );
+  });
+
+  test('an update that is installing is still waiting, as the Network page counts it', () => {
+    expect(one(firmwareWaiting, {updates: [update('update.a', true, true)], now: at(19)}).label).toBe(
+      '1 network update waiting',
+    );
+  });
+
+  test('none waiting, none read or no UniFi: no card', () => {
+    expect(run(firmwareWaiting, {updates: [update('update.a', false)], now: at(19)})).toEqual([]);
+    expect(run(firmwareWaiting, {updates: [], now: at(19)})).toEqual([]);
+  });
+
+  test('the test house has one update waiting, so its evening would say so; its 14:00 does not', () => {
+    expect(house.updates.filter(u => u.available)).toHaveLength(1);
+    expect(run(firmwareWaiting, {})).toEqual([]);
+    expect(one(firmwareWaiting, {now: at(19)}).label).toBe('1 network update waiting');
+  });
+
+  test('in French', () => {
+    expect(one(firmwareWaiting, {updates: two, now: at(19)}, frDeps)).toMatchObject({
+      label: '2 mises à jour réseau en attente',
+      foot: 'Toucher pour les détails',
+    });
+  });
+
+  test('waits behind every other card: it is a filler, and the stack keeps it for when nothing else applies', () => {
+    const evening = {...house, updates: two, now: at(19), playing: null};
+    expect(stackCards(evening, deps).map(c => [c.key, c.filler])).toEqual([
+      ['netfirmware', true],
+      ['who', true],
+    ]);
   });
 });

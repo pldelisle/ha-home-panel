@@ -1,14 +1,14 @@
-// The Car commands: what a tap on the charger's or the car's controls asks Home Assistant for, as `Command` data, and the departure schedule's save.
+// The Car commands: what a tap on the charger's or the car's controls asks Home Assistant for, as `Command` data, and the departure schedule's save and a departure time's delete.
 // Pattern: Command (Gamma et al.) built by pure functions; the kit's `CommandRunner` sends them, an element holds the value each `holds` key names in the panel's overlay (ADR 0023). The pause switch is
 // the provider's (`wallboxCommands.pause`: the live pill runs it too). The rules are the legacy `carControl`'s, deleted in #253; the question before remote start and unlock is the element's `<hp-dialog>`.
 // Must not: send anything, read the store or the clock, or word a string (`done` is a catalog key, the runner words it; a name or a time arrives already written).
 import type {Command} from '../../core/commands.ts';
 import type {Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
-import type {CarRef} from '../../providers/fordpass.ts';
+import type {CarRef, DepartureTime} from '../../providers/fordpass.ts';
 import {wallboxCommands} from '../../providers/wallbox.ts';
 import {K} from './keys.ts';
-import {roundToFive, scheduleWords, type ScheduleDraft} from './schedule.ts';
+import {roundToFive, scheduleWords, type CabinTemperature, type ScheduleDraft} from './schedule.ts';
 
 /** The charger's amps, its lock or its switch, as a command names it: the entity. */
 interface Target {
@@ -132,5 +132,25 @@ export const saveSchedule = (draft: ScheduleDraft, {fmt, t}: ScheduleWords): Com
       precondition_temperature: draft.temp,
     },
     done: {key: 'car.scheduleSaved', values: {when: scheduleWords({...draft, time: time.time}, fmt, t)}},
+  };
+};
+
+/**
+ * Deletes one departure time by saving the ones left: their days, at the first one's time, with the cabin `temp`. The integration's action takes one time for the days it is given, so the times
+ * left are saved as one; with none left there is nothing to save, and the editor offers no Delete (the departure switch turns them all off).
+ */
+export const deleteDeparture = (rest: readonly DepartureTime[], temp: CabinTemperature): Command => {
+  const [first] = rest;
+  if (!first) throw new Error('deleteDeparture: no departure time is left to save; the editor offers no Delete then');
+  return {
+    domain: 'fordpass',
+    service: 'update_departure_schedule',
+    data: {
+      hour: first.hours,
+      minute: first.minutes,
+      schedule_days: rest.flatMap(time => time.days),
+      precondition_temperature: temp,
+    },
+    done: {key: 'car.departureDeleted'},
   };
 };

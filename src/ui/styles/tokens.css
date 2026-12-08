@@ -48,6 +48,8 @@
   --chipbg: #ffffff;
   --c-grid: #b5882f;
   --c-home: #4a7dba;
+  /* the ring round the icon of the scene used last (spec 51) */
+  --scene-last-ring: var(--c-home);
   --c-ev: #1f8c74;
   --c-wh: #c9683c;
   --c-heat: #8b5fa8;
@@ -322,6 +324,7 @@
   --chipbg: #2f2d2a;
   --c-grid: #e6c68a;
   --c-home: #6593d6;
+  --scene-last-ring: var(--c-home);
   --c-ev: #36a487;
   --c-wh: #d4763f;
   --c-heat: #a47fcb;

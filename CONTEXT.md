@@ -8,6 +8,10 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Dock** — The navigation under Liquid Glass, on the tablet and the phone: a glass pill of round, icon-only buttons (the phone's with their names under them) floating at the bottom of the screen, one per section, the open one with the selection fill, the one blue on its icon and a glow (ADR 0043). It is the rail's `<nav>` and tablist drawn differently (`role="tab"`, one tab stop, arrow keys, `aria-controls`); a button's name is its accessible name and its tooltip, and is drawn under the icon on the phone (#1019) and, on a tablet, beside it only in the side column with names, a choice. The tablet's shows every section the house has, and a Rooms entry that opens the Rooms sheet; the phone's shows the four sections of the bar and More. Material keeps its rail and its bar. It replaced the sidebar of ADR 0038; the `home-panel-sidebar` setting is retired and neither read nor changed. Avoid: sidebar, menu, drawer, toolbar.
 
+**Dock menu** — The small menu a hold, a right click or the menu key opens at a dock button outside edit mode, listing that page's dock actions; `<hp-dock-menu>` (spec 50). Not the page menu (Rename, Delete) of a custom page's button in edit mode. Avoid: context menu, quick menu, shortcut menu, long-press menu.
+
+**Dock action** — One entry of a dock menu: a label, an icon and the commands a page's feature already sends (All off, a scene, Pause a speaker), declared by the feature's descriptor (`dockActions`). Avoid: shortcut, quick action (in code), widget.
+
 **Pane** — What a tab shows: the content of one of the thirteen subjects on the tablet's dock. A pane that can be arranged is also a Page, and every pane but Home is to be a Dashboard (below), one ticket at a time (ADR 0047); until a pane's ticket lands, Climate, Energy, Car and the other composed panes are panes and not pages. Avoid: page, for a pane that cannot be arranged (Page, below).
 
 **Page** — What a dock section shows when it can be arranged: Home, Lights, Devices, a room view or a custom page; an ordered list of Items, each with a Size, flowed into columns by the panel (ADR 0045). "Page" was once the word to avoid for a Pane; the two now differ: a pane is the subject's content, a page is a pane (or room view) seen as a list the household can arrange. The document's background is still "the document" in code, never "the page". Avoid: screen, board.
@@ -106,6 +110,14 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Status checks** — The list of things that need attention, opened from the attention pill or from the live-activity pill's popup. Avoid: status block (removed from the Home card).
 
+**Upkeep** — Home Assistant's own health as the panel shows it to an admin: repairs waiting, updates to install and a backup overdue, three links of the Status checks and one quiet smart-stack card (spec 49). About Home Assistant itself only: never another server, a NAS, the network or a device's firmware. Avoid: home health (the network's health rules, spec 28), system health, maintenance.
+
+**Repair** — An issue Home Assistant raises in Settings, Repairs (`repairs/list_issues`); one the admin ignored does not count. Avoid: issue (the health rules' word, see **Health scope**), alert, problem.
+
+**Update to install** — An `update` entity of Home Assistant's own software (the Supervisor's Core, Operating System, Supervisor and apps; the Marketplace's projects) that is on and not skipped. Avoid: firmware (a device's, spec 28), upgrade.
+
+**Backup overdue** — The backup integration's last successful automatic backup is older than `upkeep.backup_overdue_days` (7 by default) or its next scheduled one is more than three hours late; **Last backup failed** when the last attempt came after the last success. Avoid: backup missing, backup stale.
+
 **Home sentence** — One or two short sentences under the greeting, on Home only, that say how the house is the way a person would: a Lead, then up to three Clauses ("All good. Car reaches 80% by 6:00 am, doors closed, 2 lights on."). Text, not a control; written by rules, never a model; `home_sentence: false` turns it off and gives the greeting's line its attention count back (spec 33, ADR 0058). Avoid: status line, summary, headline.
 
 **Lead** — The Home sentence's first part, from the Status checks: "All good." when nothing needs attention, else the first (critical first) item's own title, and how many others there are. Avoid: headline, verdict.
@@ -181,6 +193,12 @@ The words the panel and its code use. One word per concept: use it in issues, te
 **Night** — The switch in a room's sheet for Adaptive Lighting's sleep mode; turning Night on turns Auto on, turning Auto off ends Night, and moving a slider by hand ends Night.
 
 **Night mode** — The house-wide entity that is on from bedtime to morning, named `night_mode` under `entities:` (an `input_boolean`, a `switch` or a `binary_sensor`; never a scene, which has no on or off state). While it is on, the idle clock shows as StandBy. Avoid: Night (that word is a room's Adaptive Lighting switch, see **Night**), Night window (this screen's two times, spec 41), sleep mode, bedtime.
+
+**Lights key** — The one key in the Lights bar: All off while any light is on, Back on while every light is off (spec 51). Avoid: all-off button, master switch, toggle all.
+
+**Lights brought back** — The lights Back on turns on: those that turned off within ten minutes of the house going dark (from the recorder), else the config's `lights_key.lights`, else the rooms Adaptive Lighting runs. Avoid: last state, snapshot, restore (a scene's word).
+
+**Used last** — The scene of the Scenes row activated most recently, marked when two or more have run. Avoid: active scene, current scene (Home Assistant keeps no "on" for a scene).
 
 **Who's home** — The people the panel knows (the `people` option), shown as chips in the header and as the Who's home card on the Home tab; it is also a smart-stack card for 30 minutes after someone arrives or leaves.
 

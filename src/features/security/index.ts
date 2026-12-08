@@ -111,5 +111,7 @@ export const securityFeature: FeatureDescriptor = {
       ];
     },
     part: (_env, areaId) => html`<hp-security-room .areaId=${areaId}></hp-security-room>`,
+    // its rows and cards (Alarm, Locks, Cameras, Doors & motion) are categories of the room with their own heading rows: the room's page draws no Security heading over them (ADR 0075)
+    headed: true,
   },
 };

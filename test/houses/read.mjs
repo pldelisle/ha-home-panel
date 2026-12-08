@@ -181,8 +181,11 @@ function statisticsOf(states, now, ids, period) {
  * a number (`number.`) 16 then 32, and the tire pressure sensor (`sensor.` and `_tirepressure`) four readings in kPa;
  * a light (`light.`) was off, then on for the five hours from seven to two hours ago, then off (so a day's chart of its on-time has a block in it);
  * a media player has two hours of play (the television: on) in the last eight, the second still going; every other id has none.
+ * A read that asks for attributes (`no_attributes: false`, `m`) answers a light with one point at its `start_time`, on, with the attributes a scene tile's dots read (spec 51):
+ * the living room's lamp warm white at 180 of 255, any other light a violet colour at 120; a read without attributes is unchanged (the Lights history and the key depend on it).
  */
-function historyOf(now, ids) {
+function historyOf(now, ids, m = {}) {
+  const withLook = m.no_attributes === false && m.start_time;
   const MIN = 6e4,
     HOUR = 36e5,
     run = (from, length) => [
@@ -209,26 +212,38 @@ function historyOf(now, ids) {
   ];
   const lamp = [at(30, 'off'), at(7, 'on'), at(2, 'off')];
   const player = (on, off) => [at(30, off), at(7, on), at(5, off), at(2, on)];
+  const look = id => [
+    {
+      s: 'on',
+      lu: Date.parse(m.start_time) / 1000,
+      a:
+        id === 'light.living_room_1'
+          ? {brightness: 180, color_mode: 'color_temp', color_temp_kelvin: 2700, rgb_color: [255, 167, 87]}
+          : {brightness: 120, color_mode: 'hs', rgb_color: [120, 90, 255]},
+    },
+  ];
   const own = id =>
-    id.startsWith('binary_sensor.')
-      ? rows
-      : id.startsWith('climate.')
-        ? unit
-        : id.startsWith('light.')
-          ? lamp
-          : id.startsWith('media_player.')
-            ? /_tv$/.test(id)
-              ? player('on', 'off')
-              : player('playing', 'idle')
-            : id.startsWith('lock.')
-              ? lock
-              : id.startsWith('switch.')
-                ? toggle
-                : id.startsWith('number.')
-                  ? amps
-                  : id.startsWith('sensor.') && id.endsWith('_tirepressure')
-                    ? tires
-                    : null;
+    withLook && id.startsWith('light.')
+      ? look(id)
+      : id.startsWith('binary_sensor.')
+        ? rows
+        : id.startsWith('climate.')
+          ? unit
+          : id.startsWith('light.')
+            ? lamp
+            : id.startsWith('media_player.')
+              ? /_tv$/.test(id)
+                ? player('on', 'off')
+                : player('playing', 'idle')
+              : id.startsWith('lock.')
+                ? lock
+                : id.startsWith('switch.')
+                  ? toggle
+                  : id.startsWith('number.')
+                    ? amps
+                    : id.startsWith('sensor.') && id.endsWith('_tirepressure')
+                      ? tires
+                      : null;
   return Object.fromEntries(ids.flatMap(id => (own(id) ? [[id, own(id)]] : [])));
 }
 
@@ -280,7 +295,7 @@ const todoItems = (items, now, timeZone) =>
  * `subscription(msg)` is the first message a subscription hears (the calendars' events, the to-do lists' items), or null.
  */
 /**
- * @param {{states: object, entities: object, devices: object, areas: object, automations: any[], calendars?: object, todos?: object}} house
+ * @param {{states: object, entities: object, devices: object, areas: object, automations: any[], calendars?: object, todos?: object, repairs?: object[]}} house
  * @param {{now: number, timeZone?: string, frenchAreas?: boolean, automations?: any[]}} options
  */
 export function readHouse(house, {now, timeZone, frenchAreas = false, automations = house.automations} = {}) {
@@ -297,10 +312,11 @@ export function readHouse(house, {now, timeZone, frenchAreas = false, automation
     'trace/get': m => runs.traces[m.item_id + '/' + m.run_id],
     'automation/config': m => ({config: (automations.find(c => c.entity_id === m.entity_id) || {}).config}),
     'recorder/statistics_during_period': m => statisticsOf(states, now, m.statistic_ids, m.period),
-    'history/history_during_period': m => historyOf(now, m.entity_ids ?? []),
+    'history/history_during_period': m => historyOf(now, m.entity_ids ?? [], m),
     camera_thumbnail: () => ({}),
     'lovelace/resources': () => [],
     'config/auth/list': () => house.users ?? [],
+    'repairs/list_issues': () => ({issues: house.repairs ?? []}),
     'todo/item/list': m => ({items: todoItems(house.todos?.[m.entity_id] ?? [], now, timeZone)}),
   };
   const pushes = {

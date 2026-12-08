@@ -33,6 +33,7 @@ describe('the test house', () => {
       name: '',
       present: true,
       ask: {entity: 'sensor.water_heater_power', kind: 'measure'},
+      switch: null,
     });
     expect(inputs.meter).toBeNull();
     expect(inputs.wallbox).toMatchObject({power: 7.1, status: 'Charging', present: true});
@@ -117,6 +118,7 @@ describe('the water heater', () => {
       name: 'Tank',
       present: true,
       ask: {entity: 'sensor.tank_power', kind: 'measure'},
+      switch: null,
     });
   });
 
@@ -147,6 +149,7 @@ describe('the water heater', () => {
       name: '',
       present: false,
       ask: null,
+      switch: null,
     });
   });
 

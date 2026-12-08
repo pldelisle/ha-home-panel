@@ -20,17 +20,17 @@ const sizes = (house: House) =>
     .locator('#hroom > [data-key]')
     .evaluateAll(els => els.map(e => e.getAttribute('data-size')));
 
-// what the living room draws, in this order: the lights, the media, the thermostat, the blinds and other devices, the scenes, the sensors (none here), the chart, then the subjects with no tiles of their own
+// what the living room draws, in this order: the lights, the media, the thermostat and the chart, the blinds and other devices, the scenes, the sensors (none here), then the subjects with no tiles of their own
 const LIVING_ROOM = [
   ['light:living_room', 'l'],
   ['speaker:media_player.living_room_speaker', 'l'],
   ['media:tv', 'w'],
   ['thermostat:living_room', 'w'],
+  ['climate:room-chart:living_room', 'w'],
   ['device:cover.living_room_blind', 's'],
   ['device:switch.reading_lamp_plug', 's'],
   ['device:input_boolean.guest_mode', 's'],
   ['scenes.room:living_room', 'row'],
-  ['climate:room-chart:living_room', 'w'],
   ['card:part.cams', 'row'],
 ] as const;
 
@@ -67,9 +67,7 @@ test.describe('the living room', () => {
     await expect(pane(house)).toBeVisible();
   });
 
-  test('a tap on the speaker’s card opens its sheet with the history first, and the play button opens none', async ({
-    house,
-  }) => {
+  test('a tap on the speaker’s card opens its player, and the play button opens none', async ({house}) => {
     await openRoom(house, 'living_room');
     const speaker = item(house, 'speaker:media_player.living_room_speaker');
     await speaker.getByRole('button', {name: 'Pause', exact: true}).click();
@@ -77,7 +75,7 @@ test.describe('the living room', () => {
     await expect(house.root().getByRole('dialog')).toHaveCount(0);
     await speaker.locator('button.tap').click();
     await expect(house.root().getByRole('dialog', {name: 'Living room'})).toBeVisible();
-    await expect(house.root().locator('#pane-media hp-sheet .inner').first().locator('hp-chart')).toHaveCount(1);
+    await expect(house.root().locator('#pane-media hp-sheet hp-player')).toHaveCount(1);
   });
 
   test('a tap on the television’s card opens its box', async ({house}) => {

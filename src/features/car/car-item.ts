@@ -51,7 +51,6 @@ import {
   type Fact,
 } from './model.ts';
 import {DAILY_DAYS} from './history.ts';
-import {redraft} from './schedule.ts';
 import {socBar} from './soc-bar.ts';
 import socBarCss from './soc-bar.css?inline';
 import {DETAIL_SHEET, HISTORY_SHEET} from './sheets.ts';
@@ -500,9 +499,9 @@ export class CarItemElement extends LitElement {
     const {car, ref} = inputs;
     const {t, fmt} = this.storeController.store;
     if (!car || !ref) return nothing;
-    const view = departureControls(inputs, redraft(null, car.schedule), {t, fmt, overlay: this.overlay});
+    const view = departureControls(inputs, {t, fmt, overlay: this.overlay});
     if (!view) return nothing;
-    const {on, disabled} = view.editor.departure;
+    const {on, disabled} = view.all;
     return this.tile(
       {
         name: view.row.title,
