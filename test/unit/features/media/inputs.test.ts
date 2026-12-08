@@ -2,6 +2,7 @@
 // today's answer as literals; literal players give the readings it does not have; the recorded house is read when it exists.
 import {describe, expect, test} from 'vitest';
 import {TV_SOURCES, mediaOf as mediaOfStore, readMedia} from '../../../../src/features/media/inputs.ts';
+import {SAMSUNG_APPS, SAMSUNG_KEYS} from '../../../../src/providers/samsung-tv.ts';
 import type {TvSource} from '../../../../src/providers/tv-source.ts';
 import {fakeHass} from '../../fake-hass.ts';
 import {fullHouse, houseOf, readingOf, recorded, storeOf, type Player} from './support.ts';
@@ -26,6 +27,15 @@ describe('the test house', () => {
         summarySource: 'Netflix',
         muted: false,
         playback: 'unknown',
+        volume: null,
+        features: 16 | 32 | 4 | 1 | 8 | 128 | 256 | 1024 | 2048,
+        title: null,
+        picture: null,
+        sources: ['TV', 'HDMI', 'Netflix', 'YouTube', 'Prime Video', 'Disney+'],
+        rawSource: 'Netflix',
+        remote: 'remote.living_room_tv',
+        keys: SAMSUNG_KEYS,
+        apps: SAMSUNG_APPS,
       },
       speakers: [
         {
@@ -34,12 +44,17 @@ describe('the test house', () => {
           name: 'speaker',
           state: 'playing',
           available: true,
-          features: 16 | 32 | 4 | 1 | 16384,
+          features: 16 | 32 | 4 | 1 | 16384 | 32768 | 262144,
           title: 'Test tone',
           artist: 'Nobody',
           album: null,
           picture: null,
           volume: 0.35,
+          shuffle: false,
+          repeat: 'off',
+          groupMembers: [],
+          source: null,
+          sources: [],
         },
       ],
     });

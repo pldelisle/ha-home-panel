@@ -169,9 +169,19 @@ b.add(
   {
     device_class: 'tv',
     source: 'Netflix',
+    // two inputs and four apps: the remote's input control and its app chips (spec 53)
+    source_list: ['TV', 'HDMI', 'Netflix', 'YouTube', 'Prime Video', 'Disney+'],
     friendly_name: 'Living room TV',
-    supported_features: 16 | 32 | 4 | 1 | 8 | 128 | 256,
+    supported_features: 16 | 32 | 4 | 1 | 8 | 128 | 256 | 1024 | 2048,
   },
+  {platform: 'samsungtv', area_id: 'living_room', device_id: 'tv1'},
+  {id: 'tv1', area_id: 'living_room', name: 'Living room TV'},
+);
+// the television's remote: the remote sheet's arrows, OK, Back and Home send through it (spec 53)
+b.add(
+  'remote.living_room_tv',
+  'on',
+  {friendly_name: 'Living room TV'},
   {platform: 'samsungtv', area_id: 'living_room', device_id: 'tv1'},
   {id: 'tv1', area_id: 'living_room', name: 'Living room TV'},
 );
@@ -183,7 +193,10 @@ b.add(
     media_title: 'Test tone',
     media_artist: 'Nobody',
     volume_level: 0.35,
-    supported_features: 16 | 32 | 4 | 1 | 16384,
+    // shuffle and repeat, which the player draws (spec 53)
+    shuffle: false,
+    repeat: 'off',
+    supported_features: 16 | 32 | 4 | 1 | 16384 | 32768 | 262144,
   },
   {platform: 'cast', area_id: 'living_room'},
 );

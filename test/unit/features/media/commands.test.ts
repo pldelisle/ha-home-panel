@@ -5,10 +5,20 @@ import {
   K,
   runScene,
   setMode,
+  speakerJoin,
+  speakerOff,
   speakerPlayPause,
+  speakerRepeat,
+  speakerShuffle,
   speakerSkip,
+  speakerSource,
+  speakerUnjoin,
   speakerVolume,
+  tvApp,
+  tvKey,
   tvMute,
+  tvSource,
+  tvVolumeSet,
   tvPlayPause,
   tvPower,
   tvVolume,
@@ -165,6 +175,75 @@ describe('scenes and modes', () => {
       data: {entity_id: 'input_boolean.kids_bedtime'},
       holds: ['input_boolean.kids_bedtime:on'],
       done: {key, values: {name: 'Kids bedtime'}},
+    });
+  });
+});
+
+describe('the player and the remote (spec 53)', () => {
+  test('shuffle, repeat, a source and Turn off', () => {
+    expect(speakerShuffle(SPEAKER, true)).toEqual({
+      domain: 'media_player',
+      service: 'shuffle_set',
+      data: {entity_id: SPEAKER.id, shuffle: true},
+      holds: [`${SPEAKER.id}:shuf`],
+    });
+    expect(speakerRepeat(SPEAKER, 'one')).toEqual({
+      domain: 'media_player',
+      service: 'repeat_set',
+      data: {entity_id: SPEAKER.id, repeat: 'one'},
+      holds: [`${SPEAKER.id}:rep`],
+    });
+    expect(speakerSource(SPEAKER, 'Radio')).toEqual({
+      domain: 'media_player',
+      service: 'select_source',
+      data: {entity_id: SPEAKER.id, source: 'Radio'},
+    });
+    expect(speakerOff(SPEAKER)).toEqual({
+      domain: 'media_player',
+      service: 'turn_off',
+      data: {entity_id: SPEAKER.id},
+      holds: [`${SPEAKER.id}:st`],
+    });
+  });
+
+  test('join adds members to the leader; unjoin takes the members out, and holds the leader’s group', () => {
+    expect(speakerJoin(SPEAKER, ['media_player.office'])).toEqual({
+      domain: 'media_player',
+      service: 'join',
+      data: {entity_id: SPEAKER.id, group_members: ['media_player.office']},
+      holds: [`${SPEAKER.id}:grp`],
+    });
+    expect(speakerUnjoin(SPEAKER, ['media_player.office', 'media_player.den'])).toEqual({
+      domain: 'media_player',
+      service: 'unjoin',
+      data: {entity_id: ['media_player.office', 'media_player.den']},
+      holds: [`${SPEAKER.id}:grp`],
+    });
+  });
+
+  test('an input or an app by name, an app by id, a key of the remote and the volume', () => {
+    expect(tvSource(TV, 'HDMI')).toEqual({
+      domain: 'media_player',
+      service: 'select_source',
+      data: {entity_id: TV.id, source: 'HDMI'},
+      holds: [`${TV.id}:src`],
+    });
+    expect(tvApp(TV, {name: 'Netflix', id: '3201907018807'})).toEqual({
+      domain: 'media_player',
+      service: 'play_media',
+      data: {entity_id: TV.id, media_content_type: 'app', media_content_id: '3201907018807'},
+      holds: [`${TV.id}:src`],
+    });
+    expect(tvKey('remote.living_room_tv', 'KEY_ENTER')).toEqual({
+      domain: 'remote',
+      service: 'send_command',
+      data: {entity_id: 'remote.living_room_tv', command: 'KEY_ENTER'},
+    });
+    expect(tvVolumeSet(TV, 0.183)).toEqual({
+      domain: 'media_player',
+      service: 'volume_set',
+      data: {entity_id: TV.id, volume_level: 0.18},
+      holds: [`${TV.id}:vol`],
     });
   });
 });

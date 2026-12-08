@@ -5,7 +5,7 @@ import {describe, expect, test} from 'vitest';
 import {entity, fakeHass} from '../fake-hass.ts';
 import {fullHouse, houseOf, readingOf, recorded, type Player} from '../features/media/support.ts';
 import {TV_SOURCES, findTv} from '../../../src/features/media/inputs.ts';
-import {samsungTvSource} from '../../../src/providers/samsung-tv.ts';
+import {SAMSUNG_APPS, SAMSUNG_KEYS, samsungTvSource} from '../../../src/providers/samsung-tv.ts';
 import {tvEntitySource} from '../../../src/providers/tv-entity.ts';
 import type {TvSource} from '../../../src/providers/tv-source.ts';
 
@@ -44,6 +44,15 @@ describe('the test house', () => {
       summarySource: 'Netflix',
       muted: false,
       playback: 'unknown',
+      volume: null,
+      features: 16 | 32 | 4 | 1 | 8 | 128 | 256 | 1024 | 2048,
+      title: null,
+      picture: null,
+      sources: ['TV', 'HDMI', 'Netflix', 'YouTube', 'Prime Video', 'Disney+'],
+      rawSource: 'Netflix',
+      remote: 'remote.living_room_tv',
+      keys: SAMSUNG_KEYS,
+      apps: SAMSUNG_APPS,
     });
   });
 

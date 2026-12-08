@@ -20,6 +20,14 @@ export const K = {
   volume: overlayKey('vol'),
   /** A scene that was just run. */
   ran: overlayKey('ran'),
+  /** A speaker's shuffle: true or false. */
+  shuffle: overlayKey('shuf'),
+  /** A speaker's repeat: `off`, `all` or `one`. */
+  repeat: overlayKey('rep'),
+  /** A speaker's group: the ids it plays with, itself first. */
+  group: overlayKey('grp'),
+  /** The television's input or app. */
+  source: overlayKey('src'),
 } as const;
 
 /** How long a scene shows as run: the legacy panel's "Done" for four seconds. */
@@ -82,4 +90,67 @@ export const setMode = (id: string, on: boolean, name: string): Command => ({
   data: {entity_id: id},
   holds: [K.on(id)],
   done: {key: on ? 'media.modeOn' : 'media.modeOff', values: {name}},
+});
+
+// The player's and the remote's commands (spec 53).
+
+/** Turns a speaker's shuffle on or off. */
+export const speakerShuffle = (speaker: Pick<Speaker, 'id'>, on: boolean): Command => ({
+  ...player('shuffle_set', speaker.id, {shuffle: on}),
+  holds: [K.shuffle(speaker.id)],
+});
+
+/** Sets a speaker's repeat: `off`, `all` or `one`. */
+export const speakerRepeat = (speaker: Pick<Speaker, 'id'>, repeat: 'off' | 'all' | 'one'): Command => ({
+  ...player('repeat_set', speaker.id, {repeat}),
+  holds: [K.repeat(speaker.id)],
+});
+
+/** Adds speakers to what this speaker plays (`media_player.join`). */
+export const speakerJoin = (speaker: Pick<Speaker, 'id'>, members: readonly string[]): Command => ({
+  ...player('join', speaker.id, {group_members: [...members]}),
+  holds: [K.group(speaker.id)],
+});
+
+/** Takes speakers out of the group they play in (`media_player.unjoin`); the leader's held group is released with them. */
+export const speakerUnjoin = (leader: Pick<Speaker, 'id'>, members: readonly string[]): Command => ({
+  domain: 'media_player',
+  service: 'unjoin',
+  data: {entity_id: [...members]},
+  holds: [K.group(leader.id)],
+});
+
+/** Plays a speaker from one of its sources. */
+export const speakerSource = (speaker: Pick<Speaker, 'id'>, source: string): Command =>
+  player('select_source', speaker.id, {source});
+
+/** Turns a speaker off. */
+export const speakerOff = (speaker: Pick<Speaker, 'id'>): Command => ({
+  ...player('turn_off', speaker.id),
+  holds: [K.state(speaker.id)],
+});
+
+/** Switches the television to an input or an app its source list names. */
+export const tvSource = (tv: Pick<TvInputs, 'id'>, source: string): Command => ({
+  ...player('select_source', tv.id, {source}),
+  holds: [K.source(tv.id)],
+});
+
+/** Opens an app on the television by its id, for a set whose source list does not name its apps. */
+export const tvApp = (tv: Pick<TvInputs, 'id'>, app: {name: string; id: string}): Command => ({
+  ...player('play_media', tv.id, {media_content_type: 'app', media_content_id: app.id}),
+  holds: [K.source(tv.id)],
+});
+
+/** Presses one key of the television's remote (`remote.send_command`). */
+export const tvKey = (remote: string, key: string): Command => ({
+  domain: 'remote',
+  service: 'send_command',
+  data: {entity_id: remote, command: key},
+});
+
+/** Sets the television's volume, from 0 to 1. */
+export const tvVolumeSet = (tv: Pick<TvInputs, 'id'>, level: number): Command => ({
+  ...player('volume_set', tv.id, {volume_level: volumeLevel(level)}),
+  holds: [K.volume(tv.id)],
 });

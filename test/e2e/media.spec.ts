@@ -1,5 +1,5 @@
 // The Media dashboard (spec 44, Dashboards 8; spec 16 for the controls): a bar (`<hp-header-bar>`, the page's one h1) with its chips, then the page grid: an `<hp-media-item>` card for each speaker (`l` for the one that plays), the
-// television's card and the shell's Scenes row (`card:scenes`, the one Home draws). A tap on a speaker's or the television's tile or card opens its sheet, which `<hp-media-pane>` draws: the history first, then the controls (the box or the pod). What a control sends and shows at
+// television's card and the shell's Scenes row (`card:scenes`, the one Home draws). A tap on a speaker's or the television's tile or card opens its sheet, which `<hp-media-pane>` draws: the controls alone (spec 53), a speaker's player or the television's remote. What a control sends and shows at
 // once, and what the page costs, are tested here with them; the Home tab's scenes row is at the end.
 // Test titles that start with a number are the checks of docs/specs/01-playwright-test.md.
 import AxeBuilder from '@axe-core/playwright';
@@ -85,7 +85,7 @@ test.describe('the tablet', () => {
     await expect(card(house).locator('.title')).toHaveText('Test tone');
     await expect(card(house).locator('.sub')).toContainText('Nobody');
     await expect(card(house).locator('button.tap')).toHaveAccessibleName('Living room, Playing');
-    await expect(card(house).locator('button.tap')).toHaveAccessibleDescription('Opens the history');
+    await expect(card(house).locator('button.tap')).toHaveAccessibleDescription('Opens the controls');
     await expect(tvCard(house).locator('button.tap')).toHaveAccessibleName(/^Samsung TV, /);
   });
 
@@ -99,37 +99,141 @@ test.describe('the tablet', () => {
     await expect(bar(house).locator('.chip').filter({hasText: 'TV'})).toHaveText('TV off');
   });
 
-  // every tap on a speaker or the television opens a sheet that leads with history: its first block is a chart, then the controls
-  test('a tap on each kind of tile opens its sheet on a chart, and the controls follow', async ({house}) => {
+  // every tap on a speaker or the television opens its controls alone (spec 53): a speaker's player, the television's remote, and no history
+  test('a tap on each kind of tile opens its controls, with no chart and no range tabs', async ({house}) => {
     await openMedia(house);
     for (const [key, title, controls] of [
-      [SPEAKER_KEY, 'Living room', 'hp-speaker-pod'],
-      ['media:tv', 'Samsung TV', 'hp-tv-box'],
+      [SPEAKER_KEY, 'Living room', 'hp-player'],
+      ['media:tv', 'Samsung TV', 'hp-tv-remote'],
     ] as const) {
       await itemOf(house, key).locator('button.tap').click();
       await expect(sheet(house)).toHaveAttribute('open', '');
-      await expect(sheet(house).locator('h3').first()).toHaveText(title);
-      const first = sheet(house).locator('.inner').first();
-      await expect(first.locator('hp-chart .apexcharts-canvas')).toBeVisible();
-      await expect(sheet(house).locator('.inner').nth(1).locator(controls)).toHaveCount(1);
+      await expect(sheet(house).getByRole('heading', {name: title})).toBeVisible();
+      await expect(sheet(house).locator(controls)).toHaveCount(1);
+      await expect(sheet(house).locator('hp-chart, hp-range-tabs')).toHaveCount(0);
       await sheet(house).locator('.close').click();
       await expect(sheet(house)).not.toHaveAttribute('open', '');
-      await expect(
-        sheet(house).locator('hp-chart, hp-speaker-pod, hp-tv-box'),
-        'a closed sheet holds nothing',
-      ).toHaveCount(0);
+      await expect(sheet(house).locator('hp-player, hp-tv-remote'), 'a closed sheet holds nothing').toHaveCount(0);
     }
   });
 
-  test('the sheet says for how long it played, and its Week tab asks for a week', async ({house}) => {
+  test("the player's transport: shuffle, previous, pause, next and repeat each send their service", async ({house}) => {
     await openMedia(house);
     await itemOf(house, SPEAKER_KEY).locator('button.tap').click();
-    await expect(sheet(house).locator('hp-range-tabs [role="tab"]')).toHaveText(['Day', 'Week', 'Month']);
-    await expect(sheet(house).locator('hp-range-tabs [aria-selected="true"]')).toHaveText('Day');
-    await expect(sheet(house).locator('.inner').first().locator('hp-chart .apexcharts-canvas')).toBeVisible();
-    await sheet(house).locator('hp-range-tabs [role="tab"]', {hasText: 'Week'}).click();
-    await expect(sheet(house).locator('hp-range-tabs [aria-selected="true"]')).toHaveText('Week');
-    await expect(sheet(house).locator('.inner').first().locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    const player = sheet(house).locator('hp-player');
+    await player.getByRole('button', {name: 'Shuffle'}).click();
+    await expectCall(
+      house,
+      /^media_player\.shuffle_set \{"entity_id":"media_player\.living_room_speaker","shuffle":true\}$/,
+    );
+    await expect(player.getByRole('button', {name: 'Shuffle'})).toHaveAttribute('aria-pressed', 'true');
+    await player.getByRole('button', {name: 'Previous track'}).click();
+    await expectCall(house, /^media_player\.media_previous_track /);
+    await player.getByRole('button', {name: 'Next track'}).click();
+    await expectCall(house, /^media_player\.media_next_track /);
+    await player.getByRole('button', {name: 'Repeat', exact: true}).click();
+    await expectCall(
+      house,
+      /^media_player\.repeat_set \{"entity_id":"media_player\.living_room_speaker","repeat":"all"\}$/,
+    );
+    await player.getByRole('button', {name: 'Pause', exact: true}).click();
+    await expectCall(house, /^media_player\.media_pause /);
+    await expect(player.getByRole('button', {name: 'Play', exact: true})).toBeVisible();
+    // a speaker that cannot group, alone in the house: no Group button, no switch, no Ungroup
+    await expect(player.getByRole('button', {name: /Group speakers|Switch to another speaker|Ungroup/})).toHaveCount(0);
+  });
+
+  test('a second speaker that can group: the switch opens its player, and the group menu joins it, then Ungroup takes it out', async ({
+    house,
+  }) => {
+    const GROUPING = 524288;
+    await house.register('media_player.office_speaker', {platform: 'cast', area_id: 'office'});
+    await house.setState('media_player.office_speaker', {
+      state: 'paused',
+      attributes: {friendly_name: 'Office speaker', volume_level: 0.55, supported_features: 1 | 4 | 16384 | GROUPING},
+    });
+    await house.setState(SPEAKER, {
+      attributes: {
+        friendly_name: 'Living room speaker',
+        media_title: 'Test tone',
+        media_artist: 'Nobody',
+        volume_level: 0.35,
+        supported_features: 16 | 32 | 4 | 1 | 16384 | GROUPING,
+      },
+    });
+    await openMedia(house);
+    await itemOf(house, SPEAKER_KEY).locator('button.tap').click();
+    const player = sheet(house).locator('hp-player');
+    await player.getByRole('button', {name: 'Group speakers'}).click();
+    await player.getByRole('menuitemcheckbox', {name: 'Office'}).click();
+    await expectCall(
+      house,
+      /^media_player\.join \{"entity_id":"media_player\.living_room_speaker","group_members":\["media_player\.office_speaker"\]\}$/,
+    );
+    // the group shows at once: the chip, the group's volume and Ungroup
+    await expect(player.locator('.chip')).toHaveText('Office');
+    await expect(player.getByRole('slider', {name: 'Group volume'})).toHaveAttribute('aria-valuenow', '45');
+    await player.getByRole('button', {name: 'Each speaker’s volume'}).click();
+    await expect(player.getByRole('slider', {name: 'Office volume'})).toBeVisible();
+    await player.getByRole('button', {name: 'Ungroup'}).click();
+    await expectCall(house, /^media_player\.unjoin \{"entity_id":\["media_player\.office_speaker"\]\}$/);
+    await expect(player.locator('.chip')).toHaveCount(0);
+    // the switch: the office speaker's player, in the same sheet
+    await player.getByRole('button', {name: 'Switch to another speaker'}).click();
+    await player.getByRole('menuitem', {name: 'Office'}).click();
+    await expect(sheet(house).getByRole('heading', {name: 'Office'})).toBeVisible();
+    await expect(sheet(house).getByRole('slider', {name: 'Office volume'})).toHaveAttribute('aria-valuenow', '55');
+  });
+
+  test("the remote: an app, an input, the pad's arrows, OK, Back and Home, and the volume's − and +", async ({
+    house,
+  }) => {
+    await openMedia(house);
+    await itemOf(house, 'media:tv').locator('button.tap').click();
+    const remote = sheet(house).locator('hp-tv-remote');
+    await expect(remote.getByRole('button', {name: 'Netflix'})).toHaveAttribute('aria-pressed', 'true');
+    await remote.getByRole('button', {name: 'YouTube'}).click();
+    await expectCall(
+      house,
+      /^media_player\.select_source \{"entity_id":"media_player\.living_room_tv","source":"YouTube"\}$/,
+    );
+    await expect(remote.getByRole('button', {name: 'YouTube'})).toHaveAttribute('aria-pressed', 'true');
+    await remote.getByRole('radio', {name: 'HDMI'}).click();
+    await expectCall(
+      house,
+      /^media_player\.select_source \{"entity_id":"media_player\.living_room_tv","source":"HDMI"\}$/,
+    );
+    for (const [name, key] of [
+      ['Up', 'KEY_UP'],
+      ['Down', 'KEY_DOWN'],
+      ['Left', 'KEY_LEFT'],
+      ['Right', 'KEY_RIGHT'],
+      ['OK', 'KEY_ENTER'],
+      ['Back', 'KEY_RETURN'],
+      ['Home', 'KEY_HOME'],
+    ] as const) {
+      await remote.getByRole('button', {name, exact: true}).click();
+      await expectCall(
+        house,
+        new RegExp(`^remote\\.send_command \\{"entity_id":"remote\\.living_room_tv","command":"${key}"\\}$`),
+      );
+    }
+    await remote.getByRole('button', {name: 'Volume up'}).click();
+    await expectCall(house, /^media_player\.volume_up /);
+    await remote.getByRole('button', {name: 'Volume down'}).click();
+    await expectCall(house, /^media_player\.volume_down /);
+    await remote.getByRole('button', {name: 'Mute', exact: true}).click();
+    await expectCall(house, /^media_player\.volume_mute /);
+  });
+
+  test('the remote of a television that is off: only the power is a control', async ({house}) => {
+    await house.setState(TV, {state: 'off'});
+    await openMedia(house);
+    await itemOf(house, 'media:tv').locator('button.tap').click();
+    const remote = sheet(house).locator('hp-tv-remote');
+    await expect(remote.getByRole('button', {name: 'Turn the TV on'})).toBeVisible();
+    // the rest is drawn, so nothing moves when it turns on, but inert: no tap, no focus, nothing a screen reader offers
+    for (const rest of await remote.locator('.rest').all()) await expect(rest).toHaveAttribute('inert', '');
   });
 
   test("a quick action on a tile stays on the tile: the television's power and the speaker's play open no sheet", async ({
@@ -153,7 +257,11 @@ test.describe('the tablet', () => {
     };
     expect(await serious()).toEqual([]);
     await itemOf(house, SPEAKER_KEY).locator('button.tap').click();
-    await expect(sheet(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await expect(sheet(house).locator('hp-player')).toBeVisible();
+    expect(await serious()).toEqual([]);
+    await sheet(house).locator('.close').click();
+    await itemOf(house, 'media:tv').locator('button.tap').click();
+    await expect(sheet(house).locator('hp-tv-remote')).toBeVisible();
     expect(await serious()).toEqual([]);
   });
 
@@ -601,24 +709,23 @@ test.describe('the phone', () => {
     await expect(page(house).locator('hp-speaker-pod, hp-media-tile')).toHaveCount(0);
   });
 
-  test("a tap on the television's card opens its sheet on a chart, and Escape closes it and gives the card its focus back", async ({
+  test("a tap on the television's card opens its remote, and Escape closes it and gives the card its focus back", async ({
     house,
   }) => {
     await tvCard(house).locator('button.tap').click();
     await expect(panel(house, 'Samsung TV')).toBeVisible();
-    await expect(sheet(house).locator('.inner').first().locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await expect(sheet(house).locator('hp-tv-remote')).toBeVisible();
     await expect(sheet(house).getByRole('button', {name: 'Turn the TV off'})).toBeVisible();
     await house.page.keyboard.press('Escape');
     await expect(panel(house, 'Samsung TV')).toBeHidden();
-    await expect(sheet(house).locator('hp-tv-box'), 'a closed sheet holds no box').toHaveCount(0);
+    await expect(sheet(house).locator('hp-tv-remote'), 'a closed sheet holds no remote').toHaveCount(0);
     await expect(tvCard(house).locator('button.tap')).toBeFocused();
   });
 
-  test("a speaker's card opens its sheet on a chart, Enter as well as a tap, and the pod follows", async ({house}) => {
+  test("a speaker's card opens its player, Enter as well as a tap", async ({house}) => {
     await card(house).locator('button.tap').press('Enter');
     await expect(panel(house, 'Living room')).toBeVisible();
-    await expect(sheet(house).locator('.inner').first().locator('hp-chart .apexcharts-canvas')).toBeVisible();
-    await expect(sheet(house).locator('hp-speaker-pod')).toHaveCount(1);
+    await expect(sheet(house).locator('hp-player')).toHaveCount(1);
   });
 
   test("the card's play button and the television's power button are the tinted round buttons of the Media hue, 44 px or more, and keep their names", async ({
@@ -667,16 +774,16 @@ test.describe('the phone', () => {
     await expect(house.root().getByRole('dialog'), 'a key on the volume opens nothing').toHaveCount(0);
   });
 
-  test('the slider is named for the volume, and the tap says it opens the history', async ({house}) => {
+  test('the slider is named for the volume, and the tap says it opens the controls', async ({house}) => {
     await expect(slider(house)).toHaveAccessibleName('Living room volume');
     await expect(card(house).getByRole('button', {name: 'Living room, Playing'})).toHaveAccessibleDescription(
-      'Opens the history',
+      'Opens the controls',
     );
   });
 
   test('the sheet over the cards has no serious or critical accessibility finding', async ({house}) => {
     await card(house).locator('button.tap').click();
-    await expect(sheet(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await expect(sheet(house).locator('hp-player')).toBeVisible();
     const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
     expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
   });
@@ -774,25 +881,24 @@ test.describe('the phone, with the players as small tiles', () => {
   const tvTile = (house: House) => tile(house, 'media:tv');
   const panel = (house: House, name: string) => house.root().getByRole('dialog', {name});
 
-  test("a tap on the television's tile opens its sheet on a chart, and Escape closes it and gives the tile its focus back", async ({
+  test("a tap on the television's tile opens its remote, and Escape closes it and gives the tile its focus back", async ({
     house,
   }) => {
     await tvTile(house).getByRole('button', {name: 'Samsung TV, On'}).click();
     await expect(panel(house, 'Samsung TV')).toBeVisible();
-    await expect(sheet(house).locator('.inner').first().locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await expect(sheet(house).locator('hp-tv-remote')).toBeVisible();
     await expect(sheet(house).getByRole('button', {name: 'Turn the TV off'})).toBeVisible();
     await house.page.keyboard.press('Escape');
     await expect(panel(house, 'Samsung TV')).toBeHidden();
     await expect(tvTile(house).getByRole('button', {name: /Samsung TV/})).toBeFocused();
   });
 
-  test("a speaker's tile opens its sheet on a chart, Enter as well as a tap", async ({house}) => {
+  test("a speaker's tile opens its player, Enter as well as a tap", async ({house}) => {
     await speakerTile(house)
       .getByRole('button', {name: /Living room/})
       .press('Enter');
     await expect(panel(house, 'Living room')).toBeVisible();
-    await expect(sheet(house).locator('.inner').first().locator('hp-chart .apexcharts-canvas')).toBeVisible();
-    await expect(sheet(house).locator('hp-speaker-pod')).toHaveCount(1);
+    await expect(sheet(house).locator('hp-player')).toHaveCount(1);
   });
 
   test("the tile's power and play buttons are the tinted round buttons of the Media hue, 44 px, and keep their names", async ({
