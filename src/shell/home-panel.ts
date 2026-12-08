@@ -33,6 +33,7 @@ import {StoreController} from '../ui/controllers/store-controller.ts';
 import {DragReorderController} from '../ui/controllers/drag-reorder.ts';
 import {SystemDataController} from '../ui/controllers/system-data.ts';
 import {LookController} from './look-controller.ts';
+import {RepairsWatch} from './repairs-watch.ts';
 import {sheetsDrawn} from '../ui/controllers/focus-containment.ts';
 import {
   apiContext,
@@ -41,6 +42,7 @@ import {
   doorViewContext,
   forecastContext,
   hourlyForecastContext,
+  repairsContext,
   layoutOwnerContext,
   optimisticContext,
   settingsContext,
@@ -415,6 +417,8 @@ export class HomePanel extends LitElement {
   private readonly forecast: ContextProvider<typeof forecastContext>;
   /** The hourly one, for the Weather dashboard's hero. */
   private readonly hourly: ContextProvider<typeof hourlyForecastContext>;
+  /** The repairs Home Assistant has waiting, one subscription for the whole panel, an admin's only (spec 49, ADR 0070). */
+  private readonly repairs: ContextProvider<typeof repairsContext>;
   /** The element the sheet over the page grew out of, which the sheet host measures as it opens (spec 43). */
   private readonly sheetOrigin: ContextProvider<typeof sheetOriginContext>;
   /** Whether a sensor may be asked about (spec 36): replaced only when Ask is switched on or off, or the excluded list changes, so the buttons below are not drawn again for nothing. */
@@ -790,6 +794,8 @@ export class HomePanel extends LitElement {
     new ContextProvider(this, {context: optimisticContext, initialValue: this.optimistic});
     this.forecast = new ContextProvider(this, {context: forecastContext, initialValue: []});
     this.hourly = new ContextProvider(this, {context: hourlyForecastContext, initialValue: []});
+    this.repairs = new ContextProvider(this, {context: repairsContext, initialValue: null});
+    new RepairsWatch(this, this.api, this.store, this.repairs);
     this.sheetOrigin = new ContextProvider(this, {context: sheetOriginContext, initialValue: undefined});
     this.askAvailability = new ContextProvider(this, {context: askContext, initialValue: NO_ASK});
     this.editOwner = 'house';

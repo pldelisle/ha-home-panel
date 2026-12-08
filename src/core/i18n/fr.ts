@@ -1775,6 +1775,21 @@ export const fr: Record<MessageKey, string> = {
   'live.securityAct': 'Bilan de sécurité : à traiter',
   'live.securityLine': "L'analyse des journaux de la nuit a relevé quelque chose.",
   'live.securityClear': 'Bilan de sécurité sans anomalie',
+  // la santé de Home Assistant dans les vérifications (spec 49, Entretien) : réparations, mises à jour à installer et sauvegarde automatique, pour un administrateur
+  'live.upkeep.repairs': '{n, plural, one {# réparation} other {# réparations}} en attente',
+  'live.upkeep.repairsLine':
+    '{kind, select, now {Signalée à l’instant} minutes {En attente depuis {n} min} hours {En attente depuis {n} h} other {En attente depuis le {date}}}',
+  'live.upkeep.repairsUndated': 'Dans Paramètres, Réparations',
+  'live.upkeep.updates': '{n, plural, one {# mise à jour} other {# mises à jour}} à installer',
+  'live.upkeep.updateLine': '{title} {version}',
+  'live.upkeep.more': '{n} de plus',
+  'live.upkeep.updatesClear': 'Home Assistant à jour',
+  'live.upkeep.backupOverdue': 'Sauvegarde en retard',
+  'live.upkeep.backupFailed': 'Dernière sauvegarde échouée',
+  'live.upkeep.backupLast':
+    '{kind, select, now {Dernière sauvegarde réussie à l’instant} minutes {Dernière sauvegarde réussie il y a {n} min} hours {Dernière sauvegarde réussie il y a {n} h} other {Dernière sauvegarde réussie le {date}}}',
+  'live.upkeep.backupNever': 'Aucune sauvegarde automatique réussie pour l’instant',
+  'live.upkeep.backupClear': 'Sauvegardes à jour',
   'live.check.health.internet': 'Internet',
   'live.check.health.dns': 'DNS',
   'live.check.health.network': 'Réseau',
@@ -2281,6 +2296,9 @@ export const fr: Record<MessageKey, string> = {
   'stack.days.every': 'Tous les jours',
   'stack.days.weekdays': 'En semaine',
   'stack.days.at': '{days} à {time}',
+  'stack.upkeep.label': 'Sauvegarde',
+  'stack.upkeep.overdue': 'En retard',
+  'stack.upkeep.failed': 'La dernière a échoué',
   'stack.energy.label': "Énergie aujourd'hui",
   'stack.energy.soFar': "jusqu'ici",
   'stack.energy.split': 'Chauffage {heat}\u202f% · eau {water}\u202f% · voiture {car}\u202f%',
@@ -2724,6 +2742,7 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.section.ask': 'Interroger',
   'houseSettings.section.climate_station': 'Station climatologique',
   'houseSettings.section.review': 'Bilan',
+  'houseSettings.section.upkeep': 'Home Assistant',
   'houseSettings.group.weather': 'Météo',
   'houseSettings.group.sun': 'Soleil',
   'houseSettings.group.energy': 'Énergie',
@@ -2974,6 +2993,18 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.review.tariff.fixed_per_month.label': 'Fixe par mois',
   'houseSettings.review.tariff.fixed_per_month.help':
     'Un montant facturé une fois par mois; un mois en cours en compte sa part. Sans valeur, aucun.',
+  'houseSettings.upkeep.enabled.label': 'Santé de Home Assistant',
+  'houseSettings.upkeep.enabled.help':
+    'Pour les administrateurs\u00a0: réparations en attente, mises à jour à installer et sauvegarde en retard dans les vérifications. Activé par défaut.',
+  'houseSettings.upkeep.backup_overdue_days.label': 'Sauvegarde en retard après',
+  'houseSettings.upkeep.backup_overdue_days.help':
+    'Jours sans sauvegarde automatique réussie. Un nombre entier de 1 à 60\u00a0; 7 par défaut.',
+  'houseSettings.upkeep.update_platforms.label': 'Logiciels de Home Assistant',
+  'houseSettings.upkeep.update_platforms.help':
+    'Les intégrations dont les mises à jour comptent\u00a0: hassio (Home Assistant, ses applications), marketplace et hacs. Le micrologiciel d’un appareil ne compte jamais.',
+  'houseSettings.upkeep.update_platforms.item.label': 'Intégration',
+  'houseSettings.upkeep.update_platforms.item.help':
+    'L’intégration dont les mises à jour sont celles de Home Assistant, comme hassio.',
   'houseSettings.pins.label': 'Capteurs épinglés',
   'houseSettings.pins.help':
     "Des capteurs épinglés comme tuiles de chiffres sur Accueil ou dans une pièce. Sans valeur, aucun n'est épinglé.",

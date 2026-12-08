@@ -23,6 +23,7 @@ import type {ForecastDay} from '../../providers/weather-source.ts';
 import type {FlowRow} from '../../providers/power-history.ts';
 import type {IconName} from '../../ui/icons.ts';
 import type {StackInputs} from './inputs.ts';
+import {backupLate} from '../../providers/upkeep.ts';
 import {inHours, reminderLeft, type Tone} from './rotation.ts';
 
 /** Where a tap on a card leads: a tab, a sheet (with what it is about), or a sensor's history. */
@@ -112,6 +113,8 @@ const MOVED_MINUTES = 30;
 const AGENDA_HOURS = [6, 11] as const;
 const TOMORROW_HOURS = [17, 24] as const;
 const ENERGY_HOURS = [8, 21] as const;
+/** The hours the backup card shows in: the day, never at night (spec 49). */
+const BACKUP_HOURS = [8, 21] as const;
 const WHO_FILLER_HOURS = [7, 22] as const;
 /** The network updates filler shows in the evening only: 18:00 to 22:00 (the hour is `inHours`' half-open one). One constant, so a harness clock that moves into the evening is a change here, not a surprise in a baseline. */
 export const FIRMWARE_HOURS = [18, 22] as const;
@@ -741,6 +744,28 @@ export const chargingOvernight: StackRule = {
   },
 };
 
+/** Home Assistant's automatic backup overdue or failed, for an admin: a quiet card in the day, no tone, no destination (spec 49). */
+export const upkeepBackupCard: StackRule = {
+  key: 'upkeepBackup',
+  run: ({upkeep, now}, {t, fmt}) => {
+    if (!upkeep?.backup || !inHours(fmt.hourNow(now), ...BACKUP_HOURS)) return [];
+    const late = backupLate(upkeep.backup, now, upkeep.overdueDays);
+    if (late === null) return [];
+    const {lastSuccess} = upkeep.backup;
+    return [
+      card({
+        key: 'upkeepBackup',
+        icon: 'clock',
+        label: t('stack.upkeep.label'),
+        color: WARN,
+        body: [mid(t(late === 'failed' ? 'stack.upkeep.failed' : 'stack.upkeep.overdue'))],
+        foot:
+          lastSuccess === null ? t('live.upkeep.backupNever') : t('live.upkeep.backupLast', fmt.ago(lastSuccess, now)),
+      }),
+    ];
+  },
+};
+
 export const energyToday: StackRule = {
   key: 'energy',
   run: ({history, now}, {t, fmt}) => {
@@ -835,6 +860,7 @@ export const RULES: readonly StackRule[] = [
   poorAir,
   tomorrow,
   chargingOvernight,
+  upkeepBackupCard,
   energyToday,
   firmwareWaiting,
   whoFiller,

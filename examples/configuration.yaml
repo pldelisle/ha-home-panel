@@ -180,6 +180,11 @@ panel_custom:
       #   figures:
       #     - {name: Shower runs, statistic: sensor.shower_flow, how: runs, threshold: 2, gap_minutes: 10, icon: drop}
       #   summary: {entity: ai_task.local_model, instructions: Mention the car first.}
+      # Home Assistant's own health in the Status checks, for an admin (see the README): repairs waiting, updates to install and a backup overdue
+      # upkeep:
+      #   enabled: true # false: none of it in the Status checks
+      #   backup_overdue_days: 7 # a backup older than this is overdue (1 to 60)
+      #   update_platforms: [hassio, marketplace, hacs] # the integrations whose updates are Home Assistant's own; a device's firmware never counts
       # the idle clock's smart stack: one card beside the clock that changes with the moment (see the README)
       idle_stack:
         enabled: true # false keeps the clock alone

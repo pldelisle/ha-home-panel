@@ -707,6 +707,50 @@ b.add('sensor.network_dhcp', 46, {
   ],
 });
 
+// Home Assistant's own health (spec 49): the backup integration's four sensors and three updates of its own software, all healthy; the UniFi gateway's firmware above is `on` and must not count.
+// The rows are the integrations' own shape: `platform: 'backup'` with a `translation_key` for each sensor, and `platform: 'hassio'` or `'marketplace'` for the updates.
+const BACKUP = {id: 'ha_backup', name: 'Backup'};
+const backup = translation_key => ({platform: 'backup', device_id: 'ha_backup', translation_key});
+b.add(
+  'sensor.backup_backup_manager_state',
+  'idle',
+  {device_class: 'enum', friendly_name: 'Backup Backup Manager state'},
+  backup('backup_manager_state'),
+  BACKUP,
+);
+b.add(
+  'sensor.backup_last_successful_automatic_backup',
+  fromNow(-20 * 3600e3),
+  {device_class: 'timestamp', friendly_name: 'Backup Last successful automatic backup'},
+  backup('last_successful_automatic_backup'),
+);
+b.add(
+  'sensor.backup_last_attempted_automatic_backup',
+  fromNow(-20 * 3600e3),
+  {device_class: 'timestamp', friendly_name: 'Backup Last attempted automatic backup'},
+  backup('last_attempted_automatic_backup'),
+);
+b.add(
+  'sensor.backup_next_scheduled_automatic_backup',
+  nextAt(4, 45),
+  {device_class: 'timestamp', friendly_name: 'Backup Next scheduled automatic backup'},
+  backup('next_scheduled_automatic_backup'),
+);
+const own = (platform, title, installed, latest) => [
+  {
+    title,
+    installed_version: installed,
+    latest_version: latest,
+    skipped_version: null,
+    in_progress: false,
+    friendly_name: `${title} Update`,
+  },
+  {platform},
+];
+b.add('update.home_assistant_core_update', 'off', ...own('hassio', 'Home Assistant Core', '2026.12.0', '2026.12.0'));
+b.add('update.studio_code_server_update', 'off', ...own('hassio', 'Studio Code Server', '6.0.1', '6.0.1'));
+b.add('update.home_panel_update', 'off', ...own('marketplace', 'Home panel', '3.3.1', '3.3.1'));
+
 export const {states, entities, devices} = b.data;
 export {areas};
 export const {config, user, users, services} = bare;
@@ -788,4 +832,19 @@ export const automations = [
     },
   },
 ];
-export const house = {states, entities, devices, areas, automations, calendars, todos, config, user, users, services};
+/** The repairs Home Assistant has waiting (`repairs/list_issues`, spec 49): none in a healthy house. */
+export const repairs = [];
+export const house = {
+  states,
+  entities,
+  devices,
+  areas,
+  automations,
+  calendars,
+  todos,
+  repairs,
+  config,
+  user,
+  users,
+  services,
+};

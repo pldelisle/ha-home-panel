@@ -26,6 +26,7 @@ export const SECTION_IDS = [
   'ask',
   'climate_station',
   'review',
+  'upkeep',
 ] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 
@@ -359,6 +360,10 @@ export const FIELDS: readonly Field[] = [
   ]),
   entity('review.summary.entity', 'review', ['ai_task']),
   text('review.summary.instructions', 'review'),
+  // Home Assistant's own health (spec 49): whether it shows, the days a backup may go without a success, and the integrations whose updates are Home Assistant's own
+  yesno('upkeep.enabled', 'upkeep'),
+  descriptor('upkeep.backup_overdue_days', 'upkeep', {kind: 'number', min: 1, max: 60, step: 1}),
+  listOf('upkeep.update_platforms', 'upkeep', text('upkeep.update_platforms[]', 'upkeep')),
 ];
 
 /** The descriptors of a list's element: the one of a value, or those of a block's keys. */
