@@ -620,9 +620,9 @@ export async function panelSettled(house: House) {
 
 /**
  * Navigates the page the fixture opened to the harness's kit page (`?kit=<name>`, kit.mjs) over the bare house, keeping its language and admin flag.
- * It first waits for the network to be quiet: the fixture's page has fired `load` while its modules and lazy chunks are still arriving, and WebKit
- * (Playwright's, on the arm runner) sometimes never commits a navigation made in the middle of that, so the `goto` waited out its 30 seconds
- * (2 to 3 tests in a hundred of the kit specs). A person does not leave a page that is still opening.
+ * It first waits for the network to be quiet: the fixture's page has fired `load` while its modules and lazy chunks are still arriving, and a navigation
+ * made in the middle of that sometimes never finished in Playwright's WebKit (its requests for the new page's modules stayed pending): the `goto` waited
+ * out its 30 seconds in 2 or 3 tests of a hundred in the kit specs, and in none of 810 once it waits. A person does not leave a page that is still opening.
  */
 export async function gotoKit(house: House, kit: string): Promise<void> {
   await house.page.waitForLoadState('networkidle');

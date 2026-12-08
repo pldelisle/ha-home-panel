@@ -523,7 +523,8 @@ test.describe('beside Home Assistant’s sidebar', () => {
         tabletOnly();
         await offset(house, 256);
         await edit(house);
-        await columnMeasured(house);
+        // the icons' column has one width; the named one is measured
+        if (dock === 'side-labels') await columnMeasured(house);
         const p = await box(house, '#rail');
         expect(p.left).toBe(276);
         const bar = await box(house, '.editbar');

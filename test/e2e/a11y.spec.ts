@@ -130,8 +130,8 @@ const everyTab = async (house: House) => {
 
 // the modules, and each submenu inside the popup (a submenu is not a dialog of its own: Escape goes back to the modules); This screen is a tablet's, People an admin's (spec 41, D17)
 const settingsPopup = async (house: House) => {
-  // up to six scans of the popup in one test, four to five seconds each in WebKit on a loaded runner: 25 of the 30 seconds on a tablet, and a timeout whenever a runner was a little slower
-  slowerInWebKit(2, 'six axe scans of the popup, 25 seconds on a tablet where Chromium takes under ten');
+  // up to six axe scans of the popup in one test: 25 to 31 seconds on a tablet in WebKit on the arm runner, so a runner a little slower than the others ran out of the 30
+  slowerInWebKit(2, 'six axe scans of the popup, 25 to 31 seconds on a tablet');
   await openSettings(house);
   const people = (await popup(house).locator('[data-open="people"]').count()) > 0;
   const submenus = [
