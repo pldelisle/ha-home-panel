@@ -55,6 +55,12 @@
   min-width: 0;
   width: 100%;
 }
+/* spec 50: a hold on a dock button opens its menu, so the iPad's own callout, magnifier and selection of the button's name must not start before the half second */
+.rtabs .rtab {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
 .rtab svg {
   display: block;
   flex: none;

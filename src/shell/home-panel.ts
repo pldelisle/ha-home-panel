@@ -55,6 +55,9 @@ import {OverlayStore} from '../ui/overlay-store.ts';
 import {ico} from '../ui/icons.ts';
 import {isMenuKey, KEY_MENU_MS} from '../ui/controllers/ask-about-press.ts';
 import {HOLD_SLOP, PressHold} from '../ui/controllers/press-hold.ts';
+import {DockHold} from './dock-hold.ts';
+import type {DockMenu} from './dock-menu.ts';
+import type {DockAction} from '../ui/feature.ts';
 import {SectionSwipe} from '../ui/controllers/section-swipe.ts';
 import {swipeTarget, type SwipeDirection} from '../ui/swipe.ts';
 import {
@@ -154,6 +157,7 @@ import './library-sheet.ts'; // defines <hp-library-sheet>
 import './custom-page.ts'; // defines <hp-custom-page>, a page of the house's own
 import './page-editor.ts'; // defines <hp-page-editor>
 import './page-menu.ts'; // defines <hp-page-menu>
+import './dock-menu.ts'; // defines <hp-dock-menu>
 import type {PageSaveEvent} from './page-editor.ts';
 import type {PageMenu, PageMenuPickEvent} from './page-menu.ts';
 import type {LibraryAddEvent} from './library-sheet.ts';
@@ -271,6 +275,7 @@ export class HomePanel extends LitElement {
     moreList: {state: true},
     epoch: {state: true},
     idleState: {state: true},
+    dockMenuFor: {state: true},
     asleep: {state: true},
     settingsOpen: {state: true},
     statusOpen: {state: true},
@@ -308,6 +313,7 @@ export class HomePanel extends LitElement {
   declare private epoch: number;
   /** The idle timer's state, drawn as `.app.idle`, the overlay's `hidden` and its `wake` class, and handed to <hp-idle-screen>. */
   declare private idleState: IdleState;
+  declare private dockMenuFor: string | null;
   /** How the screen is drawn while asleep, decided as it falls asleep and kept until it is awake again: This screen's While asleep, and black in the night window. */
   declare private asleep: Asleep;
   /** The settings popup behind the gear is open. */
@@ -751,6 +757,7 @@ export class HomePanel extends LitElement {
     this.moreList = false;
     this.epoch = 0;
     this.idleState = 'active';
+    this.dockMenuFor = null;
     this.asleep = 'clock';
     this.settingsOpen = false;
     this.statusOpen = false;
@@ -808,6 +815,11 @@ export class HomePanel extends LitElement {
     return this.appearance.value.dock !== 'bottom';
   }
 
+  /** Whether the dock's tablist lies vertically: the side dock (ADR 0048) and Material's tablet rail. */
+  private get railVertical(): boolean {
+    return this.sideDock || (!this.compact && !this.docked);
+  }
+
   /** Whether Home shows the rooms as cards: the dock on a screen that is not a phone. The phone and Material keep Home's Rooms row of chips; the phone's More page lists the rooms too. */
   private get roomCards(): boolean {
     return this.docked && !this.phone.matches;
@@ -851,6 +863,7 @@ export class HomePanel extends LitElement {
         ? tab
         : 'home';
     if (next !== this.selected) this.swiping = swiping;
+    this.dockMenu?.close();
     this.closeSheetsOver(this.ownView, next === this.ownView);
     this.selected = next;
     this.moreList = false;
@@ -1851,9 +1864,33 @@ export class HomePanel extends LitElement {
       ?.style.setProperty('--edithidden-h', height > 0 ? `${Math.ceil(height) + 8}px` : '0px');
   }
 
+  // A hold on a dock button (spec 50, ADR 0071): the page's dock actions, asked of its descriptor, in a menu at the button. The shell imports no feature: `FEATURES` is the registry.
+  private readonly dockHold = new DockHold(this, {
+    actionsOf: key => (isFeatureKey(key) ? (FEATURES.find(f => f.key === key)?.dockActions?.(this.env) ?? []) : []),
+    allowed: () => !this.editing && this.idleState === 'active' && this.sheets.shown === null && !this.looksOnly,
+    onHold: (button, actions) => this.openDockMenu(button, actions),
+  });
+
+  // the key of the button whose dock menu is open, for its `aria-expanded`
+  private get dockMenu(): DockMenu | null {
+    return this.renderRoot.querySelector('hp-dock-menu');
+  }
+
+  private openDockMenu(button: HTMLElement, actions: readonly DockAction[]): void {
+    const row = this.rows.find(r => r.key === button.dataset.tab);
+    this.dockMenuFor = button.dataset.tab ?? null;
+    this.dockMenu?.openFor(button, row ? rowName(row, this.store.t) : '', actions);
+  }
+
+  private readonly onDockMenuToggle = (e: Event): void => {
+    if (!(e as CustomEvent<{open: boolean}>).detail.open) this.dockMenuFor = null;
+  };
+
   // The dock's pointer: a finger on a button lifts it (not on its remove badge, whose tap is a click), and the edit state has a `dragging` while it is up.
   private readonly onDockDown = (e: PointerEvent): void => {
     this.dockMoved = false;
+    // outside edit mode a press on a button is the hold's (spec 50); the drag below is edit mode's
+    if (!this.dockEditing) return this.dockHold.onPointerDown(e);
     if (
       e
         .composedPath()
@@ -1866,7 +1903,14 @@ export class HomePanel extends LitElement {
     if (this.dockReorder.lifted !== null) this.edit.send('dragStart');
   };
 
+  // the tablist's pointer move: edit mode's drag, or outside it the hold's slop
+  private readonly onDockMove = (e: PointerEvent): void => {
+    if (this.dockEditing) this.dockReorder.onPointerMove(e);
+    else this.dockHold.onPointerMove(e);
+  };
+
   private readonly onDockUp = (e: PointerEvent): void => {
+    if (!this.dockEditing) this.dockHold.onPointerUp(e);
     const lifted = this.dockReorder.lifted !== null;
     this.dockReorder.onPointerUp(e);
     if (lifted) this.edit.send('drop');
@@ -1882,7 +1926,8 @@ export class HomePanel extends LitElement {
     handleEvent: (e: Event): void => {
       const dragged = this.dockMoved;
       this.dockMoved = false;
-      if (!this.dockEditing) return;
+      // the click after a completed hold goes no further (spec 50)
+      if (!this.dockEditing) return this.dockHold.onClickCapture.handleEvent(e);
       const path = e.composedPath();
       const tab = path.find((n): n is HTMLElement => n instanceof HTMLElement && n.matches('.rtab[data-tab]'));
       if (!tab) return;
@@ -1899,9 +1944,10 @@ export class HomePanel extends LitElement {
   // In edit mode the menu key, Shift+F10 and a right click on a custom page's button open its menu (Rename, Delete), as the badge at its corner does for a finger.
   // The key is answered on its `keydown` (`onDockKey`), not on the `contextmenu` that Chromium makes of it: WebKit makes none, so a menu that waited for one would never open there (#1000).
   private readonly onDockContext = (e: MouseEvent): void => {
-    if (!this.dockEditing) return;
     // the `contextmenu` that follows a menu key the dock has answered is that key's own: the menu is open already (`onKeyMenuEcho` keeps the browser's away)
-    if (this.keyMenuEcho()) return;
+    if (this.keyMenuEcho()) return this.dockEditing ? undefined : e.preventDefault();
+    // outside edit mode a right click opens the button's dock menu, where its page has one (spec 50); the browser's own menu stays on any other
+    if (!this.dockEditing) return this.dockHold.onContextMenu(e);
     const tab = e
       .composedPath()
       .find((n): n is HTMLElement => n instanceof HTMLElement && n.matches('.rtab[data-tab]'));
@@ -1926,6 +1972,11 @@ export class HomePanel extends LitElement {
 
   // The dock's keys: in edit mode an arrow key moves the focused button and Delete hides it, as the kit's drag lets Lights' tiles move; otherwise the tabs' keys (`onTabsKey`).
   private readonly onDockKey = (e: KeyboardEvent): void => {
+    // outside edit mode the menu key and Shift+F10 on a button with dock actions open its menu (spec 50); the arrows, Home, End, Enter and Space stay the tabs'
+    if (!this.dockEditing && this.dockHold.onKeyDown(e)) {
+      this.dockMenuKeyAt = Date.now();
+      return;
+    }
     if (this.dockEditing) {
       const tab = e
         .composedPath()
@@ -1952,6 +2003,7 @@ export class HomePanel extends LitElement {
   private onEditChange(state: EditState, before: EditState): void {
     const {t} = this.store;
     if (before === 'viewing') {
+      this.dockMenu?.close();
       this.editedView = this.viewId;
       // the edit bar starts on whose layout is shown: someone who is not an admin arranges for themselves alone (spec 41, D10)
       this.setEditOwner(this.store.isAdmin ? (this.editedPane?.ownerShown?.() ?? 'house') : 'person');
@@ -2242,6 +2294,9 @@ export class HomePanel extends LitElement {
   }
 
   protected override willUpdate(): void {
+    // a dock menu gives way to the idle screen and to a sheet (spec 50)
+    if (this.dockMenuFor !== null && (this.idleState !== 'active' || this.sheets.shown !== null))
+      this.dockMenu?.close();
     // the one guard (ADR 0052): the client refuses every command while the screen only looks
     this.api.lookOnly = this.looksOnly;
     // the sensitive kinds kept from a person who is not an admin when the house says so (spec 41, D16): a new generation, and the frame drawn anew from it
@@ -2420,6 +2475,11 @@ export class HomePanel extends LitElement {
       ></hp-library-sheet>
       ${this.pageDialogs()}
       <hp-page-menu data-modal-keep .side=${this.sideDock}></hp-page-menu>
+      <hp-dock-menu
+        data-modal-keep
+        .vertical=${this.railVertical}
+        @dock-menu-toggle=${this.onDockMenuToggle}
+      ></hp-dock-menu>
       ${
         this.askLoaded
           ? html`<hp-ask-sheet
@@ -2853,8 +2913,6 @@ export class HomePanel extends LitElement {
     const tab = this.customPage !== null ? pageKey(this.customPage) : this.section;
     const dock = this.docked;
     const editing = this.dockEditing;
-    // on the side the dock is a column: the tablist lies vertically (ADR 0048)
-    const side = this.sideDock;
     // The buttons in the dock's order: the rows (Home, then the rest as a drag has it), then the sections the house does not show or the dock hides, which stay in the page, hidden.
     const [home, ...rest] = this.rows;
     const arranged = [...(home ? [home] : []), ...this.dockReorder.arrange(rest, row => row.key)];
@@ -2888,14 +2946,14 @@ export class HomePanel extends LitElement {
         class="rtabs"
         role="tablist"
         aria-label=${t('nav.sections')}
-        aria-orientation=${side || (!this.compact && !dock) ? 'vertical' : 'horizontal'}
+        aria-orientation=${this.railVertical ? 'vertical' : 'horizontal'}
         ?data-arranging=${editing}
         ?data-unsettled=${!this.dockData.settled && !this.dockWaited}
         @focusin=${this.onDockFocus}
         @focusout=${this.onDockBlur}
         @keydown=${this.onDockKey}
         @pointerdown=${this.onDockDown}
-        @pointermove=${this.dockReorder.onPointerMove}
+        @pointermove=${this.onDockMove}
         @pointerup=${this.onDockUp}
         @pointercancel=${this.onDockUp}
         @click=${this.onDockClick}
@@ -2910,6 +2968,8 @@ export class HomePanel extends LitElement {
             const page = row.kind === 'page' ? row.page : null;
             const name = rowName(row, t);
             const alert = row.kind === 'feature' ? this.alerts[row.feature.key] : undefined;
+            // a button whose page has dock actions now says it has a menu (spec 50); in edit mode the dock is the arrangement's, and says its own hint
+            const quick = !editing && row.kind === 'feature' && this.answered && this.dockHold.hasActions(row.key);
             // the phone's dock draws the name under the icon, short where the long one does not fit; the whole name is still the accessible name
             const drawn = dock && this.compact ? rowShortName(row, t) : name;
             const label = alert ? `${name}, ${alert}` : drawn !== name ? name : undefined;
@@ -2926,7 +2986,9 @@ export class HomePanel extends LitElement {
               translate=${page ? 'no' : 'yes'}
               aria-selected=${tab === row.key}
               aria-controls=${page ? ifDefined(tab === row.key ? 'pane-page' : undefined) : `pane-${row.key}`}
-              aria-describedby=${ifDefined(unit ? (page ? 'dockhintpage' : 'dockhint') : undefined)}
+              aria-haspopup=${ifDefined(quick ? 'menu' : undefined)}
+              aria-expanded=${ifDefined(quick ? String(this.dockMenuFor === row.key) : undefined)}
+              aria-describedby=${ifDefined(unit ? (page ? 'dockhintpage' : 'dockhint') : quick ? 'dockquick' : undefined)}
               tabindex=${unit || stopKey === row.key ? 0 : -1}
               title=${ifDefined(dock ? name : undefined)}
               ?data-alert=${alert !== undefined}
@@ -2992,6 +3054,7 @@ export class HomePanel extends LitElement {
           ${ico('more', 24)}<span>${t('nav.more')}</span>
         </button>
       </div>
+      <span id="dockquick" hidden>${t('dock.holdHint')}</span>
       <span id="dockhint" hidden>${t('arrange.dock.hint')}</span>
       <span id="dockhintpage" hidden>${t('pages.dock.hint')}</span>
     </nav>`;
