@@ -140,6 +140,14 @@ export interface RoomPart {
    * as one wide block, and moves, removes and names it whole. Absent means every item stands alone.
    */
   units?(env: FeatureEnv, areaId: string, cls: LayoutClass): readonly (readonly string[])[];
+  /**
+   * Whether the part draws its own category headings (Security's Alarm, Locks, Cameras, Doors & motion): the room's page then draws no heading over its block (ADR 0075). Absent means the page heads it with the subject's title.
+   */
+  headed?: boolean;
+  /**
+   * The words at the end of a category's heading row in the room (ADR 0075), "1 of 5 on", for the room's items of one `slot` (null for the subject's block), or null for none. Absent means the subject's `reading`, if it has one.
+   */
+  summary?(env: FeatureEnv, areaId: string, slot: RoomSlot | null): string | null;
   /** Whether the room part shows; absent means it follows the tab's `available`. Devices draws its rooms before it has a tab (spec 31). */
   shown?(env: FeatureEnv): boolean;
   /** A short reading for the room's header ("21°", "45 %"), or null; Climate fills it, the Air ticket will. */

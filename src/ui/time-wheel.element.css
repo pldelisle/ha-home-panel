@@ -1,0 +1,75 @@
+/*
+ * <hp-time-wheel>'s look: five rows of 40 px seen at once, the middle one on a band of the control surface (`--ctl-bg`, as a list's rows), the others fading to the edges as iOS's picker does.
+ * Each column scrolls on its own and snaps a row to the band; padding of two rows above and below lets the first and the last row reach it. The chosen row is `--fg` and bold, the others `--fg2`.
+ * Under Reduce Motion a tap or a key moves a column at once; otherwise it glides.
+ */
+:host {
+  --row: 40px;
+  display: block;
+  min-width: 0;
+}
+.wheel {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  height: calc(var(--row) * 5);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+}
+.band {
+  position: absolute;
+  inset: calc(var(--row) * 2) 0 auto;
+  height: var(--row);
+  border-radius: var(--shape-control);
+  background: var(--ctl-bg);
+  box-shadow: var(--ctl-edge);
+  pointer-events: none;
+}
+.col {
+  position: relative;
+  width: 72px;
+  height: 100%;
+  padding: calc(var(--row) * 2) 0;
+  box-sizing: border-box;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  outline: none;
+}
+.col::-webkit-scrollbar {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .col {
+    scroll-behavior: smooth;
+  }
+}
+.it {
+  height: var(--row);
+  display: grid;
+  place-items: center;
+  scroll-snap-align: center;
+  font-size: calc(22px * var(--tx));
+  font-variant-numeric: tabular-nums;
+  color: var(--fg2);
+  cursor: pointer;
+  user-select: none;
+}
+.it[data-on] {
+  color: var(--fg);
+  font-weight: 600;
+}
+/* the column with the keyboard's focus rings the band's row it controls */
+.col:focus-visible .it[data-on] {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: -2px;
+  border-radius: var(--shape-control);
+}
+:host([disabled]) .wheel {
+  opacity: 0.4;
+}
+:host([disabled]) .col {
+  overflow: hidden;
+}

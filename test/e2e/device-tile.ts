@@ -1,6 +1,6 @@
 // The device tile's kit page (kit.mjs) as a spec sees it: open it over the made-up house, find a tile, read what the tiles said.
 import type {Locator} from '@playwright/test';
-import {expect, type House} from './fixtures';
+import {expect, gotoKit, type House} from './fixtures';
 
 /** one thing a tile said to the kit page: a tap, a level moving (`input`) or a level a hand ended on (`change`), or the owner's own control pressed */
 export type KitEvent = {type: string; id?: string; level?: number; label?: string};
@@ -8,10 +8,7 @@ export type KitEvent = {type: string; id?: string; level?: number; label?: strin
 /** Loads the harness with the kit page over the panel, and waits until the object set has arrived and every tile has drawn it. */
 export async function openKit(house: House): Promise<Locator> {
   // the page the fixture loaded (its language, its admin flag), with the bare house and the kit page
-  const url = new URL(house.page.url());
-  url.searchParams.set('house', 'bare');
-  url.searchParams.set('kit', '1');
-  await house.page.goto(url.pathname + url.search);
+  await gotoKit(house, '1');
   const kit = house.root().locator('#kit');
   await expect(kit).toBeVisible();
   // the drawings are one lazy chunk: every tile of the objects section shows its drawing

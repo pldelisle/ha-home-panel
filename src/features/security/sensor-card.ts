@@ -21,15 +21,19 @@ import {forShadow} from '../../ui/styles/host.ts';
 export class SensorCard extends LitElement {
   static override properties = {
     view: {attribute: false},
+    plain: {type: Boolean, reflect: true},
   };
   /** The model's sensors: the title, the doors' line and the rows. The pane places the card only when there is a sensor (`hidden`): the card does not test it again. */
   declare view: SecurityViewModel['sensors'] | undefined;
+  /** A room view's section rather than a card: no box, the title line a heading row on the background, the tiles under it (the room's category headings, ADR 0075). */
+  declare plain: boolean;
 
   // The element's own rules, the card's chrome as the host's and what only its tree has, are in sensor-card.element.css.
   static override styles = [common, glass, unsafeCSS(forShadow(cardOwn))];
 
   constructor() {
     super();
+    this.plain = false;
     // `glass` and `compact` come from the shell as host attributes the element's rules test
     new AppearanceConsumer(this);
     new AskAboutPress(this, e => this.askTarget(e));
@@ -49,10 +53,11 @@ export class SensorCard extends LitElement {
     if (!view) return nothing;
     const {line} = view;
     // the box is an inner element: the glass's lens is looked up from the root the rule's element is in, and a host is in the pane's
-    return html`<div class="sencard hp-glass">
+    // plain, the title is a heading of the room view, which names its sections with `h3` under the room's `h1` and the page's `h2`
+    const title = this.plain ? html`<h3 class="lbl">${view.title}</h3>` : html`<span class="lbl">${view.title}</span>`;
+    return html`<div class=${this.plain ? 'sencard' : 'sencard hp-glass'}>
         <div class="top">
-          <span class="lbl">${view.title}</span
-          ><span class="right"
+          ${title}<span class="right"
             >${line ? (line.warn ? html`<b class="warn">${line.text}</b>` : line.text) : nothing}</span
           >
         </div>
@@ -64,7 +69,7 @@ export class SensorCard extends LitElement {
           )}
         </div>
       </div>
-      ${lens}`;
+      ${this.plain ? nothing : lens}`;
   }
 
   // a sensor that is off the air says Offline and wears no wash; the tile is a button (`acts`), named by its name and its word, and its kind line says the rest

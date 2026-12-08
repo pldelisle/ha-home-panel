@@ -8,6 +8,7 @@ import {fullHouse, houseOf, NOW, storeOf} from '../features/media/support.ts';
 import {
   carEntityIds,
   departureSchedule,
+  departureTimes,
   findCar,
   fordChargeEnd,
   readCar,
@@ -542,5 +543,34 @@ describe('fordChargeEnd', () => {
     expect(fordChargeEnd([{minutes: 90}], T)).toBe(T + 90 * 60_000);
     expect(fordChargeEnd([{at: T - 1000}], T)).toBeNull();
     expect(fordChargeEnd([], T)).toBeNull();
+  });
+});
+
+describe('departureTimes', () => {
+  const statesWith = (schedule: unknown) => ({
+    'sensor.fordpass_test_departureschedules': entity('sensor.fordpass_test_departureschedules', 'ok', {schedule}),
+  });
+
+  test('the days that leave at the same time are one time; the times run earliest first and each one’s days Monday first', () => {
+    expect(
+      departureTimes(
+        statesWith({
+          thursday: {timeOfDay: {hours: 12, minutes: 0}},
+          friday: {timeOfDay: {hours: 7, minutes: 15}},
+          monday: {timeOfDay: {hours: 7, minutes: 15}},
+        }),
+        ref,
+      ),
+    ).toEqual([
+      {hours: 7, minutes: 15, days: ['monday', 'friday']},
+      {hours: 12, minutes: 0, days: ['thursday']},
+    ]);
+  });
+
+  test('none when Ford saved none, or something that is not a schedule; a day with no time is midnight', () => {
+    expect(departureTimes(statesWith({}), ref)).toEqual([]);
+    expect(departureTimes(statesWith('soon'), ref)).toEqual([]);
+    expect(departureTimes({}, ref)).toEqual([]);
+    expect(departureTimes(statesWith({sunday: {}}), ref)).toEqual([{hours: 0, minutes: 0, days: ['sunday']}]);
   });
 });

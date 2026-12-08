@@ -1,7 +1,7 @@
-// lightsCapsule: the lights capsule of a room card: how many of the area's lights are on, or that they are off, and nothing for an area with no lights.
+// lightsCapsule: the lights capsule of a room card: how many of the area's lights are on, or that they are off, and nothing for an area with no lights; lightsSummary: the same count, of how many, at the end of a room view's Lights heading.
 // The test house's kitchen has three lights (two on, the sink's off by the house's own states); literal states give the rest.
 import {describe, expect, test} from 'vitest';
-import {lightsCapsule} from '../../../../src/features/lights/room-capsule.ts';
+import {lightsCapsule, lightsSummary} from '../../../../src/features/lights/room-capsule.ts';
 import {lightAreas} from '../../../../src/providers/light-areas.ts';
 import {fullHouse, depsOf, readingOf} from '../media/support.ts';
 
@@ -43,5 +43,22 @@ describe('literal states', () => {
     const s = {'light.a': lamp('a', 'on'), 'light.b': lamp('b', 'on'), 'light.c': lamp('c', 'off')} as never;
     expect(lightsCapsule([area(['a', 'c'])], s, 'den', t)?.label).toBe('1 light on');
     expect(lightsCapsule([area(['a', 'c']), area(['b'])], s, 'den', t)?.label).toBe('2 lights on');
+  });
+});
+
+describe('the Lights heading of a room view', () => {
+  const lamp = (id: string, state: string) => ({entity_id: `light.${id}`, state, attributes: {}});
+  const area = (ids: string[]) => ({areaId: 'den', ids: ids.map(id => `light.${id}`)}) as (typeof tiles)[number];
+  const s = {'light.a': lamp('a', 'on'), 'light.b': lamp('b', 'off'), 'light.c': lamp('c', 'off')} as never;
+
+  test('says how many are on, of how many, counting a light in two tiles once', () => {
+    expect(lightsSummary([area(['a', 'b']), area(['a', 'c'])], s, 'den', depsOf(fullHouse, 'en').t)).toBe('1 of 3 on');
+    expect(lightsSummary([area(['a', 'b', 'c'])], s, 'den', depsOf(fullHouse, 'fr').t)).toBe('1 sur 3 allumée');
+  });
+
+  test('says all off when none is, and nothing for an area with no lights', () => {
+    const t = depsOf(fullHouse, 'en').t;
+    expect(lightsSummary([area(['b', 'c'])], s, 'den', t)).toBe('All off');
+    expect(lightsSummary([area(['b'])], s, 'attic', t)).toBeNull();
   });
 });

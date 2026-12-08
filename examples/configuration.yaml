@@ -50,6 +50,8 @@ panel_custom:
         water_heater_power: sensor.water_heater_power
         water_heater_temperature: sensor.water_heater_temperature
         water_heater_energy: sensor.water_heater_energy
+        # the switch that turns a water heater with no water_heater entity on and off (a load controller's); default: the one switch on its power sensor's device
+        water_heater_switch: switch.water_heater
         ev_charger_power: sensor.charger_power
         ev_charger_status: sensor.charger_status
         ev_charger_current: number.charger_max_current
