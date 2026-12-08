@@ -959,9 +959,41 @@ test.describe('the Home scenes row', () => {
     await house.clock.pauseAt((await house.page.evaluate(() => Date.now())) + 1000);
     const ran = await house.page.evaluate(() => new Date(Date.now() - 5 * 60_000).toISOString());
     await house.setState('scene.movie_night', {state: ran});
-    await expect(line(house, 'Movie night')).toHaveText('Last 5 min ago');
+    // Dinner ran two hours ago, so Movie night is the scene used last (spec 51)
+    await expect(line(house, 'Movie night')).toHaveText('Used last 5 min ago');
     await house.clock.fastForward(60_000);
-    await expect(line(house, 'Movie night')).toHaveText('Last 6 min ago');
+    await expect(line(house, 'Movie night')).toHaveText('Used last 6 min ago');
+  });
+
+  // spec 51: each tile shows the colours its lights took when it last ran, read from the recorder, and the scene used last is marked
+  test('a scene with lights shows a dot for each, and the later of two scenes is marked Used last', async ({house}) => {
+    const ran = await house.page.evaluate(() => new Date(Date.now() - 60 * 60_000).toISOString());
+    await house.setState('scene.dinner', {
+      attributes: {friendly_name: 'Dinner', entity_id: ['light.living_room_1', 'light.office_1']},
+    });
+    await house.setState('scene.movie_night', {state: ran});
+    await expect(tile(house, 'Dinner').locator('.look i.on')).toHaveCount(2);
+    await expect(tile(house, 'Movie night')).toHaveClass(/\blast\b/);
+    await expect(line(house, 'Movie night')).toHaveText('Used last 1 h ago');
+    await expect(tile(house, 'Dinner')).not.toHaveClass(/\blast\b/);
+    await expect(tile(house, 'Movie night').locator('.look')).toHaveCount(0);
+  });
+
+  test('a recorder that fails leaves no dots, and a tap still sends scene.turn_on alone', async ({house}) => {
+    await house.page.evaluate(() => window.house.failHistory(true));
+    await house.setState('scene.dinner', {
+      attributes: {friendly_name: 'Dinner', entity_id: ['light.living_room_1', 'light.office_1']},
+    });
+    await expect(line(house, 'Dinner')).toHaveText('Last 2 h ago');
+    await expect(tile(house, 'Dinner').locator('.look')).toHaveCount(0);
+    // the failed read is logged, as the other history controllers do, and the page goes on
+    await expect.poll(() => house.errors.length).toBeGreaterThan(0);
+    // every Scenes row of the panel (Home's, Lights' and Media's) asks, and each says so once
+    expect(house.errors.filter(e => !e.startsWith('home-panel scene look'))).toEqual([]);
+    house.errors.length = 0;
+    await tile(house, 'Dinner').click();
+    await expectCall(house, /^scene\.turn_on \{"entity_id":"scene\.dinner"\}$/);
+    expect(house.calls.filter(c => !c.startsWith('scene.turn_on'))).toEqual([]);
   });
 
   // The tripwire of the pane's test: the mode's state object is changed in place, which no store notices, so the row shows it only if

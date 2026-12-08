@@ -286,6 +286,8 @@ export const fr: Record<MessageKey, string> = {
   'media.last':
     "{kind, select, now {À l'instant} minutes {Il y a {n} min} hours {Il y a {n} h} other {Lancée le {date}}}",
   // the legacy panel wrote this French itself for a routine that is off (it never went through the layer, which says Éteint)
+  'media.usedLast':
+    "{kind, select, now {Utilisée à l'instant} minutes {Utilisée en dernier il y a {n} min} hours {Utilisée en dernier il y a {n} h} other {Utilisée en dernier le {date}}}",
   'media.modeIsOff': 'Désactivé',
   'media.chip.playing': '{count} en lecture',
   'media.roomScenes': 'Scènes, {name}',
@@ -2090,6 +2092,9 @@ export const fr: Record<MessageKey, string> = {
   // the Lights tab (#259); the strip's Adaptive Lighting lines and "now with", which the layer left in English, are new French
   'lights.lightsOn': '{n, plural, one {# lumière allumée} other {# lumières allumées}}',
   'lights.allOff': 'Tout éteindre',
+  'lights.key.backOn': 'Rallumer',
+  'lights.key.backOnLabel': '{n, plural, one {Rallumer # lumière} other {Rallumer # lumières}}',
+  'lights.key.backOn.done': '{n, plural, one {# lumière rallumée} other {# lumières rallumées}}',
   'lights.done': 'Fait',
   'lights.otherLights': 'Autres lumières',
   'lights.glance.on': '{n, plural, one {# allumée} other {# allumées}}',
@@ -2877,6 +2882,26 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.light_links.label': 'Lumières liées',
   'houseSettings.light_links.help':
     'Des paires de cartes de lumières qui bougent ensemble : un interrupteur ou une glissière agit sur les deux. Sans valeur, chaque carte bouge seule.',
+  'houseSettings.lights_key.bring_back.label': 'Rallumer ramène',
+  'houseSettings.lights_key.bring_back.help':
+    "Les lumières allumées quand la maison s'est éteinte la dernière fois, ou toujours celles ci-dessous.",
+  'houseSettings.lights_key.bring_back.option.last': "Les lumières d'avant",
+  'houseSettings.lights_key.bring_back.option.set': 'Toujours ces lumières',
+  'houseSettings.lights_key.lights.label': 'Lumières à rallumer',
+  'houseSettings.lights_key.lights.help':
+    "Utilisées quand la maison n'a pas de souvenir de la dernière soirée, ou toujours si choisi plus haut. Un groupe compte pour ses lumières.",
+  'houseSettings.lights_key.remember_hours.label': 'Se souvenir pendant',
+  'houseSettings.lights_key.remember_hours.help':
+    "Combien de temps après l'extinction Rallumer ramène encore les mêmes lumières.",
+  'houseSettings.lights_key.scenes.label': "Scène selon l'heure",
+  'houseSettings.lights_key.scenes.help':
+    "Facultatif. Pour les pièces sans Adaptive Lighting seulement : une scène avec une lumière gérée par Adaptive Lighting est ignorée. Choisissez une scène qu'aucune automatisation ne lance aussi.",
+  'houseSettings.lights_key.scenes.item.at.label': 'À partir de',
+  'houseSettings.lights_key.scenes.item.at.help':
+    "L'heure à laquelle la scène commence à servir, jusqu'à celle de la suivante. Après minuit, la dernière scène de la liste sert encore.",
+  'houseSettings.lights_key.scenes.item.scene.label': 'Scène',
+  'houseSettings.lights_key.scenes.item.scene.help':
+    'La scène que Rallumer lance pour les pièces sans Adaptive Lighting.',
   'houseSettings.devices.hide.label': 'Masquer',
   'houseSettings.devices.hide.help':
     "Des identifiants d'entités ou des motifs, comme fan.*, retirés de chaque pièce, d'Accueil, de Sécurité et de l'onglet Appareils. Sans valeur, rien n'est masqué.",
