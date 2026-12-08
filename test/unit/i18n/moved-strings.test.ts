@@ -397,6 +397,16 @@ describe.each([
     [
       'climate.chart.heating',
       'climate.chart.heatingTime',
+      // Climate at a glance (spec 48)
+      'climate.headline.comfortable',
+      'climate.headline.room',
+      'climate.opening.closed',
+      'climate.opening.open',
+      'climate.percent',
+      'climate.mark.humid',
+      'climate.mark.dry',
+      'climate.mark.battery',
+      'climate.tile.air',
       // the rooms' anomaly notes came after the move (spec 37)
       'climate.note.colder',
       'climate.note.warmer',
@@ -539,7 +549,25 @@ describe.each([
   ],
   ['people', 'people.', ['src/features/people/'], []],
   // the Morning brief's card (spec 34) is new words, not moved ones: the catalogs' own test covers their French
-  ['stack', 'stack.', ['src/features/stack/'], [], ['stack.brief']],
+  [
+    'stack',
+    'stack.',
+    ['src/features/stack/'],
+    [],
+    // the Morning brief's card, and the internet's three (spec 28, Home health 4), which came after the move
+    [
+      'stack.brief',
+      'stack.internetDown',
+      'stack.onBackupLine',
+      'stack.internetBack',
+      'stack.backAfter',
+      'stack.sinceAt',
+      // and Home health 5's two cards (the speed below the plan, the evening's waiting updates)
+      'stack.speedBelowPlan',
+      'stack.speedOfPlan',
+      'stack.firmwareWaiting',
+    ],
+  ],
   // the room card's capsules (spec 30, A6) and the Home sentence (spec 33, said by src/features/live/sentence.ts) are new words, not moved ones: the catalogs' own test covers their French
   [
     'home',

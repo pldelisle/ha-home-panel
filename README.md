@@ -132,6 +132,19 @@ Everything else is set in **House settings**, under the gear (admins only): name
 The options can also be written in YAML, as a `config:` block under the `panel_custom:` panel of a by-hand install; [examples/configuration.yaml](examples/configuration.yaml) lists every option with a comment, and the sections below use its names.
 The panel reads one source at a time: the options saved in House settings when there are some, else the YAML block. Under a YAML block, House settings shows it read-only with **Import and edit here**; its menu offers **Copy as YAML** and **Return to YAML** once the options are saved.
 On Energy and Climate a tile says in one line when yesterday stood out from its own month ("Used 3.1 kWh more than usual yesterday."): the water heater, the heating for a day that cold, the rest of the home, a room's temperature. The panel computes it from the recorder's statistics, no reading leaves the house, and a Hilo challenge day is never judged ([spec 37](docs/specs/37-anomaly-notes.md)); `anomaly_notes: false` turns the lines off.
+
+Climate also says what needs a look. The `comfort:` block sets what comfortable means in your house: the ends of the temperature (in your house's unit) and of the humidity, how many minutes a door or window may stay open while the heat runs, and the contacts never counted as an opening. Every key is optional ([spec 48](docs/specs/48-climate-at-a-glance.md)):
+
+```yaml
+comfort:
+  temperature_low: 19 # default 19 (66 in a house in °F)
+  temperature_high: 25 # default 25 (77 in °F)
+  humidity_low: 35 # percent; default 35
+  humidity_high: 60 # percent; default 60
+  open_minutes: 5 # 1 to 60; default 3, 5 or 10 by the outside temperature
+  ignore: [binary_sensor.bedroom_door] # never counted as an opening; default none
+```
+
 The house picture is also the wallpaper behind every pane under Liquid Glass, blurred and veiled; `wallpaper: none` keeps it on the weather card and takes it away from behind the panes. Settings has a Blur choice, Live, Light or Off, for a tablet that struggles with live blur.
 Under the greeting, Home says how the house is in a sentence, such as "All good. Car at 64%, doors closed, 2 lights on.", naming first what needs attention; `home_sentence: false` (or Home sentence, off, in House settings) turns it off, and the line under the greeting counts the items that need attention instead.
 On a tablet, the first touch of the morning (5:00 to noon) opens the Morning brief: today's weather, the temperatures, the car's charge, a Hilo challenge, the first events and the sunset, then what happened while you slept (each door's openings, who came or left, the car's finished charge, the water heater's heating, the lowest outside temperature). It shows once a morning per screen, closes by itself after 30 seconds, and a Morning brief card in the smart stack opens it again until noon; `morning_brief: {enabled: false}` turns it off and `sleep_from` moves the start of the night it tells ([spec 34](docs/specs/34-morning-brief.md)).
@@ -438,6 +451,10 @@ npm run test:visual:docker           # compares every tab with its screenshot ba
 npm run test:visual:update           # records new baselines, inside Docker
 npm run test:visual:container        # the same two, through Apple's `container` CLI (container system start)
 npm run test:visual:update:container
+npm run test:visual:webkit:docker    # the tabs matrix in WebKit, compared with its own baselines, inside Docker
+npm run test:visual:webkit:update    # records them, inside Docker
+npm run test:visual:webkit:container # the same two, through `container`
+npm run test:visual:webkit:update:container
 ```
 
 If `npm run format:check` still fails after one `npm run format`, run `npm run format` again: Prettier settles some chains on the second pass.
@@ -455,6 +472,7 @@ The test server listens on port 4173 unless `E2E_PORT` names another, so several
 `npm run test:visual` runs the screenshot project against the baselines in `test/e2e/__screenshots__/`, and only ever inside the Playwright image
 (Linux arm64, as in CI): compare with `test:visual:docker` or `test:visual:container` (Apple's `container`, after `container system start`), rewrite with
 `test:visual:update` or `test:visual:update:container`. Baselines are only ever regenerated through the Docker or container script, never on the bare host.
+The WebKit baselines are the tabs matrix only, live under `test/e2e/__screenshots__/webkit/`, and are recorded only in the image too (a Mac's own WebKit draws text differently); CI's `webkit` job compares them.
 The scripts build `dist/` on your machine and only run Playwright inside Linux, because Vite's native bundler is installed for your platform, not for Linux's.
 
 The three pictures at the top of this file (`docs/tablet-home.png`, `docs/phone-home.png`, `docs/tablet-climate-dark.png`) are taken from the made-up house by `npm run readme:shots`, which runs `test/e2e/readme-shots.spec.ts` inside the same Playwright image, so the fonts and the edges match the baselines. Run it after a release that changes how Home or Climate look, and commit the three files it rewrites.

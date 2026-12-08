@@ -6,6 +6,7 @@
 import type {StatisticRow} from '../../core/ha.ts';
 import type {Formatters} from '../../core/i18n/format.ts';
 import type {Registries} from '../../core/hass.ts';
+import {extremes} from '../../core/extremes.ts';
 import {areaOf} from '../../core/registry.ts';
 import type {RoomSpec} from '../../core/config.ts';
 import type {AirRoomInputs} from '../../providers/mila.ts';
@@ -155,12 +156,12 @@ export function reviewIndoor(
     return median([...hours.values()].map(values => mean(values)!));
   };
   const known = rooms.filter(room => room.known);
-  const byMedian = [...known].sort((a, b) => b.median! - a.median!);
+  const {highest, lowest} = extremes(known, room => room.median);
   return {
     rooms,
     median: each(temps.filter((_, i) => rooms[i].known)),
     humidity: each(humidities),
-    warmest: byMedian[0] ?? null,
-    coolest: byMedian.length > 1 ? byMedian[byMedian.length - 1] : null,
+    warmest: highest,
+    coolest: lowest,
   };
 }

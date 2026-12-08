@@ -251,6 +251,13 @@ export const FIELDS: readonly Field[] = [
   }),
   yesno('home_sentence', 'house'),
   yesno('anomaly_notes', 'house'),
+  // Climate's comfort ranges and open time (spec 48)
+  descriptor('comfort.temperature_low', 'house', {kind: 'number', unit: '°', step: 0.5}),
+  descriptor('comfort.temperature_high', 'house', {kind: 'number', unit: '°', step: 0.5}),
+  descriptor('comfort.humidity_low', 'house', {kind: 'number', unit: '%', min: 0, max: 100, step: 1}),
+  descriptor('comfort.humidity_high', 'house', {kind: 'number', unit: '%', min: 0, max: 100, step: 1}),
+  descriptor('comfort.open_minutes', 'house', {kind: 'number', unit: 'min', min: 1, max: 60, step: 1}),
+  entities('comfort.ignore', 'house', ['binary_sensor']),
   text('car.name', 'house'),
   descriptor('car.color', 'house', {kind: 'color'}),
   descriptor('car.battery_kwh', 'house', {kind: 'number', unit: 'kWh', min: 1, step: 1}),

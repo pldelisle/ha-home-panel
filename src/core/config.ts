@@ -128,6 +128,17 @@ const doorCamera = block({
   seconds: optional(number()),
 });
 
+// the comfort ranges and the open time of Climate's bar (spec 48): the ends of the comfortable temperature and humidity (the house's unit; left out, the unit's default),
+// the minutes a door may stay open while the heat runs (1 to 60; left out, by the season), and the contacts never counted as an opening
+const comfort = block({
+  temperature_low: optional(number()),
+  temperature_high: optional(number()),
+  humidity_low: optional(number()),
+  humidity_high: optional(number()),
+  open_minutes: optional(number()),
+  ignore: optional(oneOrList(pattern(string(), /^binary_sensor\./))),
+});
+
 /** When the Morning brief's sleep window starts the evening before, without `morning_brief.sleep_from`: 22:00. */
 export const DEFAULT_SLEEP_FROM = 22;
 
@@ -231,6 +242,8 @@ export const panelConfig = block({
   ask: optional(ask),
   // the door view (spec 32): a door sensor paired with the camera the Home card plays when it opens; one pairing or a list
   door_cameras: optional(oneOrList(doorCamera)),
+  // the comfort ranges and the open time (spec 48): Climate's headline and its opening pill
+  comfort: optional(comfort),
   // the device tiles (spec 31): entity ids or globs (`switch.*_led`) left out, and entity ids shown that the default rule leaves out
   devices: optional(
     block({
@@ -329,6 +342,15 @@ export interface ResolvedConfig {
   wallpaper: 'house' | 'none';
   /** The anomaly notes (spec 37): on unless `anomaly_notes: false`. */
   anomalyNotes: boolean;
+  /** Climate at a glance (spec 48): the comfort ranges' ends as written (null: the unit's default), the open time in minutes (null: by the season) and the contacts never counted as an opening. */
+  comfort: {
+    temperatureLow: number | null;
+    temperatureHigh: number | null;
+    humidityLow: number | null;
+    humidityHigh: number | null;
+    openMinutes: number | null;
+    ignore: string[];
+  };
   car: {name: string | null; color: string | null; battery_kwh: number | null};
   /** The `names:` block as written, or an empty record; the store's name resolver reads it. */
   names: Record<string, Record<string, string>>;
@@ -535,7 +557,7 @@ function findProblems(raw: Record<string, unknown>): ProblemAt[] {
         }),
       );
   });
-  problems.push(...doorCameraProblems(raw.door_cameras));
+  problems.push(...doorCameraProblems(raw.door_cameras), ...comfortProblems(raw.comfort));
   // a sleep window's start the pattern lets through that is no time of day (25:00, 7:60)
   const sleepFrom = isRecord(raw.morning_brief) ? raw.morning_brief.sleep_from : undefined;
   if (typeof sleepFrom === 'string' && TIME_OF_DAY.test(sleepFrom) && decimalHour(sleepFrom) === null)
@@ -566,6 +588,46 @@ function doorCameraProblems(written: unknown): ProblemAt[] {
     if (seen.has(door)) problems.push(problemAt(at(i, 'door'), 'config.doorCameraDuplicate', {got: door}));
     seen.add(door);
   });
+  return problems;
+}
+
+/** The longest open time `comfort.open_minutes` may ask for, in minutes. */
+export const OPEN_MINUTES = {min: 1, max: 60} as const;
+
+/**
+ * What the schema cannot say of the comfort block, each with the value in its message: a pair whose low is not under its high (the high is dropped, and the pair
+ * is the default pair), a humidity outside 0 to 100, and an open time outside 1 to 60 minutes.
+ */
+function comfortProblems(written: unknown): ProblemAt[] {
+  if (!isRecord(written)) return [];
+  const problems: ProblemAt[] = [];
+  const number = (key: string): number | null => (typeof written[key] === 'number' ? written[key] : null);
+  for (const [kind, limit] of [
+    ['temperature', null],
+    ['humidity', [0, 100]],
+  ] as const) {
+    const low = number(`${kind}_low`);
+    const high = number(`${kind}_high`);
+    for (const [key, value] of [
+      [`${kind}_low`, low],
+      [`${kind}_high`, high],
+    ] as const)
+      if (limit && value !== null && !(value >= limit[0] && value <= limit[1]))
+        problems.push(
+          problemAt(['comfort', key], 'config.comfortHumidity', {path: `comfort.${key}`, got: String(value)}),
+        );
+    if (low !== null && high !== null && !(low < high) && !(limit && (low < limit[0] || high > limit[1])))
+      problems.push(
+        problemAt(['comfort', `${kind}_high`], 'config.comfortPair', {
+          path: `comfort.${kind}_high`,
+          low: String(low),
+          high: String(high),
+        }),
+      );
+  }
+  const minutes = number('open_minutes');
+  if (minutes !== null && !(minutes >= OPEN_MINUTES.min && minutes <= OPEN_MINUTES.max))
+    problems.push(problemAt(['comfort', 'open_minutes'], 'config.comfortMinutes', {got: String(minutes)}));
   return problems;
 }
 
@@ -806,6 +868,14 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
     house: house && house.day ? house : null,
     wallpaper: cfg.wallpaper === 'none' ? 'none' : 'house',
     anomalyNotes: cfg.anomaly_notes !== false,
+    comfort: {
+      temperatureLow: cfg.comfort?.temperature_low ?? null,
+      temperatureHigh: cfg.comfort?.temperature_high ?? null,
+      humidityLow: cfg.comfort?.humidity_low ?? null,
+      humidityHigh: cfg.comfort?.humidity_high ?? null,
+      openMinutes: cfg.comfort?.open_minutes ?? null,
+      ignore: [...new Set(asList(cfg.comfort?.ignore))],
+    },
     // a name (or an id) to one name per language; the name resolver in the core reads it
     names: cfg.names ?? {},
     climateStation: climateStationOf(cfg.climate_station),

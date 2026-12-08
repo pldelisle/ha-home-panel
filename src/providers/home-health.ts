@@ -1,6 +1,6 @@
 // The home's health rules as Home Assistant sensors: four scope sensors (Internet, DNS, Pi-hole, UniFi), the issues sensor, the internet's sensors, the two
 // of DNS and the Wi-Fi's (the airtime and the retries of each access point, the devices with a weak signal, the people on the VPN and the DHCP pools' use) of the bridge package (`examples/packages/home-health.yaml`), read into `HealthInputs`; and the pure rules that read them,
-// `internetState`, `activeLine` and `apLoad` (which joins an access point to the bridge's rows), here (not in the Network feature) because the header and the smart stack need the first two too and may not import a feature (the two-adapters rule).
+// `internetState`, `activeLine`, `apLoad` (which joins an access point to the bridge's rows) and `internetOutages` (the spans the Internet scope sat at Problem, from its state history), here (not in the Network feature) because the header and the smart stack need them too and may not import a feature (the two-adapters rule).
 // The package fixes the default ids; the config's `entities:` may rename them.
 // Pattern: an anti-corruption layer (Evans) over Prometheus's vector shape, parsed once with superstruct at the boundary (ADR 0015: parse, don't validate:
 // a row that does not parse is dropped, `NaN` and `±Inf` are no number); a scope or an issue the panel has no word for is dropped here, so nothing downstream can show it.
@@ -10,6 +10,7 @@ import {array, is, number, record, string, tuple, type, union} from 'superstruct
 import type {ResolvedConfig} from '../core/config.ts';
 import type {EntityKey} from '../core/entities.ts';
 import type {HassEntities} from '../core/hass.ts';
+import type {HistoryPoint} from '../core/ha.ts';
 import {attributeOf, hasState, numberOf, textOf} from '../core/states.ts';
 
 /** The four areas the panel shows, as the rules' `scope` label names them: Internet, DNS, Pi-hole and UniFi. */
@@ -175,6 +176,40 @@ export function healthIds(config: Pick<ResolvedConfig, 'entities'>): Record<Heal
     HealthIdKey,
     string
   >;
+}
+
+/** The sensors that decide `internetState`: the Internet scope and the issues (the state is the rules'), the two web checks, the two line vectors and the response times. The header's stack follows these for its internet cards; the last speed test and the plan are `speedPlanIds`, the speed card's. */
+const INTERNET_STATE_KEYS = [
+  'home_health_internet',
+  'home_health_issues',
+  'network_web_v4',
+  'network_web_v6',
+  'network_lines',
+  'network_lines_priority',
+  'network_rtt_cloudflare',
+  'network_rtt_google',
+] as const satisfies readonly HealthIdKey[];
+
+/** The ids `internetState` reads, whatever the config renamed them to. They need no registry, and a house without the bridge has none of them. */
+export function internetStateIds(config: Pick<ResolvedConfig, 'entities'>): string[] {
+  const ids = healthIds(config);
+  return INTERNET_STATE_KEYS.map(key => ids[key]);
+}
+
+/** The last speed test's sensors and the plan's: what the stack's "speed below plan" card reads (the line's speed now and the drops stay the Network page's). */
+const SPEED_PLAN_KEYS = [
+  'network_speedtest_download',
+  'network_speedtest_upload',
+  'network_speedtest_ping',
+  'network_speedtest_at',
+  'network_plan_download',
+  'network_plan_upload',
+] as const satisfies readonly HealthIdKey[];
+
+/** The ids the last speed test and the plan are read from, whatever the config renamed them to. */
+export function speedPlanIds(config: Pick<ResolvedConfig, 'entities'>): string[] {
+  const ids = healthIds(config);
+  return SPEED_PLAN_KEYS.map(key => ids[key]);
 }
 
 /** One row of a Prometheus instant vector: its labels, its value (null when `NaN` or `±Inf`) and its timestamp. */
@@ -484,6 +519,38 @@ export function homeHealth(states: HassEntities, config: Pick<ResolvedConfig, 'e
     vpnUsers: countOf(states, ids.network_vpn_users),
     dhcp,
   };
+}
+
+/** A stretch the Internet scope sat at Problem, in milliseconds; `to` is null while it still does. */
+export interface Outage {
+  from: number;
+  to: number | null;
+}
+
+/** The rules' number for Problem, the scope sensor's state while the internet is out. */
+const PROBLEM_STATE = STATE_BY_NUMBER.indexOf('problem');
+
+/**
+ * The spans of `window` the Internet scope sensor's history sat at Problem, in order. A point holds from its change to the next point; the span ends at the first point
+ * that is not Problem (a gap, `unavailable`, included: the panel does not claim the line came back through a hole in the monitoring), and one that began before the window
+ * starts at the window. A point after the window's end is not read. Recovering is no state of the scope sensor, so it can never end a span early.
+ */
+export function internetOutages(points: readonly HistoryPoint[], window: {start: number; end: number}): Outage[] {
+  const known = points.filter(p => p.lastChanged < window.end).sort((a, b) => a.lastChanged - b.lastChanged);
+  const spans: Outage[] = [];
+  let open: Outage | null = null;
+  for (const point of known) {
+    // a number, as `homeHealth` reads the sensor: `4.0` is Problem as `4` is
+    if (Number(point.state) === PROBLEM_STATE) {
+      open ??= {from: Math.max(window.start, point.lastChanged), to: null};
+    } else if (open) {
+      open.to = Math.max(window.start, point.lastChanged);
+      spans.push(open);
+      open = null;
+    }
+  }
+  if (open) spans.push(open);
+  return spans;
 }
 
 /** What the internet is doing, in the five states the panel words. */

@@ -218,6 +218,19 @@ function equipmentOf(
   return devices.sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.name.localeCompare(b.name));
 }
 
+/** The firmware entities among the platform's: the `update` domain, in the registry's order. */
+const updateEntries = (entries: EntityRegistryEntry[]): EntityRegistryEntry[] =>
+  entries.filter(entry => entry.entity_id.startsWith('update.'));
+
+/** The firmware rows of these entries: available while the entity is `on`, installing from its `in_progress` attribute. */
+const updatesOf = (entries: EntityRegistryEntry[], states: HassEntities): UnifiInputs['updates'] =>
+  updateEntries(entries).map(({entity_id: id, device_id}) => ({
+    id,
+    device: device_id ?? '',
+    available: states[id]?.state === 'on',
+    installing: attributeOf(states, id, 'in_progress') === true,
+  }));
+
 /** The unifi entities of a role, in the registry's order. */
 const withKey = (entries: EntityRegistryEntry[], key: string): string[] =>
   entries.filter(entry => entry.translation_key === key).map(entry => entry.entity_id);
@@ -242,9 +255,28 @@ function latencyOf(id: string, states: HassEntities): {line: LatencyLine; target
 /** Every enabled entity of the platform: what a reader of the UniFi network subscribes to. */
 export const unifiIds = (registries: Registries): string[] => unifiEntries(registries).map(entry => entry.entity_id);
 
+/** The firmware entities only: what the header's stack subscribes to for the evening's "network updates waiting" filler. */
+export const unifiUpdateIds = (registries: Registries): string[] =>
+  updateEntries(unifiEntries(registries)).map(entry => entry.entity_id);
+
+/** The firmware of the equipment, read from these entities alone; `[]` when the integration is not there. */
+export const unifiUpdates = (states: HassEntities, registries: Registries): UnifiInputs['updates'] =>
+  updatesOf(unifiEntries(registries), states);
+
 /** The `device_state` sensors only: what the header's reader subscribes to. */
 export const unifiDeviceStateIds = (registries: Registries): string[] =>
   withKey(unifiEntries(registries), 'device_state');
+
+/** The `wan_latency` sensors only: what the header's stack subscribes to for the internet's state, which the integration's latency stands in for the bridge. */
+export const wanLatencyIds = (registries: Registries): string[] => withKey(unifiEntries(registries), 'wan_latency');
+
+/** The line latency of the gateway(s), read from these sensors alone; `[]` when the sensors are disabled or the integration is not there. */
+export function wanLatency(states: HassEntities, registries: Registries): UnifiInputs['latency'] {
+  return wanLatencyIds(registries).flatMap(id => {
+    const found = latencyOf(id, states);
+    return found ? [{...found, id, ms: numberOf(states, id)}] : [];
+  });
+}
 
 /** The UniFi network read from the registries; null when the house has no enabled entity of the platform. */
 export function unifiNetwork(states: HassEntities, registries: Registries, names: Names): UnifiInputs | null {
@@ -262,21 +294,13 @@ export function unifiNetwork(states: HassEntities, registries: Registries, names
       name,
       clients: value,
     })),
-    latency: withKey(entries, 'wan_latency').flatMap(id => {
-      const found = latencyOf(id, states);
-      return found ? [{...found, id, ms: numberOf(states, id)}] : [];
-    }),
+    latency: wanLatency(states, registries),
     clients: {connected: trackers.filter(t => states[t.entity_id]?.state === 'home').length, total: trackers.length},
     wired: namedBy(withKey(entries, 'wired_client_link_speed'), states, registries, names).map(({id, name, value}) => ({
       id,
       name,
       mbps: value,
     })),
-    updates: inDomain('update').map(({entity_id: id, device_id}) => ({
-      id,
-      device: device_id ?? '',
-      available: states[id]?.state === 'on',
-      installing: attributeOf(states, id, 'in_progress') === true,
-    })),
+    updates: updatesOf(entries, states),
   };
 }

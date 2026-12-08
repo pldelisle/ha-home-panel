@@ -13,14 +13,20 @@ import {
   chargingOvernight,
   doorOpen,
   energyToday,
+  FIRMWARE_HOURS,
+  firmwareWaiting,
+  internetBack,
+  internetDown,
   lightsUnreachable,
   nowPlaying,
+  onBackupLine,
   peak,
   poorAir,
   presenceFrozen,
   reminders,
   RULES,
   stackCards,
+  speedBelowPlan,
   sunrise,
   tomorrow,
   weatherWarning,
@@ -32,6 +38,7 @@ import {BRIEF_SHEET} from '../../../../src/features/brief/sheets.ts';
 import {readStack, type StackInputs} from '../../../../src/features/stack/inputs.ts';
 import type {CarInputs} from '../../../../src/providers/fordpass.ts';
 import type {SensorInputs} from '../../../../src/providers/door-motion.ts';
+import type {HealthInputs, HealthIssue, HealthState, InternetLine} from '../../../../src/providers/home-health.ts';
 import type {RoomRating} from '../../../../src/providers/air-quality.ts';
 import {FULL_CFG} from '../../../e2e/houses.ts';
 import {fullHouse, NOW, storeOf} from '../media/support.ts';
@@ -47,6 +54,7 @@ const house: StackInputs = readStack(fullHouse.states, registriesOf(fullHouse), 
   location: fullHouse.config,
   forecast: [],
   history: null,
+  outages: [],
 });
 const car = house.car!;
 
@@ -74,6 +82,10 @@ describe('the test house', () => {
     expect(RULES.map(r => r.key)).toEqual([
       'door',
       'lights',
+      'internetDown',
+      'onBackupLine',
+      'internetBack',
+      'speedBelowPlan',
       'wxwarn',
       'carlow',
       'presence',
@@ -89,6 +101,7 @@ describe('the test house', () => {
       'tomorrow',
       'car',
       'energy',
+      'firmwareWaiting',
       'whoFiller',
     ]);
   });
@@ -120,6 +133,264 @@ describe('a door left open', () => {
       body: [
         {kind: 'big', value: '2', unit: 'h'},
         {kind: 'mid', text: 'Ouverte depuis 11 h 50'},
+      ],
+    });
+  });
+});
+
+/** The bridge as a literal: the Internet scope at `state` since `since`, with the issues and the lines it is given. */
+const bridge = (
+  state: HealthState,
+  since: number | null,
+  issues: Partial<HealthIssue>[] = [],
+  lines: InternetLine[] = [],
+): HealthInputs => ({
+  scopes: {internet: {state, since}},
+  issues: issues.map(i => ({issue: 'wan_down', scope: 'internet', component: '', phase: 'problem', ageS: 60, ...i})),
+  issueCount: issues.length,
+  internet: {
+    web: {v4: null, v6: null},
+    rtt: [],
+    bps: {down: null, up: null},
+    lines,
+    speedtest: null,
+    plan: null,
+    dropsMonth: null,
+    since: {web: null, lines: since},
+  },
+  dns: null,
+  wifi: null,
+  vpnUsers: null,
+  dhcp: null,
+});
+const NO_INTERNET = [{issue: 'wan_down'}];
+const lines = (primary: boolean, backup: boolean): InternetLine[] => [
+  {group: 'WAN', up: primary, priority: 1},
+  {group: 'WAN2', up: backup, priority: 2},
+];
+
+describe('the internet is down', () => {
+  test('is a red card with how long, which opens the Network tab', () => {
+    const c = one(internetDown, {health: bridge('problem', NOW - 4 * MINUTE_MS, NO_INTERNET)});
+    expect(c).toMatchObject({
+      key: 'netdown',
+      tone: 'red',
+      filler: false,
+      icon: 'globe',
+      label: 'Internet down',
+      go: {tab: 'network'},
+      body: [{kind: 'big', value: '4', unit: 'min'}],
+    });
+  });
+
+  test('counts hours after an hour, with when it began; a time it cannot give leaves the body empty', () => {
+    expect(one(internetDown, {health: bridge('problem', at(11, 50), NO_INTERNET)}).body).toEqual([
+      {kind: 'big', value: '2', unit: 'h'},
+      {kind: 'mid', text: 'since 11:50 am'},
+    ]);
+    expect(one(internetDown, {health: bridge('problem', null, NO_INTERNET)}).body).toEqual([]);
+    // a blip under half a minute still reads one minute, never zero
+    expect(one(internetDown, {health: bridge('problem', NOW - 10_000, NO_INTERNET)}).body).toEqual([
+      {kind: 'big', value: '1', unit: 'min'},
+    ]);
+  });
+
+  test('is for down only: the backup line, a warning, a healthy house or no bridge at all make no red card', () => {
+    expect(run(internetDown, {health: bridge('healthy', NOW)})).toEqual([]);
+    expect(run(internetDown, {health: bridge('warning', NOW)})).toEqual([]);
+    expect(run(internetDown, {health: bridge('problem', NOW, [], lines(false, true))})).toEqual([]);
+    expect(run(internetDown, {health: null, latency: []})).toEqual([]);
+    expect(run(internetDown, house)).toEqual([]);
+  });
+
+  test('a Recovering issue does not end it: it ends when the scope leaves Problem', () => {
+    const recovering = bridge('problem', NOW - 4 * MINUTE_MS, [{phase: 'recovering'}]);
+    expect(one(internetDown, {health: recovering}).tone).toBe('red');
+    expect(run(internetDown, {health: bridge('checking', NOW - MINUTE_MS, [{phase: 'recovering'}])})).toEqual([]);
+  });
+
+  test('when the monitoring cannot be checked it says nothing of an outage', () => {
+    expect(run(internetDown, {health: bridge('unknown', NOW - MINUTE_MS, NO_INTERNET)})).toEqual([]);
+  });
+
+  test('in French', () => {
+    expect(one(internetDown, {health: bridge('problem', at(11, 50), NO_INTERNET)}, frDeps)).toMatchObject({
+      label: 'Internet coupé',
+      body: [
+        {kind: 'big', value: '2', unit: 'h'},
+        {kind: 'mid', text: 'depuis 11 h 50'},
+      ],
+    });
+  });
+});
+
+describe('on the backup line', () => {
+  const backup = (since: number | null) => bridge('healthy', since, [], lines(false, true));
+
+  test('is an amber card with when the house switched, which opens the Network tab', () => {
+    expect(one(onBackupLine, {health: backup(at(12, 2))})).toMatchObject({
+      key: 'netbackup',
+      tone: 'amber',
+      filler: false,
+      icon: 'globe',
+      label: 'On the backup line',
+      go: {tab: 'network'},
+      body: [{kind: 'mid', text: 'since 12:02 pm'}],
+    });
+    expect(one(onBackupLine, {health: backup(null)}).body).toEqual([]);
+  });
+
+  test('is not "down": the house is online, and the red card is not made', () => {
+    const health = backup(NOW);
+    expect(run(internetDown, {health})).toEqual([]);
+    expect(stackCards({...house, health}, deps).map(c => c.key)).toContain('netbackup');
+  });
+
+  test('is for the backup line only: the main line up, both lines down or no bridge make none', () => {
+    expect(run(onBackupLine, {health: bridge('healthy', NOW, [], lines(true, true))})).toEqual([]);
+    expect(run(onBackupLine, {health: bridge('problem', NOW, NO_INTERNET, lines(false, false))})).toEqual([]);
+    expect(run(onBackupLine, {health: null, latency: []})).toEqual([]);
+  });
+
+  test('in French', () => {
+    expect(one(onBackupLine, {health: backup(at(12, 2))}, frDeps)).toMatchObject({
+      label: 'Sur la ligne de secours',
+      body: [{kind: 'mid', text: 'depuis 12 h 02'}],
+    });
+  });
+});
+
+describe('the internet is back', () => {
+  const OUT = at(13, 18); // a 12-minute outage, 13:18 to 13:30; NOW is 14:00
+  const outage = (from: number, to: number | null) => ({from, to});
+  const healthy = bridge('healthy', at(13, 30));
+  const back = (now: number, outages = [outage(OUT, OUT + 12 * MINUTE_MS)], health: HealthInputs | null = healthy) =>
+    run(internetBack, {now, outages, health});
+
+  test('shows for half an hour after an outage, with how long it lasted, and opens the Network tab', () => {
+    const [c] = back(at(13, 40));
+    expect(c).toMatchObject({
+      key: 'netback',
+      tone: null,
+      filler: false,
+      icon: 'globe',
+      label: 'Internet back',
+      go: {tab: 'network'},
+      body: [{kind: 'mid', text: 'after 12 min'}],
+    });
+    expect(back(at(13, 59))).toHaveLength(1);
+  });
+
+  test('goes thirty-one minutes after the outage ended', () => {
+    expect(back(at(14, 1))).toEqual([]);
+    expect(back(at(14, 0))).toEqual([]);
+  });
+
+  test('a 40-second blip is no outage; a minute is not more than a minute', () => {
+    expect(back(at(13, 40), [outage(OUT, OUT + 40_000)])).toEqual([]);
+    expect(back(at(13, 40), [outage(OUT, OUT + MINUTE_MS)])).toEqual([]);
+    expect(back(at(13, 40), [outage(OUT, OUT + MINUTE_MS + 1_000)])).toHaveLength(1);
+  });
+
+  test('reads the last outage, and says an hour and minutes the way the Status checks do', () => {
+    const outages = [outage(at(9), at(9, 20)), outage(at(12, 25), at(13, 30))];
+    expect(back(at(13, 40), outages)[0].body).toEqual([{kind: 'mid', text: 'after 1 h 05'}]);
+  });
+
+  test('waits for Healthy: Checking, Recovering or a Warning is not back, and an outage still going is not over', () => {
+    for (const state of ['checking', 'warning', 'unknown', 'problem'] as const)
+      expect(back(at(13, 40), undefined, bridge(state, at(13, 30)))).toEqual([]);
+    expect(back(at(13, 40), [outage(OUT, null)])).toEqual([]);
+    // the scope Healthy but the web checks both false: it is down, not back
+    const down = {...healthy, internet: {...healthy.internet!, web: {v4: false, v6: false}}};
+    expect(back(at(13, 40), undefined, down)).toEqual([]);
+  });
+
+  test('no history, no bridge or the backup line in use: no card', () => {
+    expect(back(at(13, 40), [])).toEqual([]);
+    expect(back(at(13, 40), undefined, null)).toEqual([]);
+    expect(back(at(13, 40), undefined, bridge('healthy', at(13, 30), [], lines(false, true)))).toEqual([]);
+  });
+
+  test('in French', () => {
+    expect(
+      internetBack.run(
+        {...house, now: at(13, 40), outages: [outage(OUT, OUT + 12 * MINUTE_MS)], health: healthy},
+        frDeps,
+      )[0],
+    ).toMatchObject({label: 'Internet rétabli', body: [{kind: 'mid', text: 'après 12 min'}]});
+  });
+});
+
+describe('the speed below the plan', () => {
+  /** The bridge with the last speed test `ageH` hours before `now` at `down` of a plan of `plan` Mb/s. */
+  const tested = (down: number, ageH: number, plan: number | null = 1000, now = NOW): HealthInputs => {
+    const base = bridge('healthy', now);
+    return {
+      ...base,
+      internet: {
+        ...base.internet!,
+        speedtest: {downMbps: down, upMbps: 40, pingMs: 9, at: now - ageH * HOUR_MS},
+        plan: plan === null ? null : {downMbps: plan, upMbps: 100},
+      },
+    };
+  };
+
+  test('is an amber card when the test within a day was under half the plan, with both numbers, and opens the Network tab', () => {
+    const c = one(speedBelowPlan, {health: tested(400, 2)});
+    expect(c).toMatchObject({
+      key: 'netspeed',
+      tone: 'amber',
+      filler: false,
+      icon: 'download',
+      label: 'Speed below plan',
+      right: '12:00 pm',
+      go: {tab: 'network'},
+      body: [
+        {kind: 'big', value: '400', unit: 'Mb/s'},
+        {kind: 'mid', text: 'of 1,000 Mb/s'},
+      ],
+    });
+  });
+
+  test('holds the age at a day: 23 hours is shown, 25 hours is not, and a day to the millisecond is not', () => {
+    expect(run(speedBelowPlan, {health: tested(400, 23)})).toHaveLength(1);
+    expect(run(speedBelowPlan, {health: tested(400, 25)})).toEqual([]);
+    expect(run(speedBelowPlan, {health: tested(400, 24)})).toEqual([]);
+    expect(run(speedBelowPlan, {health: tested(400, 24 - 1 / 3600)})).toHaveLength(1);
+  });
+
+  test('holds the share at half the plan: 49 percent is below, 50 and 51 are not', () => {
+    expect(run(speedBelowPlan, {health: tested(490, 1)})).toHaveLength(1);
+    expect(run(speedBelowPlan, {health: tested(500, 1)})).toEqual([]);
+    expect(run(speedBelowPlan, {health: tested(510, 1)})).toEqual([]);
+  });
+
+  test('says a date, not a time, when the test was not today', () => {
+    expect(one(speedBelowPlan, {health: tested(400, 20)}).right).toBe('Nov 6');
+  });
+
+  test('needs the bridge, a test and a plan', () => {
+    expect(run(speedBelowPlan, {health: null})).toEqual([]);
+    expect(run(speedBelowPlan, {health: tested(400, 1, null)})).toEqual([]);
+    expect(run(speedBelowPlan, {health: tested(400, 1, 0)})).toEqual([]);
+    expect(run(speedBelowPlan, {health: bridge('healthy', NOW)})).toEqual([]);
+  });
+
+  test('a test from the future of the tablet’s clock is a fresh one', () => {
+    expect(run(speedBelowPlan, {health: tested(400, -1 / 60)})).toHaveLength(1);
+  });
+
+  test('the test house’s own test, at 612 of 1000 Mb/s, makes no card', () => {
+    expect(run(speedBelowPlan, {})).toEqual([]);
+  });
+
+  test('in French', () => {
+    expect(one(speedBelowPlan, {health: tested(400, 2)}, frDeps)).toMatchObject({
+      label: 'Vitesse sous le forfait',
+      body: [
+        {kind: 'big', value: '400', unit: 'Mb/s'},
+        {kind: 'mid', text: 'sur 1\u202f000\u00a0Mb/s'},
       ],
     });
   });
@@ -671,5 +942,69 @@ describe('the Energy-today filler', () => {
     expect(one(energyToday, {history: {...history, flow: []}})).toMatchObject({body: [{kind: 'big'}], foot: ''});
     expect(run(energyToday, {history, now: at(21)})).toEqual([]);
     expect(run(energyToday, {history: null})).toEqual([]);
+  });
+});
+
+describe('the network updates filler', () => {
+  const update = (id: string, available: boolean, installing = false) => ({id, device: '', available, installing});
+  const two = [update('update.a', true), update('update.b', true), update('update.c', false)];
+
+  test('the evening window is one named constant, 18:00 to 22:00', () => {
+    expect(FIRMWARE_HOURS).toEqual([18, 22]);
+  });
+
+  test('shows from 18:00 up to 22:00: 17:59 and 22:00 are out, 18:00 and 21:59 are in', () => {
+    expect(run(firmwareWaiting, {updates: two, now: at(17, 59)})).toEqual([]);
+    expect(run(firmwareWaiting, {updates: two, now: at(18)})).toHaveLength(1);
+    expect(run(firmwareWaiting, {updates: two, now: at(21, 59)})).toHaveLength(1);
+    expect(run(firmwareWaiting, {updates: two, now: at(22)})).toEqual([]);
+    expect(run(firmwareWaiting, {updates: two, now: at(22, 1)})).toEqual([]);
+  });
+
+  test('is a filler that counts the updates waiting and opens the Network tab', () => {
+    expect(one(firmwareWaiting, {updates: two, now: at(19)})).toMatchObject({
+      key: 'netfirmware',
+      tone: null,
+      filler: true,
+      icon: 'wifi',
+      label: '2 network updates waiting',
+      go: {tab: 'network'},
+      foot: 'Tap for the details',
+    });
+    expect(one(firmwareWaiting, {updates: [update('update.a', true)], now: at(19)}).label).toBe(
+      '1 network update waiting',
+    );
+  });
+
+  test('an update that is installing is still waiting, as the Network page counts it', () => {
+    expect(one(firmwareWaiting, {updates: [update('update.a', true, true)], now: at(19)}).label).toBe(
+      '1 network update waiting',
+    );
+  });
+
+  test('none waiting, none read or no UniFi: no card', () => {
+    expect(run(firmwareWaiting, {updates: [update('update.a', false)], now: at(19)})).toEqual([]);
+    expect(run(firmwareWaiting, {updates: [], now: at(19)})).toEqual([]);
+  });
+
+  test('the test house has one update waiting, so its evening would say so; its 14:00 does not', () => {
+    expect(house.updates.filter(u => u.available)).toHaveLength(1);
+    expect(run(firmwareWaiting, {})).toEqual([]);
+    expect(one(firmwareWaiting, {now: at(19)}).label).toBe('1 network update waiting');
+  });
+
+  test('in French', () => {
+    expect(one(firmwareWaiting, {updates: two, now: at(19)}, frDeps)).toMatchObject({
+      label: '2 mises à jour réseau en attente',
+      foot: 'Toucher pour les détails',
+    });
+  });
+
+  test('waits behind every other card: it is a filler, and the stack keeps it for when nothing else applies', () => {
+    const evening = {...house, updates: two, now: at(19), playing: null};
+    expect(stackCards(evening, deps).map(c => [c.key, c.filler])).toEqual([
+      ['netfirmware', true],
+      ['who', true],
+    ]);
   });
 });

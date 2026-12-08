@@ -580,6 +580,9 @@ export const fr: Record<MessageKey, string> = {
   'config.doorCameraNotDoor':
     "{path} : {got} n'est pas un capteur de porte. Son identifiant commence par binary_sensor.",
   'config.doorCameraNotCamera': "{path} : {got} n'est pas une caméra. Son identifiant commence par camera.",
+  'config.comfortPair': '{path} : {low} n’est pas sous {high}.',
+  'config.comfortHumidity': '{path} : {got} n’est pas une humidité de 0 à 100.',
+  'config.comfortMinutes': 'comfort.open_minutes : {got} n’est pas un nombre de minutes de 1 à 60.',
   'config.doorCameraSeconds': "{path} : {got} n'est pas un nombre de secondes de 10 à 120.",
   'config.doorCameraDuplicate': '{path} : {got} est déjà jumelée plus haut; le premier jumelage est gardé.',
   'config.doorCameraMissingEntity':
@@ -1473,6 +1476,18 @@ export const fr: Record<MessageKey, string> = {
   'climate.setEveryRoom': 'Régler toutes les pièces',
   'climate.history': 'Historique',
   'climate.history.hint': "Ouvre l'historique",
+  'climate.headline.room':
+    '{room} : {kind, select, cold {trop froid} warm {trop chaud} humid {trop humide} other {trop sec}}, {value}{others, plural, =0 {} one { · 1 autre pièce hors confort} other { · # autres pièces hors confort}}',
+  'climate.headline.comfortable': 'La maison est confortable.',
+  'climate.percent': '{n} %',
+  'climate.mark.humid': 'Le plus humide',
+  'climate.mark.dry': 'Le plus sec',
+  'climate.mark.battery': 'Pile {n} %',
+  'climate.tile.air': '{humidity} · point de rosée {dew}',
+  'climate.opening.open':
+    '{name}{others, plural, =0 {} one { et 1 autre} other { et # autres}} : {n} min d’ouverture, chauffage en marche',
+  'climate.opening.closed':
+    '{kind, select, window {Dernière fenêtre fermée} other {Dernière porte fermée}} {n, plural, =0 {à l’instant} other {il y a # min}}',
   'climate.chip.inside': "{n} à l'intérieur",
   'climate.chip.outside': '{n} dehors',
   'climate.chip.heating': '{n} en chauffe',
@@ -2190,6 +2205,15 @@ export const fr: Record<MessageKey, string> = {
   'stack.door.foot': 'Reste affiché jusqu’à ce que la porte se ferme',
   'stack.lights.label': 'Lumières injoignables',
   'stack.since': 'depuis le {when}',
+  'stack.sinceAt': 'depuis {when}',
+  'stack.internetDown': 'Internet coupé',
+  'stack.onBackupLine': 'Sur la ligne de secours',
+  'stack.internetBack': 'Internet rétabli',
+  'stack.backAfter': 'après {d}',
+  'stack.speedBelowPlan': 'Vitesse sous le forfait',
+  'stack.speedOfPlan': 'sur {plan}\u00a0Mb/s',
+  'stack.firmwareWaiting':
+    '{n, plural, one {# mise à jour réseau en attente} other {# mises à jour réseau en attente}}',
   'stack.lights.unit': '{n, plural, one {light} other {lights}}',
   'stack.lights.foot': 'Elles ne répondent plus à Home Assistant',
   'stack.warning.many': '{n} avertissements en vigueur',
@@ -2737,6 +2761,24 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.anomaly_notes.label': 'Notes d’écart',
   'houseSettings.anomaly_notes.help':
     'Une ligne sur une tuile quand la journée d’hier s’est écartée de son propre mois : le chauffe-eau, le chauffage, le reste de la maison, une pièce. Par défaut : activé.',
+  'houseSettings.comfort.temperature_low.label': 'Confortable à partir de',
+  'houseSettings.comfort.temperature_low.help':
+    'La température la plus basse qu’une pièce peut afficher en restant confortable, dans l’unité de votre maison. Sans valeur : 19° (66° dans une maison en °F).',
+  'houseSettings.comfort.temperature_high.label': 'Confortable jusqu’à',
+  'houseSettings.comfort.temperature_high.help':
+    'La température la plus haute qu’une pièce peut afficher en restant confortable. Sans valeur : 25° (77° dans une maison en °F).',
+  'houseSettings.comfort.humidity_low.label': 'Humidité à partir de',
+  'houseSettings.comfort.humidity_low.help':
+    'Le plus sec qu’une pièce peut afficher en restant confortable, en pourcentage. Sans valeur : 35.',
+  'houseSettings.comfort.humidity_high.label': 'Humidité jusqu’à',
+  'houseSettings.comfort.humidity_high.help':
+    'Le plus humide qu’une pièce peut afficher en restant confortable, en pourcentage. Sans valeur : 60.',
+  'houseSettings.comfort.open_minutes.label': 'Porte ouverte depuis',
+  'houseSettings.comfort.open_minutes.help':
+    'Le nombre de minutes qu’une porte ou une fenêtre peut rester ouverte pendant que le chauffage fonctionne avant que Climat le dise, de 1 à 60. Sans valeur : 3, 5 ou 10 minutes selon qu’il fait plus froid ou plus doux dehors.',
+  'houseSettings.comfort.ignore.label': 'Ne jamais compter comme une ouverture',
+  'houseSettings.comfort.ignore.help':
+    'Les capteurs de porte, de fenêtre ou d’ouverture que Climat ne compte jamais comme ouverts pendant que le chauffage fonctionne, comme une porte de chambre. Sans valeur : tous comptent.',
   'houseSettings.car.name.label': "Nom de l'auto",
   'houseSettings.car.name.help': "Le nom de l'auto. Sans valeur, le nom du véhicule dans FordPass est utilisé.",
   'houseSettings.car.color.label': "Couleur de l'auto",

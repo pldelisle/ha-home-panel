@@ -266,6 +266,8 @@ jobs:
   # A test that fails only here is filed and listed in test/e2e/quarantine.ts, not skipped inline. Every shard uploads its
   # report, its test-results and a JSON report (webkit-results.json) whether it passed or not, so the failures of a run
   # can be grouped by cause. No traces (--trace off): they cost CPU and the JSON report carries each error.
+  # After the behaviour step, the same job compares the tabs matrix recorded in WebKit (the visual-webkit project; baselines
+  # in test/e2e/__screenshots__/webkit/), and its actual images ride in the same artifact.
   webkit:
     needs: lint
     runs-on: ubuntu-24.04-arm
@@ -283,6 +285,16 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx playwright test --project=tablet-webkit --project=phone-webkit --trace off --reporter=github,html,json --shard=${{ matrix.shard }}/6
+      # the tabs matrix in WebKit (visual-webkit, ADR 0066), whether or not a behaviour test failed above. The same six shards, so
+      # each runs a sixth of its tests instead of all of them six times; its report, its JSON and its output folder have names of
+      # their own, because a run empties its output folder and overwrites the report and the JSON of the one before. A shot with no
+      # baseline yet, or that differs, leaves its `*-actual.png` in test-results-visual-webkit/ (the artifact), to copy over its baseline
+      # in test/e2e/__screenshots__/webkit/visual/tabs.spec.ts/ as the Mac's are
+      - if: always()
+        run: npx playwright test --project=visual-webkit --trace off --reporter=github,html,json --shard=${{ matrix.shard }}/6 --output=test-results-visual-webkit
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: visual-webkit-results.json
+          PLAYWRIGHT_HTML_REPORT: playwright-report-visual-webkit
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -291,6 +303,9 @@ jobs:
             webkit-results.json
             test-results/
             playwright-report/
+            visual-webkit-results.json
+            test-results-visual-webkit/
+            playwright-report-visual-webkit/
           if-no-files-found: warn
   # The screenshots on whichever Mac is free first, for the same branches as e2e-mac, in the same image as the baselines
   # (recorded on a Mac with `container`, an arm64 Linux VM like Colima's).
