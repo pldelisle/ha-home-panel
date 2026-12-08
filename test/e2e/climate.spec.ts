@@ -192,8 +192,8 @@ test.describe('the page, on a tablet', () => {
 
   // every tile and card opens a sheet that leads with history where it has one: the history's first block is its chart, a room's detail holds its chart beside the controls
   test('a tap on each kind of item opens its sheet, and the history sheets open on a chart', async ({house}) => {
-    // eight sheets opened and closed, each action waiting for the page to hold still: a tablet's glass sheet is drawn in software in WebKit, so a click takes one to two seconds there (about 35 s in all, 5 in Chromium)
-    slowerInWebKit(3, 'eight sheets over the blurred page, a click of one to two seconds each');
+    // eight sheets opened and closed, each action waiting for the page to hold still: in WebKit on the runner a click takes one to two seconds, measured, the page being drawn in software (about 35 s in all, 5 in Chromium)
+    slowerInWebKit(3, 'eight sheets, a click of one to two seconds each');
     const historyFirst = async (key: string, title: string | RegExp, selector: string) => {
       await page(house).locator(`hp-climate-item[data-key="${key}"] ${selector}`).click();
       await expect(sheet(house)).toHaveAttribute('open', '');

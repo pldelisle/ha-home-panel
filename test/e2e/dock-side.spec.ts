@@ -39,9 +39,9 @@ const topAt = (house: House, x: number, y: number) =>
     [x, y] as const,
   );
 /**
- * Waits until the shell has measured the column. Edit mode gives each named row its badge, so the column grows; the shell reads its width (a ResizeObserver) into `--dock-w`, which the page, the edit bar and a toast
- * keep clear of, and that follows the growth by a frame. WebKit delivers the observation in a frame of its own, and a page that is only being read (no animation, no input) may not draw one for a while: the wait asks
- * for each frame it polls, and ends when the measure is the width the column has.
+ * Waits until the shell has measured the column. Edit mode gives each named row its badge, so the column grows (188 to 200 px); the shell reads its width (a ResizeObserver) into `--dock-w`, which the edit bar and
+ * the page keep clear of, so the bar is first drawn 6 px off its place and moves when the observation arrives, a frame later. WebKit on a loaded runner is read in between, and some runs stayed there. The wait
+ * asks for a frame at each poll, and ends when the measure is the width the column has.
  */
 const columnMeasured = (house: House) =>
   expect
