@@ -401,18 +401,19 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House; quarantine:
           },
         );
     });
-    // WebKit raises this one message on most screens: ignored there, and only there, until #988 is fixed (the owner's decision, 2026-12-06).
-    // Exactly this text: any other page error, in either engine, still fails the test.
-    const ignored = (text: string) =>
-      browserName === 'webkit' && text === 'ResizeObserver loop completed with undelivered notifications.';
-    page.on('pageerror', e => {
-      if (!ignored(e.message)) errors.push(e.message);
-    });
+    page.on('pageerror', e => errors.push(e.message));
+    // WebKit reports a ResizeObserver loop as a page error; Chromium raises the same event on the window and Playwright does not report it, so it is made an error here (#988)
+    if (browserName === 'chromium')
+      await page.addInitScript(() => {
+        window.addEventListener('error', e => {
+          if (/^ResizeObserver loop/.test(e.message)) console.error(e.message);
+        });
+      });
     page.on('console', m => {
       const t = m.text();
       if (t.startsWith('SERVICE ')) calls.push(t.slice(8));
       else if (t.startsWith('WS ')) ws.push(JSON.parse(t.slice(3)) as House['ws'][number]);
-      else if (m.type() === 'error' && !/Failed to load resource/.test(t) && !ignored(t)) errors.push(t);
+      else if (m.type() === 'error' && !/Failed to load resource/.test(t)) errors.push(t);
     });
     // counts mutations per shadow root: attachShadow is wrapped before the panel defines its elements, as tabs.spec.ts's observer is
     await page.addInitScript(() => {
@@ -621,6 +622,20 @@ export async function panelSettled(house: House) {
     undefined,
     {polling: 'raf'},
   );
+}
+
+/**
+ * Navigates the page the fixture opened to the harness's kit page (`?kit=<name>`, kit.mjs) over the bare house, keeping its language and admin flag.
+ * It first waits for the network to be quiet: the fixture's page has fired `load` while its modules and lazy chunks are still arriving, and a navigation
+ * made in the middle of that sometimes never finished in Playwright's WebKit (its requests for the new page's modules stayed pending): the `goto` waited
+ * out its 30 seconds in 2 or 3 tests of a hundred in the kit specs, and in none of 810 once it waits. A person does not leave a page that is still opening.
+ */
+export async function gotoKit(house: House, kit: string): Promise<void> {
+  await house.page.waitForLoadState('networkidle');
+  const url = new URL(house.page.url());
+  url.searchParams.set('house', 'bare');
+  url.searchParams.set('kit', kit);
+  await house.page.goto(url.pathname + url.search);
 }
 
 // skip a test (or a describe's tests, as a beforeEach) on the wrong project, for checks about one layout

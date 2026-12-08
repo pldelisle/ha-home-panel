@@ -1,11 +1,12 @@
 // A reactive controller that keeps the width of its host, or of an element the host names, and updates the host when it changes.
-// Pattern: Lit reactive controller (Lit docs, Reactive Controllers) over one ResizeObserver per host, observing while the host is
+// Pattern: Lit reactive controller (Lit docs, Reactive Controllers) over one `FrameResizeObserver` per host (it tells in the next frame, never in the delivery: #988), observing while the host is
 // connected; the Automations timeline lays its dots out for its width, and `<hp-chart>` waits for a width before it draws.
 // Must not: share an observer between hosts, keep observing after the host disconnects, or touch the host's DOM.
 import type {ReactiveController, ReactiveControllerHost} from 'lit';
+import {FrameResizeObserver} from './frame-resize.ts';
 
 export class ResizeController implements ReactiveController {
-  private observer: ResizeObserver | undefined;
+  private observer: FrameResizeObserver | undefined;
   private observed: Element | undefined;
   /** The observed element's width in pixels, as last seen; 0 before the first measure or while it has no box. */
   width = 0;
@@ -19,7 +20,7 @@ export class ResizeController implements ReactiveController {
   }
 
   hostConnected(): void {
-    this.observer = new ResizeObserver(entries => {
+    this.observer = new FrameResizeObserver(entries => {
       const width = entries[entries.length - 1]?.contentRect.width ?? 0;
       if (width === this.width) return;
       this.width = width;

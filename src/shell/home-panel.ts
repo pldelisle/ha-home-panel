@@ -27,6 +27,7 @@ import {createStore} from '../core/store.ts';
 import {SYSTEM_DATA_KEY, hidesSensitive, lookOnly, parseSystemData, withLookOnly} from '../core/system-data.ts';
 import {archiveHouse, createClimateArchive, jsonFetcher} from '../providers/climate-archive.ts';
 import {SavedConfig} from './saved-config.ts';
+import {FrameResizeObserver} from '../ui/controllers/frame-resize.ts';
 import {InlineSizeController} from '../ui/controllers/inline-size.ts';
 import {MediaQueryController} from '../ui/controllers/media-query.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
@@ -491,16 +492,16 @@ export class HomePanel extends LitElement {
   private itemBlurTimer: ReturnType<typeof setTimeout> | undefined;
   private dockHint: MessageKey = 'arrange.dock.hint';
   // the floating row above the edit bar, watched for its height (`--edithidden-h`), so the page and a toast clear it
-  private auxObserver: ResizeObserver | undefined;
+  private auxObserver: FrameResizeObserver | undefined;
   // the edit bar, watched for its height (`--editbar-h`), so a toast rises above all of its rows
-  private barObserver: ResizeObserver | undefined;
+  private barObserver: FrameResizeObserver | undefined;
   private auxWatched: Element | null = null;
   private barWatched: Element | null = null;
   // the named side dock is as wide as its longest name (between two widths of tokens.css), which the page keeps clear of: its width is measured (`--dock-w`)
-  private railObserver: ResizeObserver | undefined;
+  private railObserver: FrameResizeObserver | undefined;
   private railWatched: Element | null = null;
   // the side dock is fixed to the screen, but the panel is not at the screen's left edge when Home Assistant's own sidebar is beside it: the panel's left edge is measured (`--panel-left`) when it moves with the window or the sidebar
-  private panelObserver: ResizeObserver | undefined;
+  private panelObserver: FrameResizeObserver | undefined;
   private readonly onWindowResize = (): void => {
     this.setPanelLeft();
     this.setHostInsets();
@@ -1781,7 +1782,7 @@ export class HomePanel extends LitElement {
     const aux = this.renderRoot.querySelector('.editaux');
     if (aux === this.auxWatched) return;
     if (typeof ResizeObserver === 'undefined') return;
-    this.auxObserver ??= new ResizeObserver(() => this.setAuxHeight());
+    this.auxObserver ??= new FrameResizeObserver(() => this.setAuxHeight());
     if (this.auxWatched) this.auxObserver.unobserve(this.auxWatched);
     this.auxWatched = aux;
     if (aux) this.auxObserver.observe(aux);
@@ -1793,7 +1794,7 @@ export class HomePanel extends LitElement {
     const bar = this.renderRoot.querySelector('.editbar');
     if (bar === this.barWatched) return;
     if (typeof ResizeObserver === 'undefined') return;
-    this.barObserver ??= new ResizeObserver(() => this.setBarHeight());
+    this.barObserver ??= new FrameResizeObserver(() => this.setBarHeight());
     if (this.barWatched) this.barObserver.unobserve(this.barWatched);
     this.barWatched = bar;
     if (bar) this.barObserver.observe(bar);
@@ -1812,7 +1813,7 @@ export class HomePanel extends LitElement {
     const rail = this.appearance.value.dock === 'side-labels' ? this.renderRoot.querySelector('#rail') : null;
     if (rail === this.railWatched) return;
     if (typeof ResizeObserver === 'undefined') return;
-    this.railObserver ??= new ResizeObserver(() => this.setRailWidth());
+    this.railObserver ??= new FrameResizeObserver(() => this.setRailWidth());
     if (this.railWatched) this.railObserver.unobserve(this.railWatched);
     this.railWatched = rail;
     if (rail) this.railObserver.observe(rail);
@@ -1824,7 +1825,7 @@ export class HomePanel extends LitElement {
     const side = this.sideDock;
     if (side === (this.panelObserver !== undefined)) return;
     if (side && typeof ResizeObserver !== 'undefined') {
-      this.panelObserver = new ResizeObserver(() => this.setPanelLeft());
+      this.panelObserver = new FrameResizeObserver(() => this.setPanelLeft());
       this.panelObserver.observe(this);
     } else {
       this.panelObserver?.disconnect();

@@ -38,6 +38,29 @@ const topAt = (house: House, x: number, y: number) =>
     },
     [x, y] as const,
   );
+/**
+ * Waits until the shell has measured the column. Edit mode gives each named row its badge, so the column grows (188 to 200 px); the shell reads its width (a ResizeObserver) into `--dock-w`, which the edit bar and
+ * the page keep clear of, so the bar is first drawn 6 px off its place and moves when the observation arrives, a frame later. WebKit on a loaded runner is read in between, and some runs stayed there. The wait
+ * asks for a frame at each poll, and ends when the measure is the width the column has.
+ */
+const columnMeasured = (house: House) =>
+  expect
+    .poll(
+      () =>
+        house.root().evaluate(
+          host =>
+            new Promise<string>(resolve =>
+              requestAnimationFrame(() => {
+                const root = host.shadowRoot!;
+                const width = Math.ceil(root.querySelector('#rail')!.getBoundingClientRect().width);
+                const measured = root.querySelector<HTMLElement>('#app')!.style.getPropertyValue('--dock-w');
+                resolve(`${measured} for a column of ${width}px`);
+              }),
+            ),
+        ),
+      {message: 'the shell has measured the column'},
+    )
+    .toMatch(/^(\d+)px for a column of \1px$/);
 const edit = async (house: House) => {
   await house.root().locator('#gear').click();
   await house.root().locator('[data-edit]').click();
@@ -391,11 +414,15 @@ test.describe('the dock on the side, with names', () => {
   test('the edit bar is centred in the room beside the column', async ({house}) => {
     tabletOnly();
     await edit(house);
-    const bar = await box(house, '.editbar');
-    const p = await box(house, '#rail');
+    await columnMeasured(house);
     const size = house.page.viewportSize()!;
-    expect(bar.left).toBeGreaterThan(p.right);
-    expect(Math.abs((bar.left + bar.right) / 2 - (p.right + 24 + size.width) / 2)).toBeLessThanOrEqual(2);
+    // the column's width reaches the bar in the next frame (`--dock-w`, #988)
+    await expect(async () => {
+      const bar = await box(house, '.editbar');
+      const p = await box(house, '#rail');
+      expect(bar.left).toBeGreaterThan(p.right);
+      expect(Math.abs((bar.left + bar.right) / 2 - (p.right + 24 + size.width) / 2)).toBeLessThanOrEqual(2);
+    }).toPass();
   });
 });
 
@@ -502,12 +529,17 @@ test.describe('beside Home Assistant’s sidebar', () => {
         tabletOnly();
         await offset(house, 256);
         await edit(house);
+        // the icons' column has one width; the named one is measured
+        if (dock === 'side-labels') await columnMeasured(house);
         const p = await box(house, '#rail');
         expect(p.left).toBe(276);
-        const bar = await box(house, '.editbar');
         const width = house.page.viewportSize()!.width;
-        expect(bar.left).toBeGreaterThan(p.right);
-        expect(Math.abs((bar.left + bar.right) / 2 - (p.right + 24 + width) / 2)).toBeLessThanOrEqual(2);
+        // the column's width and the panel's left edge reach the bar in the next frame (`--dock-w`, `--panel-left`, #988)
+        await expect(async () => {
+          const bar = await box(house, '.editbar');
+          expect(bar.left).toBeGreaterThan(p.right);
+          expect(Math.abs((bar.left + bar.right) / 2 - (p.right + 24 + width) / 2)).toBeLessThanOrEqual(2);
+        }).toPass();
       });
 
       test('a toast is centred in the same room and never covers the column', async ({house}) => {
@@ -516,14 +548,17 @@ test.describe('beside Home Assistant’s sidebar', () => {
         await scene(house).click();
         const toast = house.root().locator('hp-toast #toast');
         await expect(toast).toBeVisible();
-        const p = await box(house, '#rail');
-        const t = await toast.evaluate(el => {
-          const r = el.getBoundingClientRect();
-          return {left: r.left, right: r.right};
-        });
         const width = house.page.viewportSize()!.width;
-        expect(t.left).toBeGreaterThan(p.right);
-        expect(Math.abs((t.left + t.right) / 2 - (p.right + 24 + width) / 2)).toBeLessThanOrEqual(2);
+        // the panel's left edge reaches the toast in the next frame (`--panel-left`, #988)
+        await expect(async () => {
+          const p = await box(house, '#rail');
+          const t = await toast.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return {left: r.left, right: r.right};
+          });
+          expect(t.left).toBeGreaterThan(p.right);
+          expect(Math.abs((t.left + t.right) / 2 - (p.right + 24 + width) / 2)).toBeLessThanOrEqual(2);
+        }).toPass();
       });
     });
   }

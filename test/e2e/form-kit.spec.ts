@@ -3,15 +3,12 @@
 // The pure rules are test/unit/ui/entity-picker-keys.test.ts and picker-options.test.ts; the baselines are visual/form-kit.spec.ts.
 import AxeBuilder from '@axe-core/playwright';
 import type {Locator} from '@playwright/test';
-import {test, expect, clickTextBox, type House} from './fixtures';
+import {test, expect, clickTextBox, gotoKit, type House} from './fixtures';
 
 type KitEvent = {type: string; id?: string; path?: string; value?: unknown; key?: string; from?: number; to?: number};
 
 async function openFormKit(house: House): Promise<Locator> {
-  const url = new URL(house.page.url());
-  url.searchParams.set('house', 'bare');
-  url.searchParams.set('kit', 'form');
-  await house.page.goto(url.pathname + url.search);
+  await gotoKit(house, 'form');
   const kit = house.root().locator('#kit');
   await expect(kit).toBeVisible();
   await expect(kit.locator('hp-config-form')).toHaveCount(4);

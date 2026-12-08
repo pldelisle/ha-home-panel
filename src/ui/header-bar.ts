@@ -17,6 +17,7 @@ import {classMap} from 'lit/directives/class-map.js';
 import {ifDefined} from 'lit/directives/if-defined.js';
 import {styleMap} from 'lit/directives/style-map.js';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
+import {FrameResizeObserver} from './controllers/frame-resize.ts';
 import {cardParts, chipsView, type Chip} from './card-parts.ts';
 import {BarChangeEvent} from './events.ts';
 import type {PeriodStepper} from './feature.ts';
@@ -64,8 +65,8 @@ export class HpHeaderBar extends LitElement {
   // and whether the range's tabs are drawn tight to give the chips their room, and how wide the range was before it was (what tight gave the chips)
   private tight = false;
   private wideRange = 0;
-  // watches the chips' box and what is in it, since a chip's figure or a slotted chip can widen the row without a render of the bar
-  private readonly sizes = new ResizeObserver(() => this.measure());
+  // watches the chips' box and what is in it, since a chip's figure or a slotted chip can widen the row without a render of the bar; it tells in the next frame, as what `measure` decides redraws the range's tabs (#988)
+  private readonly sizes = new FrameResizeObserver(() => this.measure());
 
   // The host is a block and an inline-size container: the bar is as tall as its content, so its parts give way by the width it is given.
   static override styles = [common, glass, cardParts, unsafeCSS(forShadow(headerBarOwn))];

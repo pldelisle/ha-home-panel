@@ -1,13 +1,14 @@
 // A reactive controller for the inline size of its host: `atLeast` is whether the host is wide, from `enterPx` and until it is narrower than `leavePx`, and the host updates when the answer changes.
 // The two are apart so that a width that hovers at the line does not flip the answer back and forth. The shell may name a room the page gives up on the left (the side dock's, `isAtLeast(inset)`):
 // the answer is then about the pane, which is what is left of the host's width, and the hysteresis holds for it.
-// Pattern: Lit reactive controller (Lit docs, Reactive Controllers) over a ResizeObserver (MDN), in the form of `MediaQueryController` beside it, but measuring the element, not the window:
+// Pattern: Lit reactive controller (Lit docs, Reactive Controllers) over a `FrameResizeObserver` (a ResizeObserver that tells in the next frame, never in the delivery: #988; MDN), in the form of `MediaQueryController` beside it, but measuring the element, not the window:
 // Home Assistant's sidebar takes room from the panel without the window moving, and a media query would not hear of it.
 // Must not: observe anything but its host, tell the host of a width that changes without the answer changing, or touch the host's DOM.
 import type {ReactiveController, ReactiveControllerHost} from 'lit';
+import {FrameResizeObserver} from './frame-resize.ts';
 
 export class InlineSizeController implements ReactiveController {
-  private observer: ResizeObserver | undefined;
+  private observer: FrameResizeObserver | undefined;
   private matched = false;
   // no answer has been given since the host connected: the first one is the entering line's, not the leaving one's, with the room the caller gives up
   private decided = false;
@@ -60,7 +61,7 @@ export class InlineSizeController implements ReactiveController {
     this.matched = false;
     this.decided = false;
     if (typeof ResizeObserver === 'undefined') return;
-    this.observer = new ResizeObserver(this.onResize);
+    this.observer = new FrameResizeObserver(this.onResize);
     this.observer.observe(this.host);
   }
 

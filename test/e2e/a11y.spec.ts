@@ -3,7 +3,17 @@
 // Spec: docs/specs/14-lit-shell.md, "axe in the end-to-end run (step A)". Not numbered in docs/specs/01-playwright-test.md:
 // it checks no behaviour, only what a screen reader would be told.
 import AxeBuilder from '@axe-core/playwright';
-import {test, expect, eachShownTab, isPhone, nestedInteractive, phoneOnly, tabletOnly, type House} from './fixtures';
+import {
+  test,
+  expect,
+  eachShownTab,
+  isPhone,
+  nestedInteractive,
+  phoneOnly,
+  slowerInWebKit,
+  tabletOnly,
+  type House,
+} from './fixtures';
 import {
   AI_TASK,
   ASK_CFG,
@@ -120,6 +130,8 @@ const everyTab = async (house: House) => {
 
 // the modules, and each submenu inside the popup (a submenu is not a dialog of its own: Escape goes back to the modules); This screen is a tablet's, People an admin's (spec 41, D17)
 const settingsPopup = async (house: House) => {
+  // up to six axe scans of the popup in one test: 25 to 31 seconds on a tablet in WebKit on the arm runner, so a runner a little slower than the others ran out of the 30
+  slowerInWebKit(2, 'six axe scans of the popup, 25 to 31 seconds on a tablet');
   await openSettings(house);
   const people = (await popup(house).locator('[data-open="people"]').count()) > 0;
   const submenus = [
