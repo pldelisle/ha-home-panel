@@ -192,6 +192,18 @@ Two rooms can be linked so that one switch, brightness slider or colour slider m
         - [office, hallway]
 ```
 
+The **Lights key** in the Lights bar is **All off** while a light is on and **Back on** while every light is off. Back on turns on the lights that were on when the house last went dark (read from Home Assistant's recorder, so every screen gives the same answer and nothing is stored), and it turns them on bare: a `light.turn_on` with the lights and nothing else, one call per Adaptive Lighting switch, so Adaptive Lighting picks the brightness and colour for the hour and no light is marked as set by hand. It never calls an `adaptive_lighting` or `switch` service. Every option is optional:
+
+```yaml
+      lights_key:
+        bring_back: last        # last (default): the lights on when the house went dark; set: always the lights below
+        lights: [light.living_room_lamps, light.kitchen_island]   # a group counts as its lights
+        remember_hours: 24      # 1 to 168: how far back the memory looks
+        scenes:                 # optional, for rooms without Adaptive Lighting only; none by default
+          - {at: '06:00', scene: scene.morning}
+          - {at: '18:00', scene: scene.evening}
+```
+
 ### Which devices the panel shows
 
 The panel shows the devices of your house with no setting: locks, covers (garage doors, gates, blinds, shades, curtains), plugs and switches, fans, robot vacuums, alarm panels, humidifiers, water heaters, valves, timers, leak sensors, batteries, calendars and to-do lists. Each one shows in its room, under a heading of its kind, and the **Devices** tab (a gear in the dock and in More) lists all of them, room by room and then kind by kind, with a last group, "No room" (« Sans pièce » in French), for the devices that have no area. The tab appears only when at least one device has no other place to show, that is a plug, switch, cover, fan, vacuum, humidifier, water heater, valve or timer with no area; a house whose devices all have an area never sees it.

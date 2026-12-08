@@ -5,6 +5,7 @@ import {
   allOff,
   isAdapting,
   isNight,
+  lightsOn,
   link,
   pairOf,
   setAdapt,
@@ -466,5 +467,80 @@ describe('pairOf, on the test house', () => {
     expect(calls(toggleArea(pairOf(tiles[0], tiles)))).toEqual([
       ['light.turn_off', {entity_id: ['light.kitchen_island_1', 'light.kitchen_island_2', 'light.kitchen_sink_1']}],
     ]);
+  });
+});
+
+describe('lightsOn (Back on, ADR 0072)', () => {
+  const house = () => {
+    const store = storeOf(fullHouse, LINK_CFG);
+    const {states, registries, names} = readingOf(fullHouse);
+    return readLights(states, registries, names, store.config, null).tiles;
+  };
+  const everyLight = (tiles: CommandTile[]) => tiles.flatMap(t => t.ids);
+
+  test('every light: one bare call per Adaptive Lighting switch, then one for the lights with none', () => {
+    const tiles = house();
+    const out = calls(lightsOn(tiles, {lights: everyLight(tiles), scene: null}));
+    expect(out[0]).toEqual(['light.turn_on', {entity_id: ['light.office_1']}]);
+    expect(out).toHaveLength(2);
+    const rest = out[1][1].entity_id as string[];
+    expect(rest).toEqual(expect.arrayContaining(['light.living_room_1', 'light.kitchen_island_1']));
+    expect(rest).not.toContain('light.office_1');
+  });
+
+  test('a time-of-day scene whose lights have no switch runs first, and its lights leave the bare call', () => {
+    const tiles = house();
+    const scene = {id: 'scene.dinner', lights: ['light.living_room_1']};
+    const out = calls(lightsOn(tiles, {lights: everyLight(tiles), scene}));
+    expect(out[0]).toEqual(['scene.turn_on', {entity_id: 'scene.dinner'}]);
+    expect(out[1]).toEqual(['light.turn_on', {entity_id: ['light.office_1']}]);
+    expect(out[2][1].entity_id).not.toContain('light.living_room_1');
+  });
+
+  test('a scene that names a light an Adaptive Lighting switch runs is skipped, the bare calls cover every light', () => {
+    const tiles = house();
+    const scene = {id: 'scene.dinner', lights: ['light.office_1', 'light.living_room_1']};
+    const out = calls(lightsOn(tiles, {lights: everyLight(tiles), scene}));
+    expect(out.map(c => c[0])).toEqual(['light.turn_on', 'light.turn_on']);
+    expect(out.flatMap(c => c[1].entity_id as string[])).toContain('light.living_room_1');
+  });
+
+  test('a scene none of whose lights is to be brought back is skipped', () => {
+    const tiles = house();
+    const scene = {id: 'scene.dinner', lights: ['light.living_room_1']};
+    expect(calls(lightsOn(tiles, {lights: ['light.office_1'], scene}))).toEqual([
+      ['light.turn_on', {entity_id: ['light.office_1']}, 'lights.key.backOn.done'],
+    ]);
+  });
+
+  test('a light in no tile is dropped; nothing to bring back sends nothing', () => {
+    const tiles = house();
+    expect(lightsOn(tiles, {lights: [], scene: null})).toEqual([]);
+    expect(lightsOn(tiles, {lights: ['light.nowhere'], scene: null})).toEqual([]);
+  });
+
+  test('the toast comes with the last call and counts the lights turned on', () => {
+    const tiles = house();
+    const out = lightsOn(tiles, {lights: ['light.office_1', 'light.living_room_1'], scene: null});
+    expect(out[0].done).toBeUndefined();
+    expect(out[1].done).toEqual({key: 'lights.key.backOn.done', values: {n: 2}});
+  });
+
+  test('every command of every case is a bare light.turn_on or a scene.turn_on: never a level, a colour, a switch or an Adaptive Lighting call', () => {
+    const tiles = house();
+    const all = everyLight(tiles);
+    const cases = [
+      {lights: all, scene: null},
+      {lights: all, scene: {id: 'scene.dinner', lights: ['light.living_room_1']}},
+      {lights: all, scene: {id: 'scene.dinner', lights: ['light.office_1']}},
+      {lights: ['light.office_1'], scene: {id: 'scene.dinner', lights: ['light.living_room_1']}},
+      {lights: ['light.living_room_1'], scene: null},
+    ];
+    for (const back of cases)
+      for (const command of lightsOn(tiles, back)) {
+        const kind = `${command.domain}.${command.service}`;
+        expect(['light.turn_on', 'scene.turn_on']).toContain(kind);
+        expect(Object.keys(command.data ?? {})).toEqual(['entity_id']);
+      }
   });
 });
