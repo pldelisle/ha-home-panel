@@ -58,5 +58,16 @@ export default defineConfig({
         launchOptions: {args: ['--disable-partial-raster', '--disable-low-end-device-mode']},
       },
     },
+    // the tabs matrix again in WebKit, in a folder of its own; recorded in the Playwright image only, like the Chromium baselines (ADR 0004, ADR 0066).
+    // A project of its own, so it does not inherit the Chromium launch flags above; the top-level template and the `visual` project do not change, and the
+    // exact match (`threshold: 0, maxDiffPixels: 0`) is the top-level default: no tolerance here either. A shot that cannot hold it is left out (UNSTABLE_SHOTS).
+    {
+      name: 'visual-webkit',
+      testMatch: '**/visual/tabs.spec.ts',
+      retries: 0,
+      timeout: 120_000,
+      snapshotPathTemplate: '{testDir}/__screenshots__/webkit/{testFilePath}/{arg}{ext}',
+      use: {browserName: 'webkit', viewport: VIEWPORTS.tablet},
+    },
   ],
 });

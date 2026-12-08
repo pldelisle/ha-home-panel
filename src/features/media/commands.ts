@@ -6,6 +6,7 @@
 import type {Speaker} from '../../providers/media-players.ts';
 import type {Command} from '../../core/commands.ts';
 import {overlayKey} from '../../core/overlay-key.ts';
+import {sceneOn} from '../../providers/scenes.ts';
 import type {TvInputs} from '../../providers/tv-source.ts';
 
 /** The overlay keys, one function per held value: a typo is a compile error, and two kinds of value never share a key. */
@@ -72,13 +73,7 @@ export const speakerVolume = (speaker: Pick<Speaker, 'id'>, level: number): Comm
   holds: [K.volume(speaker.id)],
 });
 
-export const runScene = (id: string, name: string): Command => ({
-  domain: 'scene',
-  service: 'turn_on',
-  data: {entity_id: id},
-  holds: [K.ran(id)],
-  done: {key: 'media.sceneOn', values: {name}},
-});
+export const runScene = (id: string, name: string): Command => ({...sceneOn(id, name), holds: [K.ran(id)]});
 
 /** Turns a routine (a mode of the config) on or off. */
 export const setMode = (id: string, on: boolean, name: string): Command => ({

@@ -1,7 +1,7 @@
 // sceneTiles: the Home scenes row, from the test house and from literal scenes; the expected lines are literals, in both languages.
 import {describe, expect, test} from 'vitest';
 import {K, SCENE_RAN_MS} from '../../../../src/features/media/commands.ts';
-import {hasScenes, sceneIcon, sceneTiles} from '../../../../src/features/media/scenes.ts';
+import {hasScenes, sceneTiles} from '../../../../src/features/media/scenes.ts';
 import {OverlayStore} from '../../../../src/ui/overlay-store.ts';
 import {entity, type FakeHass} from '../../fake-hass.ts';
 import {NOW, depsOf, fullHouse, houseOf, readingOf, type Language} from './support.ts';
@@ -233,22 +233,6 @@ describe('a mode', () => {
   test('shows the value the overlay holds, until Home Assistant agrees', () => {
     const held = holding({[K.on('input_boolean.off')]: true});
     expect(tilesOf(house, 'en', {modes}, held)[1]).toMatchObject({subLine: 'On', active: true, pressed: 'true'});
-  });
-});
-
-describe('sceneIcon', () => {
-  test.each([
-    ['scene.night_mode', 'moon'],
-    ['scene.bedtime', 'moon'],
-    ['scene.movie_night', 'tv'],
-    ['scene.film', 'tv'],
-    ['scene.dinner', 'dinner'],
-    ['scene.souper', 'dinner'],
-    ['scene.away', 'exit'],
-    ['scene.leaving', 'exit'],
-    ['scene.relax', 'house'],
-  ])('%s is %s', (id, icon) => {
-    expect(sceneIcon(id)).toBe(icon);
   });
 });
 

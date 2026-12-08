@@ -3,7 +3,7 @@
 // menu has them); properties down (`side`), a method to open it for a button and events up (`page-menu-pick` with the page's id and what was chosen). The page's name is only the menu's accessible name, drawn as text.
 // Must not: rename or delete anything (the shell does), know which pages there are, or draw a button of the dock.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
-import {PopoverMenuController} from '../ui/popover-menu.ts';
+import {PopoverMenuController, placeBeside} from '../ui/popover-menu.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {common} from '../ui/styles/index.ts';
@@ -22,7 +22,6 @@ export class PageMenuPickEvent extends CustomEvent<{id: string; action: PageMenu
 
 const ROW_PX = 44;
 const PAD_PX = 12;
-const GAP_PX = 4;
 
 export class PageMenu extends LitElement {
   static override properties = {
@@ -72,11 +71,7 @@ export class PageMenu extends LitElement {
   private readonly onBeforeToggle = (e: Event): void => {
     this.menus.onBeforeToggle(e);
     if (!this.side || (e as ToggleEvent).newState !== 'open' || !this.anchor) return;
-    const menu = e.currentTarget as HTMLElement;
-    const box = this.anchor.getBoundingClientRect();
-    menu.style.right = 'auto';
-    menu.style.left = `${box.right + GAP_PX}px`;
-    menu.style.top = `${Math.max(GAP_PX, Math.min(box.top, document.documentElement.clientHeight - GAP_PX - (2 * ROW_PX + PAD_PX)))}px`;
+    placeBeside(e.currentTarget as HTMLElement, this.anchor, 2 * ROW_PX + PAD_PX);
   };
 
   private pick(action: PageMenuAction): void {

@@ -4,10 +4,12 @@
 // the page is made of (`light:<key>`, `lights:other` and `lamp:<id>`; the Scenes row is the shell's); the shell draws the bar and the page grid, so `pane` is only the sheets again. Edit mode is the shell's (a feature never imports it) and
 // saves the layout under `lights`; the old `light_order` is read as the default order, and Reset this page shadows it (`lightsResetPlan`). Lights sits on the phone's bar, so the More page never lists it and it has no summary.
 // Its `room` part is the Lights tiles of a room view (ADR 0039) and the lights capsule of the room's card (spec 30, A6). It re-exports `glance`, the Home pane's tile reader (glance.ts, #267), and the ids that tile subscribes to (#268).
+// Its `dockActions` are the hold's menu on the dock button (spec 50).
 // Must not: draw or hold state, import another feature, or read an entity itself.
 import {html} from 'lit';
 import './key.ts'; // defines <hp-lights-key>
 import {lightsBar, lightsLayout, litCount} from './dashboard.ts';
+import {lightsDockActions} from './dock-actions.ts';
 import {lightIds} from './ids.ts';
 import {adaptiveReading, houseLightTiles, lightRoomItems, lightRoomUnits, readLights} from './inputs.ts';
 import {lightsKinds} from './kinds.ts';
@@ -43,6 +45,8 @@ export const lightsFeature: FeatureDescriptor = {
     const rooms = new Set(areas.flatMap(area => (area.areaId ? [area.areaId] : []))).size;
     return lights ? store.t('welcome.found.lights', {lights, rooms}) : null;
   },
+  // a hold on the dock button: All off and the house's first scenes (spec 50, ADR 0071)
+  dockActions: ({store}) => lightsDockActions(store),
   // the sheets are over the screen whichever page asked for them: the dashboard's tile, a room view's, Home's
   overSheets: [ROOM_SHEET, HISTORY_SHEET],
   // the tiles and cards of the page, and the Lights tiles of Home and the room views, are items of the arrangeable pages (spec 40)

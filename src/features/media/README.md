@@ -22,7 +22,7 @@ src/features/media/
   ids.ts                   mediaIds(store): the TV, its wake button, the speakers, the scenes and the modes
   inputs.ts                TV_SOURCES, findTv, readMedia(states, registries, names, sources): MediaInputs
   model.ts                 mediaModel(inputs, {t, names, overlay}): MediaViewModel (summary, tv, speakers, speakersLine, tiles, labels); mediaBrief
-  scenes.ts                sceneTiles(states, registries, config, overlay, deps): SceneTileView[]; sceneIcon; roomSceneIds, sceneAreas: the scenes of one room, for its dashboard's Scenes row
+  scenes.ts                sceneTiles(states, registries, config, overlay, deps): SceneTileView[]; roomSceneIds, sceneAreas: the scenes of one room, for its dashboard's Scenes row
   commands.ts              tvPower, tvVolume, tvMute, tvPlayPause, speakerPlayPause, speakerSkip, speakerVolume, runScene, setMode; K, SCENE_RAN_MS
   sheets.ts                CONTROLS_SHEET ('media.controls'), the sheet a phone's tile asks for, and controlsKeyOf, the reader of its detail
   media-pane.ts            <hp-media-pane>: the sheets of a speaker and of the television (history, then controls); media-pane.element.css
@@ -75,7 +75,7 @@ A scene's look (spec 51): `SceneLooks` reads the recorder, through the panel's c
 
 Each command is a pure function returning the kit's `Command`: the service, the optimistic keys it holds (`K`, one typed function per key) and the toast it says on success. The element holds the value the key names and runs the command; nothing here sends. `tvPower(tv, true)` carries the wake-on-LAN button as `fallback` when the house has one, whichever set was chosen, as the legacy `tv()` does.
 
-`sceneIcon` and the scenes' order are the legacy panel's rules, which #220 deleted. The legacy panel's `speakers()` and `tv()` went with the legacy stack (#266).
+`sceneIcon` and the scenes' order are the legacy panel's rules, which #220 deleted; they live in `src/providers/scenes.ts` since spec 50, which Lights' dock actions read too. The legacy panel's `speakers()` and `tv()` went with the legacy stack (#266).
 
 ## The elements
 

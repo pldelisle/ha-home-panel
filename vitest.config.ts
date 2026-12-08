@@ -17,6 +17,7 @@ export default defineConfig({
         'src/providers/**/*.ts',
         'src/features/*/{ids,inputs,model,rules,tiles,history,scenes,commands,colour,flow-layout,water-chart,charts,sankey-layout,schedule,checks,order,layout,state,traces,sentences,timeline-layout,graph,mermaid-def,outcome,reason,outcome-text,activities,done,cards,moon,sheet-chart,sheet-days,sheet-data,sun-sheet,moon-sheet,rotation,card-cache,glance,catalog,period,plan,instructions,evaluate,meter,compare,degree-days,sources,weather,energy,costs,uses,rhythm,outside,indoor,inside,year,appliances,appliance-words,storage,storage-words,utilities,gas,utility-words,figures,figure-words,observations,summary,about,seen,notes,rings,rings-layout}.ts', // the pure files; the elements are proven by the harness
         'src/features/stack/loader.ts', // the same, for the smart stack's Energy-today filler
+        'src/features/stack/outage-history.ts', // the smart stack's "Internet back" history, a controller over the statistics cache tested with a fake cache, store and host
         'src/features/ask/scope.ts', // the Ask scope's pure functions (spec 36): the resolver, the scoped catalog, the opening plan and the scoped suggestions
         'src/features/ask/loader.ts', // the Ask sheet's controller over the AI Task and the statistics cache, tested with a fake API client, cache and host; the sheet that mounts it is proven by the harness
         'src/features/live/loader.ts', // a controller over the statistics cache through the kit's WindowedHistory, tested with a fake cache, store and host
@@ -89,6 +90,7 @@ export default defineConfig({
         'src/features/ask/scope.ts': {statements: 100},
         'src/features/live/loader.ts': {statements: 100},
         'src/features/stack/loader.ts': {statements: 100},
+        'src/features/stack/outage-history.ts': {statements: 100},
         'src/features/car/loader.ts': {statements: 100},
         'src/features/car/map.ts': {statements: 100},
         'src/features/security/door-view.ts': {statements: 100, branches: 100},

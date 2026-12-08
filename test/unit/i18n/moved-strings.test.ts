@@ -284,6 +284,9 @@ describe.each([
       // the scene used last (spec 51)
       'media.usedLast',
       'media.history.onFor',
+      // a hold on the dock's Media button (spec 50) is new words, not moved ones
+      'media.dock.pause',
+      'media.dock.play',
     ],
   ],
   // the page's bar chip, the Last motion card, the quick actions and the history's words for a leak sensor, a lock, a garage door and an alarm (spec 44, Dashboards 11) are new words of the redesign, not moved ones; so are the door view's (spec 32)
@@ -555,7 +558,25 @@ describe.each([
   ],
   ['people', 'people.', ['src/features/people/'], []],
   // the Morning brief's card (spec 34) is new words, not moved ones: the catalogs' own test covers their French
-  ['stack', 'stack.', ['src/features/stack/'], [], ['stack.brief']],
+  [
+    'stack',
+    'stack.',
+    ['src/features/stack/'],
+    [],
+    // the Morning brief's card, and the internet's three (spec 28, Home health 4), which came after the move
+    [
+      'stack.brief',
+      'stack.internetDown',
+      'stack.onBackupLine',
+      'stack.internetBack',
+      'stack.backAfter',
+      'stack.sinceAt',
+      // and Home health 5's two cards (the speed below the plan, the evening's waiting updates)
+      'stack.speedBelowPlan',
+      'stack.speedOfPlan',
+      'stack.firmwareWaiting',
+    ],
+  ],
   // the room card's capsules (spec 30, A6) and the Home sentence (spec 33, said by src/features/live/sentence.ts) are new words, not moved ones: the catalogs' own test covers their French
   [
     'home',

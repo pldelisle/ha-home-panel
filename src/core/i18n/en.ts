@@ -291,6 +291,8 @@ export const en = {
   'media.tvTurnedOff': 'TV turned off',
   'media.speakerPlaying': '{name} playing',
   'media.speakerPaused': '{name} paused',
+  'media.dock.pause': 'Pause {name}',
+  'media.dock.play': 'Play {name}',
   'media.sceneOn': '{name} on',
   'media.modeOn': '{name} on',
   'media.modeOff': '{name} off',
@@ -435,6 +437,8 @@ export const en = {
   // a section's name where the phone bar has room for one short word under its icon (the title stays the tooltip and the name a screen reader reads)
   'auto.short': 'Routines',
   // the dock and the rail (src/shell/home-panel.ts): the section tabs' name as a list, and the dock's Rooms entry, which is also the Rooms sheet's heading and Home's Rooms section's
+  'dock.holdHint': 'Hold, or press Shift+F10, for quick actions',
+  'dock.menu': '{name} quick actions',
   'nav.sections': 'Sections',
   'nav.rooms': 'Rooms',
   // a room view on the phone: the button that returns to Home (src/shell/room-pane.ts)
@@ -2270,6 +2274,14 @@ export const en = {
   'stack.door.foot': 'Stays here until the door closes',
   'stack.lights.label': 'Lights unreachable',
   'stack.since': 'since {when}',
+  'stack.sinceAt': 'since {when}',
+  'stack.internetDown': 'Internet down',
+  'stack.onBackupLine': 'On the backup line',
+  'stack.internetBack': 'Internet back',
+  'stack.backAfter': 'after {d}',
+  'stack.speedBelowPlan': 'Speed below plan',
+  'stack.speedOfPlan': 'of {plan} Mb/s',
+  'stack.firmwareWaiting': '{n, plural, one {# network update waiting} other {# network updates waiting}}',
   'stack.lights.unit': '{n, plural, one {light} other {lights}}',
   'stack.lights.foot': 'They are not answering Home Assistant',
   'stack.warning.many': '{n} warnings in effect',

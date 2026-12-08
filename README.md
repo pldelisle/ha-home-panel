@@ -424,6 +424,7 @@ Anyone can arrange the panel: what each page shows, in which order, and how big.
 | -------------------------------------------------- | ---------------------------------------------- |
 | ![Home in edit mode](docs/arrange-edit-tablet.png) | ![The library](docs/arrange-library-phone.png) |
 
+- **Hold a dock icon for quick actions.** Hold a dock icon for half a second (or right-click it, or press the menu key or Shift+F10 on it) and a small menu opens at the icon: on Lights, **All off** and your scenes (up to four, in the order of your `scenes:` option); on Media, **Pause** for what is playing and **Play** for what is paused. A tap still opens the page, and the other icons have no menu. It is off in edit mode, on a look-only screen and on the idle clock.
 - **Hold to edit.** Hold a finger on a tile, a card or the ground of a page for about a second. The tiles wobble (they take a dashed outline instead when your device asks for Reduce Motion) and a bar appears above the dock with **Add**, **Undo**, **Reset this page** and **Done**. There is a way in with no hold too: **Edit this page** in the Settings popup (the gear), a right click, or the menu key. Edit mode ends with Done, with Escape, when you go to another section, when the panel goes to its idle clock, or after three minutes without a touch. Nothing is lost by leaving: every change was saved as you made it.
 - **What can be arranged.** Home, each room's page, the Lights, Climate, Automations and Devices tabs and the pages you make yourself (below). The other tabs (Energy, Car and so on) stay as the panel composes them; you can only take their button out of the dock.
 - **Order.** Drag a tile where you want it and the others make room. Without a drag, a tile has a menu (the round button at its top right) with **Move earlier** and **Move later**, and a tile you have focused with the keyboard moves with the arrow keys.
@@ -463,6 +464,10 @@ npm run test:visual:docker           # compares every tab with its screenshot ba
 npm run test:visual:update           # records new baselines, inside Docker
 npm run test:visual:container        # the same two, through Apple's `container` CLI (container system start)
 npm run test:visual:update:container
+npm run test:visual:webkit:docker    # the tabs matrix in WebKit, compared with its own baselines, inside Docker
+npm run test:visual:webkit:update    # records them, inside Docker
+npm run test:visual:webkit:container # the same two, through `container`
+npm run test:visual:webkit:update:container
 ```
 
 If `npm run format:check` still fails after one `npm run format`, run `npm run format` again: Prettier settles some chains on the second pass.
@@ -480,6 +485,7 @@ The test server listens on port 4173 unless `E2E_PORT` names another, so several
 `npm run test:visual` runs the screenshot project against the baselines in `test/e2e/__screenshots__/`, and only ever inside the Playwright image
 (Linux arm64, as in CI): compare with `test:visual:docker` or `test:visual:container` (Apple's `container`, after `container system start`), rewrite with
 `test:visual:update` or `test:visual:update:container`. Baselines are only ever regenerated through the Docker or container script, never on the bare host.
+The WebKit baselines are the tabs matrix only, live under `test/e2e/__screenshots__/webkit/`, and are recorded only in the image too (a Mac's own WebKit draws text differently); CI's `webkit` job compares them.
 The scripts build `dist/` on your machine and only run Playwright inside Linux, because Vite's native bundler is installed for your platform, not for Linux's.
 
 The three pictures at the top of this file (`docs/tablet-home.png`, `docs/phone-home.png`, `docs/tablet-climate-dark.png`) are taken from the made-up house by `npm run readme:shots`, which runs `test/e2e/readme-shots.spec.ts` inside the same Playwright image, so the fonts and the edges match the baselines. Run it after a release that changes how Home or Climate look, and commit the three files it rewrites.
