@@ -177,13 +177,13 @@ test.describe('on the phone', () => {
   });
 });
 
-test.describe('the Rooms entry', () => {
+test.describe('the tablet dock’s More', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
   test.beforeEach(() => tabletOnly());
 
   test('on the tablet dock opens no menu', async ({house}) => {
     await panelSettled(house);
-    await house.root().locator('#roomstab').click({button: 'right'});
+    await house.root().locator('#moretab').click({button: 'right'});
     await expect(anyMenu(house)).toHaveCount(0);
   });
 });

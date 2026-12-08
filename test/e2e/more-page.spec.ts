@@ -1,6 +1,6 @@
 // The phone's More page: what a person does with it. Spec: docs/specs/14-lit-shell.md, "The registry and the frame" (More) and acceptance
 // criterion 9; ADR 0069 (More is a page, not a sheet); the page is `<hp-more-page>`, an element of the shell with its own shadow root (ADR 0019).
-// It is a phone page: the tablet's rail holds every section, so there is no More button there.
+// The tablet's dock has its own More, which shows the same page (ADR 0074; dock.spec.ts): these are the phone's.
 import {test, expect, phoneOnly, type House} from './fixtures';
 import {FULL_CFG, VIEWPORTS} from './houses';
 
@@ -106,10 +106,15 @@ test('a room row opens the room view from More', async ({house}) => {
   await expect(page(house)).toBeHidden();
 });
 
-test('More is a phone page: when the shape leaves the phone it is gone', async ({house}) => {
+test('when the shape leaves the phone the page stays, the tablet dock’s More selected (ADR 0074)', async ({house}) => {
   await moreTab(house).click();
   await expect(page(house)).toBeVisible();
   await house.page.setViewportSize(VIEWPORTS.tablet);
+  await expect(page(house)).toBeVisible();
+  await expect(moreTab(house)).toHaveAttribute('aria-selected', 'true');
+  // every section after Home is listed now, as the tablet's page lists them
+  await expect(tile(house, 'lights')).toHaveCount(1);
+  await house.root().locator('#tab-home').click();
   await expect(page(house)).toBeHidden();
   await expect(house.root().locator('#pane-home')).toBeVisible();
 });

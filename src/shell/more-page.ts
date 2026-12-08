@@ -1,4 +1,4 @@
-// <hp-more-page>: the phone's More page, the sections the bar does not hold, one summary tile each, and the rooms, in its own shadow root.
+// <hp-more-page>: the More page of the phone's bar and the tablet's dock (ADR 0074), the sections (those the phone's bar does not hold, or every one after Home on a tablet), one summary tile each, and the rooms, in its own shadow root.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) drawn from the dock's rows after the bar; a page of the tab bar and not a sheet (Apple HIG, Tab bars: a tab shows a page, ADR 0069), so it draws no chrome of its own, only a heading and the list;
 // properties down, events up (Lit docs, Events): a tile's `tile-open` becomes the kit's `TabSelectEvent`.
 // A custom page of the house is a tile like a section (its icon and its name, drawn as text); in edit mode its cell also has a menu button that asks for Rename and Delete, as its dock button's menu does. Below the sections it lists the rooms, a Rooms heading and a row for each, since the phone has no room cards (ADR 0039, #511): the kit's list rows (`.arow`).
@@ -42,7 +42,7 @@ export class MorePage extends LitElement {
     current: {},
     editing: {type: Boolean},
   };
-  /** What it lists: the dock's rows after the phone's bar (`dockRows`), sections and custom pages, in the dock's order. */
+  /** What it lists: the dock's rows after the phone's bar, or after Home on a tablet (`dockRows`), sections and custom pages, in the dock's order. */
   declare rows: readonly DockRow[];
   /** Which tabs this house shows; a section it hides is not listed. */
   declare shown: Readonly<Partial<Record<FeatureKey, boolean>>>;
@@ -88,7 +88,7 @@ export class MorePage extends LitElement {
       ${this.renderRooms()}`;
   }
 
-  // The shell draws this element only while More is shown, so a tablet never draws a tile. In edit mode each is in a cell with its remove badge (a real button here: this is no tablist).
+  // The shell draws this element only while More is shown, so a hidden page holds no tile. In edit mode each is in a cell with its remove badge (a real button here: this is no tablist).
   private renderTiles() {
     const {t} = this.store.store;
     return repeat(
