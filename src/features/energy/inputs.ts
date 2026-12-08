@@ -1,17 +1,19 @@
 // readEnergy: the live power, Hilo, Hydro-Québec, the Wallbox and the water heater of the house, read into the inputs the model takes.
 // Pattern: a composition of readers (ADR 0025): the flow, the tier and the charger from the providers, the water heater from the config's two
-// sensors, so the feature knows no integration's naming; the water heater's name is the resolver's, picked by the rule of the legacy `whName` (deleted in #239).
+// sensors and its switch (the provider finds it on their device, so the registries come along), so the feature knows no integration's naming; the water heater's name is the resolver's, picked by the rule of the legacy `whName` (deleted in #239).
 // `energyOf` is the store's reading of it, kept for one hass (what the dashboard's items ask).
 // Must not: word anything a person reads, read the clock, or touch the DOM or `hass`.
 import type {ResolvedConfig} from '../../core/config.ts';
-import type {HassEntities} from '../../core/hass.ts';
+import type {HassEntities, Registries} from '../../core/hass.ts';
 import type {Names} from '../../core/i18n/names.ts';
+import {registriesOf} from '../../core/registry.ts';
 import type {PanelStore} from '../../core/store.ts';
 import {hasState, kilowattsOf, numberOf, textAttributeOf} from '../../core/states.ts';
 import {hiloChallenge, hiloPresent, hiloRates, hiloRewards, type HiloRates} from '../../providers/hilo.ts';
 import {hydroQuebec, type HydroQuebecInputs} from '../../providers/hydro-quebec.ts';
 import {powerNow, type PowerNow} from '../../providers/power.ts';
 import {wallbox, type WallboxInputs} from '../../providers/wallbox.ts';
+import {waterHeaterSwitch, type WaterHeaterSwitch} from '../../providers/water-heater-switch.ts';
 import type {RingKey} from './rings.ts';
 
 /** The water heater's own name is its sensor's, without the measurement ("Tank Temperature" is "Tank"): the legacy `whName`'s rule, deleted in #239. */
@@ -28,6 +30,8 @@ export interface WaterInputs {
   present: boolean;
   /** What its sheet's Ask about names (spec 36): its energy meter when the house has one, else its power as a measure; null with neither. */
   ask: {entity: string; kind: 'meter' | 'measure'} | null;
+  /** The switch that turns it on and off (the config's, else the one on its power sensor's device); null when it has none. */
+  switch: WaterHeaterSwitch | null;
 }
 
 export interface EnergyInputs {
@@ -49,8 +53,13 @@ export interface EnergyInputs {
   meter: string | null;
 }
 
-/** The inputs of the house at these states. */
-export function readEnergy(states: HassEntities, config: ResolvedConfig, names: Names): EnergyInputs {
+/** The inputs of the house at these states; the registries find the water heater's switch on its sensors' device (without them, only the config's). */
+export function readEnergy(
+  states: HassEntities,
+  config: ResolvedConfig,
+  names: Names,
+  registries: Registries = {},
+): EnergyInputs {
   const {whT, whP, whE, energy} = config.entities;
   // the first of the two sensors that has a friendly name, resolved: a name in the `names:` block wins
   const named = [whT, whP].find((id): id is string => !!textAttributeOf(states, id, 'friendly_name'));
@@ -74,6 +83,7 @@ export function readEnergy(states: HassEntities, config: ResolvedConfig, names: 
           : whP && hasState(states, whP)
             ? {entity: whP, kind: 'measure'}
             : null,
+      switch: waterHeaterSwitch(states, registries, config),
     },
     rings: {
       heat: config.rooms.some(room => hasState(states, room.power)),
@@ -95,7 +105,7 @@ export function energyOf({hass, config, names}: Pick<PanelStore, 'hass' | 'confi
   if (!hass) return null;
   const hit = memo.get(hass);
   if (hit && hit.config === config && hit.names === names) return hit.inputs;
-  const inputs = readEnergy(hass.states, config, names);
+  const inputs = readEnergy(hass.states, config, names, registriesOf(hass));
   memo.set(hass, {config, names, inputs});
   return inputs;
 }

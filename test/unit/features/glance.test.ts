@@ -184,6 +184,15 @@ describe('Energy and the water heater', () => {
     );
     expect(tile).toMatchObject({value: 'No reading', missing: true, line: 'Heating'});
   });
+
+  test('a water heater switched off says Off, whatever its power sensor reads; on, the power says', () => {
+    const config = {...FULL_CFG, entities: {...FULL_CFG.entities, water_heater_switch: 'switch.tank'}};
+    const off = full({'switch.tank': {state: 'off'}, 'sensor.water_heater_power': {state: '3000'}}, config);
+    expect(waterGlance(off, noHistory)?.line).toBe('Off');
+    expect(waterGlance(full({'switch.tank': {state: 'off'}}, config, 'fr'), noHistory)?.line).toBe('Éteint');
+    const on = full({'switch.tank': {state: 'on'}, 'sensor.water_heater_power': {state: '3000'}}, config);
+    expect(waterGlance(on, noHistory)?.line).toBe('Heating');
+  });
 });
 
 describe('Air', () => {

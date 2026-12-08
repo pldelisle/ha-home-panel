@@ -196,6 +196,8 @@ export interface EnergyViewModel {
     ask: {entity: string; kind: AskAboutKind} | null;
     /** Yesterday's anomaly note, "Used 3.1 kWh more than usual yesterday."; null on a usual day and before the history loads. */
     note: string | null;
+    /** The sheet's On and Off, for a water heater with a switch: its entity, whether it is on, and the row's words; null without one. */
+    switch: {id: string; on: boolean; enabled: boolean; heading: string; line: string; label: string} | null;
   };
   hilo: {
     present: boolean;
@@ -547,7 +549,9 @@ export function energyModel(
   const {power: live, hilo, water} = inputs;
   const tier = TIER_WORDS[hilo.tier];
   const challenge = challengeText(inputs.challenge, t);
-  const heating = (water.power ?? 0) > LIVE_KW;
+  // a water heater switched off is Off, whatever its power sensor still says
+  const off = water.switch !== null && !water.switch.on;
+  const heating = !off && (water.power ?? 0) > LIVE_KW;
   const cents = (rate: number | null): string | null => fixedOr(fmt, rate === null ? null : rate * 100, 2);
   const tank = temperatureFigure(fmt, water.temperature);
   const heatingText = t('energy.water.heating', {power: power(fmt, (water.power ?? 0) * 1000)});
@@ -571,7 +575,7 @@ export function energyModel(
           {
             key: 'water' as const,
             label: t('energy.water.title'),
-            sub: heating ? heatingText : t('energy.idle'),
+            sub: off ? t('energy.water.off') : heating ? heatingText : t('energy.idle'),
             ...reading(t, tank, UNIT.degrees),
             on: heating,
           },
@@ -597,12 +601,31 @@ export function energyModel(
       title: t('energy.water.title'),
       name: water.name,
       temperature: reading(t, tank, UNIT.degrees),
-      state: {heating, text: heating ? heatingText : t('energy.water.idle', {power: power(fmt, 0)})},
+      state: {
+        heating,
+        text: off ? t('energy.water.off') : heating ? heatingText : t('energy.water.idle', {power: power(fmt, 0)}),
+      },
       chart: history ? waterChartGeometry(history.wh24, now, {t, fmt}) : null,
       legend: history ? LEGEND.map(({kind, label}) => ({kind, label: t(label)})) : [],
       line: history ? waterLine(history, now, {t, fmt}) : null,
       ask: water.ask,
       note: noteOf(history, 'water', {t, fmt}),
+      switch: water.switch
+        ? {
+            id: water.switch.id,
+            on: water.switch.on,
+            enabled: water.switch.available,
+            heading: water.name || t('energy.water.title'),
+            line: t(
+              !water.switch.available
+                ? 'energy.water.switchUnavailable'
+                : water.switch.on
+                  ? 'energy.water.switchOn'
+                  : 'energy.water.switchOff',
+            ),
+            label: t('energy.water.switchLabel'),
+          }
+        : null,
     },
     hilo: {
       present: inputs.hiloPresent,

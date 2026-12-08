@@ -9,3 +9,8 @@
 [slot='icon'] {
   display: contents;
 }
+/* the water heater's On and Off leads its sheet, a gap above the card's box */
+.wswitch {
+  display: block;
+  margin-bottom: 12px;
+}

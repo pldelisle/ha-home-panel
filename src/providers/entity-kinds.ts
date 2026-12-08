@@ -1,6 +1,7 @@
 // Which entities the device tiles show (spec 31): per kind, every entity that counts, with its area, its device and the id its name is asked by, and none that another subject already reads.
 // Pattern: a specification (Evans and Fowler, "Specifications") applied once over the states and the registries; the claims of the other providers are unioned
-// and subtracted (ADR 0025: a shared reading lives in a provider), so "is this switch already the charger's" has one answer.
+// and subtracted (ADR 0025: a shared reading lives in a provider), so "is this switch already the charger's" has one answer. The water heater's switch
+// (water-heater-switch.ts) counts as a water heater, the kind of what it drives.
 // The sensitive kinds (`sensitive`, spec 41 D16) are left out too when the store says the person may not see them (`config.devices.hideSensitive`); the live pill's
 // attention reads them all again (`withSensitive`), by name and with no control.
 // Must not: word anything, read the clock or the DOM, draw a tile, or count an entity another subject claims, whatever the config's `show` says.
@@ -20,6 +21,7 @@ import {claimed as power} from './power.ts';
 import {claimed as sun} from './sun.ts';
 import {claimed as unifiProtect} from './unifi-protect.ts';
 import {claimed as wallbox} from './wallbox.ts';
+import {waterHeaterSwitchId} from './water-heater-switch.ts';
 
 /** The kinds of device spec 31 draws, in the order of its table. */
 export const DEVICE_KINDS = [
@@ -183,11 +185,13 @@ export function entityKinds(
     CountedEntity[]
   >;
   const claimed = claimedIds(states, registries, config, claims);
+  // the switch of a water heater that has no `water_heater` entity (a load controller's) is that water heater, not a plug
+  const heaterSwitch = waterHeaterSwitchId(states, registries, config);
   const byDevice = entitiesByDevice(registries);
   const shown = new Set(config.devices.show);
   const hidden = config.devices.hide.map(matcher);
   for (const id of Object.keys(states)) {
-    const kind = kindOf(id, states);
+    const kind = id === heaterSwitch ? 'waterHeater' : kindOf(id, states);
     if (!kind || claimed.has(id)) continue;
     if (config.devices.hideSensitive && sensitive(kind, states[id]?.attributes.device_class)) continue;
     if (
