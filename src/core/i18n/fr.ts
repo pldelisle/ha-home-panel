@@ -450,8 +450,6 @@ export const fr: Record<MessageKey, string> = {
   'room.back': 'Accueil',
   'room.reading.temperature': 'Température {n}',
   'room.reading.humidity': 'Humidité {n}',
-  'rooms.sub': 'Toutes les pièces de la maison',
-  'rooms.close': 'Fermer',
   'more.title': 'Plus',
   'more.sub': 'Toutes les sections',
   'settings.title': 'Réglages',
