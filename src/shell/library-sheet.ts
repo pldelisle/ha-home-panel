@@ -1,5 +1,5 @@
 // <hp-library-sheet>: the library, a sheet listing what can be put on the page by group (Cards, Rooms, Scenes), with a search field at its top; a tap on an item the page does not have asks for it to be added.
-// Pattern: humble object (Meszaros, xUnit Test Patterns) composing the kit's <hp-sheet> for its chrome, as <hp-rooms-sheet> does; properties down (`groups`, `open`, `announcement`), events up (Lit docs, Events):
+// Pattern: humble object (Meszaros, xUnit Test Patterns) composing the kit's <hp-sheet> for its chrome, as the welcome sheet does; properties down (`groups`, `open`, `announcement`), events up (Lit docs, Events):
 // the tap is a `LibraryAddEvent`, the sheet's `sheet-close` passes through. It lists what `library` made of the page (`src/shell/library.ts`) and narrows it with `filterLibrary`; it knows no page.
 // An item the page has shows a check mark and is no button. After an add the sheet stays open: focus goes to the next item that can still be added (else the search field), the row that was pressed having stopped
 // being a button. Its own live region says what the page said ("Added Kitchen"), and so does the "nothing matches" line, which is there before it has anything to say: a sheet is modal, so a region outside it is not heard.

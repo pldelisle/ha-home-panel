@@ -3,6 +3,7 @@
 // too, and its tap does not follow. Without an `ask` block, no surface draws a button and no tile's press is taken.
 import {test, expect, phoneOnly, tabletOnly, type House} from './fixtures';
 import type {Locator} from '@playwright/test';
+import {holdMouse, holdTouch} from './hold';
 import {openRoom} from './rooms-nav';
 import {setTextSize} from './settings-controls';
 import {AFTERNOON, FULL_CFG} from './houses';
@@ -302,34 +303,6 @@ const doorTile = (house: House) =>
 /** The Ask sheet, whatever it is about, while it is open. */
 const anyAsk = (house: House) => house.root().getByRole('dialog', {name: /^Ask/});
 
-/** A mouse held on an element's centre for `ms` on the page's clock, then lifted. */
-const holdMouse = async (house: House, target: Locator, ms: number) => {
-  await target.scrollIntoViewIfNeeded();
-  const box = (await target.boundingBox())!;
-  // the tile's corner: a thermostat's stepper and humidity line sit across its middle (spec 48)
-  await house.page.mouse.move(box.x + 16, box.y + 16);
-  await house.page.mouse.down();
-  await house.clock.runFor(ms);
-  await house.page.mouse.up();
-};
-
-/** A finger held on an element for `ms`: the pointer events a touch sends, as `touchscreen.tap` cannot hold. */
-const holdTouch = async (house: House, target: Locator, ms: number) => {
-  const box = (await target.boundingBox())!;
-  const at = {
-    clientX: box.x + box.width / 2,
-    clientY: box.y + box.height / 2,
-    pointerId: 7,
-    pointerType: 'touch',
-    isPrimary: true,
-    bubbles: true,
-    composed: true,
-  };
-  await target.dispatchEvent('pointerdown', at);
-  await house.clock.runFor(ms);
-  await target.dispatchEvent('pointerup', at);
-};
-
 /**
  * Whether a right click and a click on a tile's button were prevented by the time they reached the tile's host: a listener added after the controller's, in the same phase (the click's is
  * capturing, as the tile's button stops its click), reads `defaultPrevented`.
@@ -360,7 +333,7 @@ test.describe('the long press, with Ask', () => {
     await house.tab('climate');
     const tile = climateTile(house, 'bedroom');
     await expect(tile).toHaveAttribute('ask-press', '');
-    await holdMouse(house, tile, 600);
+    await holdMouse(house, tile, 600, 'corner');
     await expect(askDialog(house, 'Ask about Bedroom')).toBeVisible();
     await expect(askSheet(house).locator('#ask-scope')).toContainText('Bedroom');
     await expect(climateSheets(house).locator('hp-sheet[open]')).toHaveCount(0);
@@ -378,7 +351,7 @@ test.describe('the long press, with Ask', () => {
   test("a 100 ms tap opens the room's sheet as before, and no Ask", async ({house}) => {
     await withAsk(house);
     await house.tab('climate');
-    await holdMouse(house, climateTile(house, 'bedroom'), 100);
+    await holdMouse(house, climateTile(house, 'bedroom'), 100, 'corner');
     await expect(climateSheets(house).locator('hp-sheet')).toHaveAttribute('open', '');
     await expect(anyAsk(house)).toHaveCount(0);
   });
@@ -414,7 +387,7 @@ test.describe('the long press, with Ask', () => {
     await withAsk(house);
     await openRoom(house, 'living_room');
     const card = house.root().locator('#pane-room hp-sensor-card');
-    await holdMouse(house, card.getByRole('button', {name: /^Front door/}), 600);
+    await holdMouse(house, card.getByRole('button', {name: /^Front door/}), 600, 'corner');
     await expect(askDialog(house, 'Ask about Front door')).toBeVisible();
     await expect(house.root().locator('hp-sensor-history')).toHaveCount(0);
   });
@@ -430,7 +403,7 @@ test.describe('the long press, without Ask', () => {
     await expect(tile).not.toHaveAttribute('ask-press');
     expect(await preventedAtHost(tile)).toEqual([false, false]);
     await house.page.keyboard.press('Escape');
-    await holdMouse(house, tile, 600);
+    await holdMouse(house, tile, 600, 'corner');
     await expect(anyAsk(house)).toHaveCount(0);
     await house.page.keyboard.press('Escape');
     await house.tab('cams');

@@ -104,3 +104,10 @@
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
 }
+/* On a tablet (ADR 0074) the page has the width of the screen: the sections and the rooms fill it in columns of a tile's comfortable width, rather than two stretched tiles and rows the screen's width. */
+:host(:not([compact])) .morelist {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+:host(:not([compact])) .morerooms {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}

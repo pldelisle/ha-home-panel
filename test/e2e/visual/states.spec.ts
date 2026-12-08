@@ -250,7 +250,7 @@ for (const viewport of ['tablet', 'phone'] as const) {
               });
 
           if (viewport === 'tablet') {
-            // a room view (#506), opened from Home's room card: the dock's Rooms entry selected, the room's name and icon, and its Lights tiles
+            // a room view (#506), opened from Home's room card: the dock's More selected, the room's name and icon, and its Lights tiles
             test('room view', async ({house}) => {
               await openRoom(house, 'living_room');
               await expect(house.root().locator('#pane-room hp-light-tile')).toBeVisible();
@@ -322,6 +322,45 @@ test.describe('Status checks', () => {
     });
   });
 });
+
+// The Status checks with Home Assistant's own health (spec 49): a repair, two updates and an overdue backup, each row a link with its chevron.
+// The clock is frozen, so "Waiting since …" and "Last good backup on …" are the same on every run.
+for (const viewport of ['tablet', 'phone'] as const)
+  for (const theme of ['light', 'dark'] as const)
+    for (const lang of ['en', 'fr'] as const)
+      test.describe(`Status checks with Home Assistant's items, ${viewport}, ${theme}, ${lang === 'en' ? 'English' : 'French'}`, () => {
+        test.use({
+          viewport: VIEWPORTS[viewport],
+          houseOpts: {cfg: FULL_CFG, theme, lang, time: AFTERNOON, frozen: true},
+        });
+        test('a repair, two updates and a backup overdue', async ({house}) => {
+          await stopCharging(house);
+          const daysAgo = (days: number) =>
+            house.page.evaluate(d => new Date(Date.now() - d * 864e5).toISOString(), days);
+          await house.repairs([
+            {domain: 'demo', issue_id: 'old_setting', severity: 'warning', created: await daysAgo(3), ignored: false},
+          ]);
+          await house.setState('update.home_assistant_core_update', {
+            state: 'on',
+            attributes: {latest_version: '2026.12.1'},
+          });
+          await house.setState('update.studio_code_server_update', {
+            state: 'on',
+            attributes: {latest_version: '6.1.0'},
+          });
+          const old = await daysAgo(9);
+          await house.setState('sensor.backup_last_successful_automatic_backup', {state: old});
+          await house.setState('sensor.backup_last_attempted_automatic_backup', {state: old});
+          await house.setState('sensor.backup_next_scheduled_automatic_backup', {state: await daysAgo(0.25)});
+          await expect(pill(house)).toBeVisible();
+          await openPopup(house);
+          await expect(house.root().locator('#attpop').getByRole('link')).toHaveCount(3);
+          await settled(house);
+          await expect(house.page).toHaveScreenshot(`status-checks-upkeep-${viewport}-${theme}-${lang}.png`, {
+            mask: [house.root().locator('hp-glance-tile .line')],
+          });
+        });
+      });
 
 // The sensor history sheet (spec 17): the door's day, with the strip, the events, the four tiles, and, in French, its times and dates in
 // the profile's formats (`12 h`). The harness answers the door with three fixed on-periods, so the sheet is the same on every run.

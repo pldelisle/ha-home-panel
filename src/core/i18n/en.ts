@@ -291,6 +291,8 @@ export const en = {
   'media.tvTurnedOff': 'TV turned off',
   'media.speakerPlaying': '{name} playing',
   'media.speakerPaused': '{name} paused',
+  'media.dock.pause': 'Pause {name}',
+  'media.dock.play': 'Play {name}',
   'media.sceneOn': '{name} on',
   'media.modeOn': '{name} on',
   'media.modeOff': '{name} off',
@@ -441,17 +443,16 @@ export const en = {
   'nav.more': 'More',
   // a section's name where the phone bar has room for one short word under its icon (the title stays the tooltip and the name a screen reader reads)
   'auto.short': 'Routines',
-  // the dock and the rail (src/shell/home-panel.ts): the section tabs' name as a list, and the dock's Rooms entry, which is also the Rooms sheet's heading and Home's Rooms section's
+  // the dock and the rail (src/shell/home-panel.ts): the section tabs' name as a list, and the More page's Rooms heading, which is also Home's Rooms section's
+  'dock.holdHint': 'Hold, or press Shift+F10, for quick actions',
+  'dock.menu': '{name} quick actions',
   'nav.sections': 'Sections',
   'nav.rooms': 'Rooms',
   // a room view on the phone: the button that returns to Home (src/shell/room-pane.ts)
   'room.back': 'Home',
   'room.reading.temperature': 'Temperature {n}',
   'room.reading.humidity': 'Humidity {n}',
-  // the tablet's Rooms sheet (src/shell/rooms-sheet.ts), opened by the dock's Rooms entry: the line under its title and its Close button
-  'rooms.sub': 'Every room of the house',
-  'rooms.close': 'Close',
-  // the phone's More page (src/shell/more-page.ts): its title and the line under it
+  // the More page (src/shell/more-page.ts), of the phone's bar and the tablet's dock: its title and the line under it
   'more.title': 'More',
   'more.sub': 'All sections',
   // the settings popup behind the gear (src/shell/settings-popup.ts); its title is also the gear's and the popup's accessible name (src/shell/header.ts)
@@ -1844,6 +1845,21 @@ export const en = {
   'live.securityAct': 'Security digest: act now',
   'live.securityLine': "Last night's log review flagged something.",
   'live.securityClear': 'Security digest clear',
+  // Home Assistant's own health in the Status checks (spec 49, Upkeep): repairs, updates to install and the automatic backup, for an admin
+  'live.upkeep.repairs': '{n, plural, one {# repair} other {# repairs}} waiting',
+  'live.upkeep.repairsLine':
+    '{kind, select, now {Raised just now} minutes {Waiting for {n} min} hours {Waiting for {n} h} other {Waiting since {date}}}',
+  'live.upkeep.repairsUndated': 'In Settings, Repairs',
+  'live.upkeep.updates': '{n, plural, one {# update} other {# updates}} to install',
+  'live.upkeep.updateLine': '{title} {version}',
+  'live.upkeep.more': '{n} more',
+  'live.upkeep.updatesClear': 'Home Assistant up to date',
+  'live.upkeep.backupOverdue': 'Backup overdue',
+  'live.upkeep.backupFailed': 'Last backup failed',
+  'live.upkeep.backupLast':
+    '{kind, select, now {Last good backup just now} minutes {Last good backup {n} min ago} hours {Last good backup {n} h ago} other {Last good backup on {date}}}',
+  'live.upkeep.backupNever': 'No automatic backup has succeeded yet',
+  'live.upkeep.backupClear': 'Backups up to date',
   // the home health areas in the Status checks (spec 28, Home health 1): the area's word is the item's title, the line is the issue's words with how long it has stood
   'live.check.health.internet': 'Internet',
   'live.check.health.dns': 'DNS',
@@ -2348,6 +2364,9 @@ export const en = {
   'stack.days.every': 'Every day',
   'stack.days.weekdays': 'Weekdays',
   'stack.days.at': '{days} at {time}',
+  'stack.upkeep.label': 'Backup',
+  'stack.upkeep.overdue': 'Overdue',
+  'stack.upkeep.failed': 'Last one failed',
   'stack.energy.label': 'Energy today',
   'stack.energy.soFar': 'so far',
   'stack.energy.split': 'Heating {heat}% · water {water}% · car {car}%',
@@ -2798,6 +2817,7 @@ export const en = {
   'houseSettings.section.ask': 'Ask',
   'houseSettings.section.climate_station': 'Climate station',
   'houseSettings.section.review': 'Review',
+  'houseSettings.section.upkeep': 'Home Assistant',
   'houseSettings.group.weather': 'Weather',
   'houseSettings.group.sun': 'Sun',
   'houseSettings.group.energy': 'Energy',
@@ -3024,6 +3044,18 @@ export const en = {
   'houseSettings.review.tariff.fixed_per_month.label': 'Fixed per month',
   'houseSettings.review.tariff.fixed_per_month.help':
     'An amount billed once a month; a month so far counts its share. Left out, none.',
+  'houseSettings.upkeep.enabled.label': "Home Assistant's health",
+  'houseSettings.upkeep.enabled.help':
+    'For admins: repairs waiting, updates to install and a backup overdue in the status checks. The default is on.',
+  'houseSettings.upkeep.backup_overdue_days.label': 'Backup overdue after',
+  'houseSettings.upkeep.backup_overdue_days.help':
+    'Days without a successful automatic backup. A whole number from 1 to 60; the default is 7.',
+  'houseSettings.upkeep.update_platforms.label': "Home Assistant's software",
+  'houseSettings.upkeep.update_platforms.help':
+    "The integrations whose updates count: hassio (Home Assistant, its apps), marketplace and hacs. A device's firmware never counts.",
+  'houseSettings.upkeep.update_platforms.item.label': 'Integration',
+  'houseSettings.upkeep.update_platforms.item.help':
+    'The integration whose updates are Home Assistant’s own, such as hassio.',
   'houseSettings.pins.label': 'Pinned sensors',
   'houseSettings.pins.help': 'Sensors pinned as figure tiles on Home or in a room. Left out, none is pinned.',
   'houseSettings.pins.item.entity.label': 'Sensor',

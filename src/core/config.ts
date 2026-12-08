@@ -272,6 +272,15 @@ export const panelConfig = block({
       summary: optional(block({entity: optional(pattern(string(), /^ai_task\./)), instructions: optional(string())})),
     }),
   ),
+  // Home Assistant's own health in the Status checks and the smart stack (spec 49): `enabled: false` leaves it out; a backup older than `backup_overdue_days` (1 to 60, 7 by default) is overdue;
+  // `update_platforms` are the integrations whose updates are Home Assistant's own software (`hassio`, `marketplace` and `hacs` by default): a device's firmware never counts
+  upkeep: optional(
+    block({
+      enabled: optional(boolean()),
+      backup_overdue_days: optional(number()),
+      update_platforms: optional(oneOrList(string())),
+    }),
+  ),
   // the Network tab (spec 27): the devices the house depends on, each an entity id (a UniFi tracker, or a binary sensor of the household's own), listed on the Devices card with whether it is online
   network: optional(block({watch: optional(oneOrList(string()))})),
   // sensors pinned as figure tiles on Home or in a room (spec 31): a list of `{entity, room?, name?, icon?}`
@@ -399,6 +408,8 @@ export interface ResolvedConfig {
   pins: PinSpec[];
   /** The Network tab's settings (spec 27): the watched devices' entity ids in the config's order, each once; empty without the block. */
   network: {watch: string[]};
+  /** Home Assistant's own health (spec 49): on by default, the days a backup may go without a success (7), and the integrations whose updates count (`UPKEEP_PLATFORMS`). */
+  upkeep: {enabled: boolean; backupOverdueDays: number; updatePlatforms: string[]};
 }
 /** One of the household's own figures (`review.figures`). */
 export interface OwnFigureSpec {
@@ -778,6 +789,13 @@ const DEFAULT_BATTERY_LOW = 20;
 const batteryLowOf = (percent: number | undefined): number =>
   percent !== undefined && percent >= 1 && percent <= 99 ? percent : DEFAULT_BATTERY_LOW;
 
+/** The days a backup may go without a success before it is overdue (spec 49), and the integrations whose updates are Home Assistant's own software. */
+export const UPKEEP_OVERDUE_DAYS = 7;
+export const UPKEEP_PLATFORMS = ['hassio', 'marketplace', 'hacs'] as const;
+/** The days an automatic backup may go unsuccessful: the config's `upkeep.backup_overdue_days` when it is a whole number from 1 to 60, else 7. */
+const backupOverdueDaysOf = (days: number | undefined): number =>
+  days !== undefined && Number.isInteger(days) && days >= 1 && days <= 60 ? days : UPKEEP_OVERDUE_DAYS;
+
 /** The station as the resolver keeps it: the identifier as text (a number is one YAML wrote unquoted), false for none, else null. */
 const climateStationOf = (station: string | number | false | undefined): string | false | null => {
   if (typeof station === 'number') return Number.isFinite(station) ? String(station) : null;
@@ -883,6 +901,11 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
       hide: asList(cfg.devices?.hide),
       show: asList(cfg.devices?.show),
       batteryLow: batteryLowOf(cfg.devices?.battery_low),
+    },
+    upkeep: {
+      enabled: cfg.upkeep?.enabled !== false,
+      backupOverdueDays: backupOverdueDaysOf(cfg.upkeep?.backup_overdue_days),
+      updatePlatforms: cfg.upkeep?.update_platforms ? asList(cfg.upkeep.update_platforms) : [...UPKEEP_PLATFORMS],
     },
     review: {
       openMeteo: cfg.review?.open_meteo !== false,
