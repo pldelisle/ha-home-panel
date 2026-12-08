@@ -281,9 +281,9 @@ describe('the rooms’ marks and humidity line (spec 48)', () => {
   };
   const room = (items: ReturnType<typeof withMarks>, id: string) => items.find(item => item.id === id)!;
 
-  test('the office says its humidity and dew point, and is Driest', () => {
+  test('the office says its humidity, and is Driest', () => {
     const office = room(withMarks(), 'office');
-    expect(office.line).toBe('38% · dew point 5.6°');
+    expect(office.line).toBe('38%');
     expect(office.marks).toEqual([{text: 'Driest'}]);
   });
 
@@ -307,7 +307,7 @@ describe('the rooms’ marks and humidity line (spec 48)', () => {
     expect(room(items, 'office').marks).toEqual([{text: 'Battery 15%', tone: 'warn'}, {text: 'Driest'}]);
   });
 
-  test('a humidity with no dew point gives the humidity alone', () => {
+  test('a humidity of nothing is still said', () => {
     const items = withMarks('en', inputs => {
       inputs.readings = new Map(inputs.readings).set('office', {...inputs.readings.get('office')!, humidity: 0});
     });
@@ -317,7 +317,7 @@ describe('the rooms’ marks and humidity line (spec 48)', () => {
   test('in French', () => {
     const items = withMarks('fr');
     expect(room(items, 'office').marks).toEqual([{text: 'Le plus sec'}]);
-    expect(room(items, 'office').line).toMatch(/^38 % · point de rosée 5,6\s?°$/);
+    expect(room(items, 'office').line).toMatch(/^38\s?%$/);
   });
 
   test('without `marks`, no item has marks or a line', () => {

@@ -408,14 +408,14 @@ describe('a setpoint and its level', () => {
 describe('marks and a line (spec 48)', () => {
   const marked = literal({
     marks: [{text: 'Warmest'}, {text: 'Battery 15%', tone: 'warn'}],
-    line: '38% · dew point 5.6°',
+    line: '38%',
   });
 
   test('pass through under Liquid Glass and Material', () => {
     for (const glass of [true, false]) {
       const model = climateTileModel(marked, undefined, {t, fmt: depsOf(fullHouse, 'en').fmt, glass});
       expect(model.marks).toEqual(marked.marks);
-      expect(model.line).toBe('38% · dew point 5.6°');
+      expect(model.line).toBe('38%');
     }
   });
 

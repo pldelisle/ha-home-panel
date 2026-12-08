@@ -141,13 +141,13 @@ test.describe('the page, on a tablet', () => {
     await expect(sub).toHaveText('The house is comfortable.');
   });
 
-  test('the rooms’ tiles carry the marks, and the office its humidity and dew point', async ({house}) => {
+  test('the rooms’ tiles carry the marks, and the office its humidity', async ({house}) => {
     const marks = (room: string) => tileHost(house, room).locator('.tmark');
     await expect(marks('garage')).toHaveText(['Warmest']);
     await expect(marks('living_room')).toHaveText(['Coolest']);
     await expect(marks('bedroom')).toHaveText(['Most humid']);
     await expect(marks('office')).toHaveText(['Driest']);
-    await expect(tileHost(house, 'office').locator('.line')).toHaveText('38% · dew point 5.6°');
+    await expect(tileHost(house, 'office').locator('.line')).toHaveText('38%');
     await expect(tile(house, 'office')).toHaveAccessibleName(/Driest/);
     // a battery that is low is a mark in the warning ink, and the house's own tile has none
     await house.setState('climate.office', {attributes: {battery_level: 15}});
@@ -173,7 +173,7 @@ test.describe('the page, on a tablet', () => {
   }) => {
     await expect(tile(house, 'house')).toHaveAccessibleName(/^Whole house, 20\.6/);
     await expect(tile(house, 'bedroom')).toHaveAccessibleName(
-      'Bedroom, 20.8°, setpoint 21°, Heating · 1.2 kW, Most humid, 47% · dew point 9.1°',
+      'Bedroom, 20.8°, setpoint 21°, Heating · 1.2 kW, Most humid, 47%',
     );
     await expect(tileHost(house, 'bedroom').locator('.kind')).toHaveText('Heating · 1.2 kW');
     await expect(tileHost(house, 'office').locator('.kind')).toHaveText('Holding 21°');
@@ -381,7 +381,7 @@ test.describe('on a phone', () => {
     await expect(tileHost(house, 'office')).toHaveAttribute('washed', '');
     await expect(tileHost(house, 'office').locator('.kind')).toHaveText('Holding 21°');
     await expect(tile(house, 'bedroom')).toHaveAccessibleName(
-      'Bedroom, 20.8°, setpoint 21°, Heating · 1.2 kW, Most humid, 47% · dew point 9.1°',
+      'Bedroom, 20.8°, setpoint 21°, Heating · 1.2 kW, Most humid, 47%',
     );
     await expect(sheet(house)).toHaveCount(0);
   });

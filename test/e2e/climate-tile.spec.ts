@@ -112,9 +112,7 @@ test.describe('on a phone', () => {
     // the room's reading stays large; Off is the status line, and the tile's name says the setpoint is Off
     await expect(tile.locator('.state')).toHaveText('20.4°');
     await expect(tile.locator('.kind')).toHaveText('Off');
-    await expect(tile.locator('button.tap')).toHaveAccessibleName(
-      'Office, 20.4°, setpoint Off, Off, Driest, 38% · dew point 5.6°',
-    );
+    await expect(tile.locator('button.tap')).toHaveAccessibleName('Office, 20.4°, setpoint Off, Off, Driest, 38%');
     await expect(tile).not.toHaveAttribute('washed', '');
     await expect(tile.locator('.wash.fill')).toHaveCount(0);
     await expect(tile.getByRole('slider')).toHaveCount(0);

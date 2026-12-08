@@ -1594,7 +1594,6 @@ export const en = {
   'climate.mark.humid': 'Most humid',
   'climate.mark.dry': 'Driest',
   'climate.mark.battery': 'Battery {n}%',
-  'climate.tile.air': '{humidity} · dew point {dew}',
   'climate.opening.open':
     '{name}{others, plural, =0 {} one { and 1 more} other { and # more}} open {n} min while the heat runs',
   'climate.opening.closed':
