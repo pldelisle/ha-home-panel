@@ -522,11 +522,12 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
               const edited = async (tab: string, open: () => Promise<void>) => {
                 await open();
                 await startEditing(house);
-                // the page's tiles have their round buttons: a walk that met none would pass for the wrong reason
+                // the page's tiles have their round buttons: a walk that met none would pass for the wrong reason. A room's first screen on a tablet can hold its Lights
+                // category alone (a heading starts a row, ADR 0074): one tile's badge and menu, so two marks are enough there
                 expect(
                   (await collectEditMarks(house)).length,
                   `${tab} in edit mode shows its round buttons`,
-                ).toBeGreaterThan(3);
+                ).toBeGreaterThan(tab === 'room' ? 1 : 3);
                 const bad = await measurePane(house, tab);
                 if (bad.length) failing[`${tab} in edit mode`] = bad;
                 await stopEditing(house);
