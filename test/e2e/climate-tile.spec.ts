@@ -505,8 +505,10 @@ test.describe('the full-screen sheet, on a tablet', () => {
   });
 
   test('another sheet keeps its tablet panel: no grabber, and not the width of the screen', async ({house}) => {
-    await house.root().locator('#roomstab').click();
-    const other = house.root().locator('hp-rooms-sheet hp-sheet');
+    await house.root().locator('#gear').click();
+    await house.root().locator('[data-edit]').click();
+    await house.root().locator('.editadd').click();
+    const other = house.root().locator('hp-library-sheet hp-sheet');
     await expect(other).toHaveAttribute('open', '');
     await expect(other).not.toHaveAttribute('full-screen', '');
     await expect(other.locator('.grab')).toBeHidden();

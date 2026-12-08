@@ -135,13 +135,13 @@ test.describe('the + button', () => {
     const add = house.root().locator('#addtab');
     await expect(add).toBeVisible();
     await expect(add).toHaveAccessibleName('Add a page');
-    // the last button of the dock but More's (a phone's) and Rooms' (the tablet's, once the house has rooms)
+    // the last button of the dock but More's
     const keys = await house
       .root()
       .locator('#rail .rtab:visible')
       .evaluateAll(els => els.map(el => el.id || el.getAttribute('data-tab')));
     expect(keys.indexOf('addtab')).toBeGreaterThan(keys.indexOf('home'));
-    expect(keys.slice(keys.indexOf('addtab') + 1).filter(k => k !== 'roomstab' && k !== 'moretab')).toEqual([]);
+    expect(keys.slice(keys.indexOf('addtab') + 1).filter(k => k !== 'moretab')).toEqual([]);
     await house.root().getByRole('button', {name: 'Done'}).click();
     await expect(house.root().locator('#addtab')).toHaveCount(0);
   });

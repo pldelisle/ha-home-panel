@@ -250,7 +250,7 @@ for (const viewport of ['tablet', 'phone'] as const) {
               });
 
           if (viewport === 'tablet') {
-            // a room view (#506), opened from Home's room card: the dock's Rooms entry selected, the room's name and icon, and its Lights tiles
+            // a room view (#506), opened from Home's room card: the dock's More selected, the room's name and icon, and its Lights tiles
             test('room view', async ({house}) => {
               await openRoom(house, 'living_room');
               await expect(house.root().locator('#pane-room hp-light-tile')).toBeVisible();

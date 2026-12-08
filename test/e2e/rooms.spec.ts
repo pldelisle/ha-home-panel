@@ -1,4 +1,4 @@
-// Room views (#506, ADR 0039, ADR 0043; spec 44, Dashboards 13): under Liquid Glass a tablet's Home shows a card for each room that has a tile and the dock's Rooms entry opens a sheet of them, a card opens that
+// Room views (#506, ADR 0039, ADR 0043; spec 44, Dashboards 13): under Liquid Glass a tablet's Home shows a card for each room that has a tile and the dock's More shows the More page, which lists them (ADR 0074), a card opens that
 // room's view, a dashboard of the room's tiles under its bar: the lights' tile switches the room and opens the room's sheet over the view, and a remembered room the house no longer has shows Home. Driven as a person
 // drives it: the cards, the bulb, the tile; what is read back is the screen's roles, text and the calls Home Assistant got. The bar, the default layout and the photo are room-dashboard.spec's.
 import {test, expect, expectCall, tabletOnly, phoneOnly, fontsLoaded, type House} from './fixtures';
@@ -17,8 +17,8 @@ const itemKeys = (house: House) =>
     .evaluateAll(els => els.map(e => e.getAttribute('data-key')));
 // a subject that lists no items of its own is one block of the room (`card:part.<subject>`)
 const block = (house: House, subject: string) => pane(house).locator(`#hroom > [data-key="card:part.${subject}"]`);
-// the Rooms entry of the tablet's dock: selected while a room view shows
-const roomsEntry = (house: House) => house.root().locator('#rail #roomstab');
+// More of the tablet's dock, the way to the rooms (ADR 0074): selected while a room view shows
+const roomsEntry = (house: House) => house.root().locator('#rail #moretab');
 
 test.describe('the rooms of the full house', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
@@ -35,7 +35,7 @@ test.describe('the rooms of the full house', () => {
         .locator('#hhome hp-room-card')
         .evaluateAll(cards => cards.map(c => c.getAttribute('area-id'))),
     ).toEqual(['bedroom', 'garage', 'kitchen', 'living_room', 'office']);
-    // the Other tile (no area) is not a room; the rail has no row for a room, only the Rooms entry
+    // the Other tile (no area) is not a room; the rail has no row for a room, only More
     await expect(house.root().locator('#rail [data-room]')).toHaveCount(0);
     await expect(roomsEntry(house)).toHaveCount(1);
   });
@@ -566,7 +566,7 @@ test.describe('rooms on the phone, in French', () => {
 test.describe('rooms under Material', () => {
   test.use({houseOpts: {cfg: FULL_CFG, design: 'material', time: AFTERNOON, frozen: true}});
 
-  test("the tablet's Home shows the Rooms row, its rail has no Rooms entry, and a chip opens a room the rail does not select", async ({
+  test("the tablet's Home shows the Rooms row, its rail has no More, and a chip opens a room the rail does not select", async ({
     house,
   }) => {
     tabletOnly();
@@ -579,7 +579,7 @@ test.describe('rooms under Material', () => {
     const row = await house.root().locator('#hrooms').boundingBox();
     expect(row!.y).toBeGreaterThanOrEqual(above);
     expect(row!.y).toBeLessThan(above + 40);
-    await expect(house.root().locator('#rail #roomstab')).toHaveCount(0);
+    await expect(house.root().locator('#rail #moretab')).toBeHidden();
     // the assist chip: 32 px high, with a 48 px hit area: a tap 6 px above its edge still opens the room
     const chip = chips(house).first();
     expect((await chip.boundingBox())?.height).toBe(32);
