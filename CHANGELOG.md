@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.5.0
+
+- Climate can show its rooms as one list instead of tiles: a toggle at the end of the bar, each person's own choice. Each row has a comfort dot, the room's name, its temperature and humidity with their trend over the last hour, and its setpoint, lit while the room heats; the rows scroll sideways together when they don't fit, and a tap opens the room's detail.
+- The Car's departure sheet is now a list of departure times you set, laid out as the car maker's app lays it out, instead of a chart of the departure switch: a switch for all departure times, a row for each saved time (the time and its days), and Add departure time. A row or Add opens an editor with "Depart by" as a time wheel, the days as seven chips (Mo to Su), the cabin temperature, Save, and Delete while another time is left. Ford's integration takes one time for the days it is given, so a save may replace the other times; there is no "prepare cabin off plug" setting, since the integration does not offer one.
+- Lights: the All off key in the Lights bar stays when every light is off and becomes Back on: one tap turns back on the lights that were on, in the look Adaptive Lighting picks for the hour.
+- Under the health of each area on the Network page, a thin strip shows the last 24 hours, so you can see whether the internet was down overnight. A screen reader hears it as a sentence ("Internet: down 12 min at 3:10 am").
+- A tap on a speaker now opens a music player (large cover, shuffle, previous, play or pause, next, repeat, the volume, grouping with other speakers and Ungroup), and a tap on the TV opens a remote (power, volume, inputs, Netflix, YouTube, Prime Video and Disney+, arrows with OK, Back and Home). Neither sheet shows history any more.
+- A room now reads as a list of categories: Lights, Media, Climate, Devices, Scenes, Air, Cameras and Doors & motion each have a plain heading on the background, with a short summary at the end ("1 of 5 on", the room's temperature, "Door closed"), and no card around the cameras or the door and motion sensors. The temperature chart sits right under the thermostat, and the Air section no longer has its "Every room and the outside air" button (the Air tab and Home's Air tile open that view).
+- Scenes: each scene tile shows the colours its lights took the last time it ran, and the scene used last is marked.
+- On the tablet, the dock's last button is now More, and it opens the same full page as on the phone instead of a Rooms sheet over the screen: every section with a word on how it is doing, then the rooms. A room opened from it keeps More selected in the dock.
+- Water heater: a water heater driven by an on-off switch (a load controller, with no `water_heater` entity) can be turned on and off from its sheet. Off asks first. Its tile in its room is a water heater that shows the tank's temperature and Heating, Idle or Off instead of a plug, and opens the same sheet. The switch is the one on the water heater power sensor's device, or the new `water_heater_switch` entity.
+- Climate's room tiles no longer show the dew point: the small line under the temperature is the room's humidity alone.
+- Lights: new `lights_key` options say which lights the Lights key turns back on, and an optional scene by time of day for rooms without Adaptive Lighting.
+- The panel no longer measures and resizes in the same frame. The edit bar, the side dock, the header's chips and the charts now tell the page their size a frame later, so on an iPad or an iPhone the browser stops raising a "ResizeObserver loop" error on most screens.
+
 ## 3.4.0
 
 - Climate's bar names the room that needs a look most (“Bedroom is humid, 64%”), or says the house is comfortable.
