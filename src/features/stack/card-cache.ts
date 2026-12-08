@@ -1,6 +1,6 @@
 // CardCache: the smart stack's cards kept until what they were computed from changes, so the rotation's tick only picks.
 // Pattern: memoization on an explicit key (Norvig, PAIP, "memoization"), the key compared part by part by reference: the store's
-// change count, the minute, the history, the outages, the forecast and the config's generation. The rules read minutes, so a new minute is a change.
+// change count, the minute, the history, the outages, the forecast, the config's generation and whether the person is an admin. The rules read minutes, so a new minute is a change.
 // Must not: read the store, the clock or the DOM (the element hands over the key), or keep more than the last answer.
 import {MINUTE_MS} from '../../core/figures.ts';
 
@@ -14,6 +14,8 @@ export interface CardKey {
   outages: unknown;
   forecast: unknown;
   generation: number;
+  /** The signed-in person is an admin: a sign-in change moves no store count, but changes the cards (spec 49). */
+  admin: boolean;
 }
 
 const parts = (key: CardKey): unknown[] => [
@@ -23,6 +25,7 @@ const parts = (key: CardKey): unknown[] => [
   key.outages,
   key.forecast,
   key.generation,
+  key.admin,
 ];
 
 export class CardCache<T> {

@@ -373,3 +373,31 @@ test("network.watch (spec 27): a single id or a list, in the config's order; emp
     resolveConfig({network: {watch: ['device_tracker.printer', 'binary_sensor.gateway_link']}}, {}).network,
   ).toStrictEqual({watch: ['device_tracker.printer', 'binary_sensor.gateway_link']});
 });
+
+test('upkeep (spec 49): on by default, a backup overdue after 7 days, the platforms hassio, marketplace and hacs', () => {
+  expect(resolveConfig({}).upkeep).toStrictEqual({
+    enabled: true,
+    backupOverdueDays: 7,
+    updatePlatforms: ['hassio', 'marketplace', 'hacs'],
+  });
+  expect(resolveConfig({upkeep: {}}).upkeep.enabled).toBe(true);
+  expect(resolveConfig({upkeep: {enabled: false}}).upkeep.enabled).toBe(false);
+});
+
+test('upkeep.backup_overdue_days is a whole number of days from 1 to 60; 0, 61 and a fraction fall back to 7', () => {
+  const days = (n: number) => resolveConfig({upkeep: {backup_overdue_days: n}}).upkeep.backupOverdueDays;
+  expect(days(3)).toBe(3);
+  expect(days(1)).toBe(1);
+  expect(days(60)).toBe(60);
+  expect(days(0)).toBe(7);
+  expect(days(61)).toBe(7);
+  expect(days(2.5)).toBe(7);
+});
+
+test('upkeep.update_platforms is a list, or one platform written as text', () => {
+  expect(resolveConfig({upkeep: {update_platforms: 'hassio'}}).upkeep.updatePlatforms).toStrictEqual(['hassio']);
+  expect(resolveConfig({upkeep: {update_platforms: ['hassio', 'hacs']}}).upkeep.updatePlatforms).toStrictEqual([
+    'hassio',
+    'hacs',
+  ]);
+});

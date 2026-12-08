@@ -320,6 +320,7 @@ const EVERYTHING = {
     year_start: 9,
     figures: [{name: 'Showers', statistic: 'sensor.house_power', how: 'total'}],
   },
+  upkeep: {enabled: true, backup_overdue_days: 14, update_platforms: ['hassio', 'marketplace']},
 };
 
 for (const lang of ['en', 'fr'] as const)
@@ -331,7 +332,7 @@ for (const lang of ['en', 'fr'] as const)
       const ids = await settings(house)
         .locator('select.secselect option')
         .evaluateAll(l => l.map(o => (o as HTMLOptionElement).value));
-      expect(ids).toHaveLength(12);
+      expect(ids).toHaveLength(13);
       for (const id of ids) {
         await openSection(house, id);
         await expect(settings(house).locator('hp-config-form .form')).toBeVisible();

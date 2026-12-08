@@ -280,7 +280,7 @@ const todoItems = (items, now, timeZone) =>
  * `subscription(msg)` is the first message a subscription hears (the calendars' events, the to-do lists' items), or null.
  */
 /**
- * @param {{states: object, entities: object, devices: object, areas: object, automations: any[], calendars?: object, todos?: object}} house
+ * @param {{states: object, entities: object, devices: object, areas: object, automations: any[], calendars?: object, todos?: object, repairs?: object[]}} house
  * @param {{now: number, timeZone?: string, frenchAreas?: boolean, automations?: any[]}} options
  */
 export function readHouse(house, {now, timeZone, frenchAreas = false, automations = house.automations} = {}) {
@@ -301,6 +301,7 @@ export function readHouse(house, {now, timeZone, frenchAreas = false, automation
     camera_thumbnail: () => ({}),
     'lovelace/resources': () => [],
     'config/auth/list': () => house.users ?? [],
+    'repairs/list_issues': () => ({issues: house.repairs ?? []}),
     'todo/item/list': m => ({items: todoItems(house.todos?.[m.entity_id] ?? [], now, timeZone)}),
   };
   const pushes = {

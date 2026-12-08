@@ -1,7 +1,7 @@
 /* The rows and chips of a status list: the grid of rows (`.att`), a row (`.arow`: a tinted icon square, a bold line and the line under it), the tint
    (`.ic.acc`, which only a row's icon wears) and the chips of what is fine (`.clear`). Inside an element `.app.gl` reads as `:host([glass])` (host.ts).
    Its users: the Car detail's Ford block (`<hp-car-ford>`) and status block (`<hp-car-status>`'s `.clear` chips), and the Status checks popup
-   (`<hp-status-popup>`, src/features/live). */
+   (`<hp-status-popup>`, src/features/live), whose rows that lead to a page of Home Assistant's are links (`a.arow`). */
 .att {
   display: grid;
   gap: 8px;
@@ -43,6 +43,22 @@ button.arow {
 button.arow:focus-visible {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
+}
+/* a row that is a link to a page of Home Assistant's own (the Status checks' Upkeep items, spec 49): the same reset, and a chevron at its end */
+a.arow {
+  color: var(--fg);
+  text-decoration: none;
+  cursor: pointer;
+}
+a.arow:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+.arow .go {
+  margin-inline-start: auto;
+  align-self: center;
+  color: var(--fg2);
+  display: flex;
 }
 .arow span {
   font-size: calc(12.5px * var(--tx));
