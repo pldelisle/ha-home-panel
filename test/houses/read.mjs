@@ -183,8 +183,11 @@ function statisticsOf(states, now, ids, period) {
  * a media player has two hours of play (the television: on) in the last eight, the second still going;
  * the four scope sensors of the home health bridge (spec 27, Network 14) were healthy (0) all day but for a twelve-minute Problem (4) of the Internet scope at 3:10 in the morning (the house is healthy now);
  * every other id has none.
+ * A read that asks for attributes (`no_attributes: false`, `m`) answers a light with one point at its `start_time`, on, with the attributes a scene tile's dots read (spec 51):
+ * the living room's lamp warm white at 180 of 255, any other light a violet colour at 120; a read without attributes is unchanged (the Lights history and the key depend on it).
  */
-function historyOf(now, ids, timeZone) {
+function historyOf(now, ids, timeZone, m = {}) {
+  const withLook = m.no_attributes === false && m.start_time;
   const MIN = 6e4,
     HOUR = 36e5,
     run = (from, length) => [
@@ -211,27 +214,38 @@ function historyOf(now, ids, timeZone) {
   ];
   const lamp = [at(30, 'off'), at(7, 'on'), at(2, 'off')];
   const player = (on, off) => [at(30, off), at(7, on), at(5, off), at(2, on)];
+  const look = id => [
+    {
+      s: 'on',
+      lu: Date.parse(m.start_time) / 1000,
+      a:
+        id === 'light.living_room_1'
+          ? {brightness: 180, color_mode: 'color_temp', color_temp_kelvin: 2700, rgb_color: [255, 167, 87]}
+          : {brightness: 120, color_mode: 'hs', rgb_color: [120, 90, 255]},
+    },
+  ];
   const own = id =>
-    id.startsWith('binary_sensor.')
-      ? rows
-      : id.startsWith('climate.')
-        ? unit
-        : id.startsWith('light.')
-          ? lamp
-          : id.startsWith('media_player.')
-            ? /_tv$/.test(id)
-              ? player('on', 'off')
-              : player('playing', 'idle')
-            : id.startsWith('lock.')
-              ? lock
-              : id.startsWith('switch.')
-                ? toggle
-                : id.startsWith('number.')
-                  ? amps
-                  : id.startsWith('sensor.') && id.endsWith('_tirepressure')
-                    ? tires
-                    : null;
-  // the most recent 3:10 in the morning, local time; the Internet scope's number is 4 for twelve minutes from then
+    withLook && id.startsWith('light.')
+      ? look(id)
+      : id.startsWith('binary_sensor.')
+        ? rows
+        : id.startsWith('climate.')
+          ? unit
+          : id.startsWith('light.')
+            ? lamp
+            : id.startsWith('media_player.')
+              ? /_tv$/.test(id)
+                ? player('on', 'off')
+                : player('playing', 'idle')
+              : id.startsWith('lock.')
+                ? lock
+                : id.startsWith('switch.')
+                  ? toggle
+                  : id.startsWith('number.')
+                    ? amps
+                    : id.startsWith('sensor.') && id.endsWith('_tirepressure')
+                      ? tires
+                      : null;
   const night = nextAtMs(now, [3, 10], timeZone) - 864e5;
   const scope = id => [
     at(30, '0'),
@@ -311,7 +325,7 @@ export function readHouse(house, {now, timeZone, frenchAreas = false, automation
     'trace/get': m => runs.traces[m.item_id + '/' + m.run_id],
     'automation/config': m => ({config: (automations.find(c => c.entity_id === m.entity_id) || {}).config}),
     'recorder/statistics_during_period': m => statisticsOf(states, now, m.statistic_ids, m.period),
-    'history/history_during_period': m => historyOf(now, m.entity_ids ?? [], timeZone),
+    'history/history_during_period': m => historyOf(now, m.entity_ids ?? [], timeZone, m),
     camera_thumbnail: () => ({}),
     'lovelace/resources': () => [],
     'config/auth/list': () => house.users ?? [],

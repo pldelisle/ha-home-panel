@@ -40,7 +40,7 @@ export const litCount = (tiles: readonly Pick<LightTile, 'state'>[]): number =>
 
 /**
  * The bar of the page: the Lights badge and name and the chips "4 on" (or "All off") and, where a room has an Adaptive Lighting switch, "Adaptive everywhere", "Adaptive in 1 of 2" or "Adaptive off". It has no range: the
- * history a tap opens has its own tabs. The All off pill is drawn beside them by `<hp-lights-all-off>` (the descriptor's `pills`), which sends the command.
+ * history a tap opens has its own tabs. The All off pill is drawn beside them by `<hp-lights-key>` (the descriptor's `pills`), which sends the command.
  */
 export function lightsBar({lit, adaptive}: LightsBarInputs, {t}: LightsBarDeps): HeaderBarView {
   const chips: Chip[] = [
