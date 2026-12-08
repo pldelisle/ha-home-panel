@@ -1,4 +1,4 @@
-# 0074: A room view heads each category with a plain row, never a card around it
+# 0075: A room view heads each category with a plain row, never a card around it
 
 Status: accepted (2026-12-08)
 

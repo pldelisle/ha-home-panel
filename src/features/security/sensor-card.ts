@@ -25,7 +25,7 @@ export class SensorCard extends LitElement {
   };
   /** The model's sensors: the title, the doors' line and the rows. The pane places the card only when there is a sensor (`hidden`): the card does not test it again. */
   declare view: SecurityViewModel['sensors'] | undefined;
-  /** A room view's section rather than a card: no box, the title line a heading row on the background, the tiles under it (the room's category headings, ADR 0074). */
+  /** A room view's section rather than a card: no box, the title line a heading row on the background, the tiles under it (the room's category headings, ADR 0075). */
   declare plain: boolean;
 
   // The element's own rules, the card's chrome as the host's and what only its tree has, are in sensor-card.element.css.

@@ -1,5 +1,5 @@
 // <hp-security-room>: the Security part of a room view: the room's alarm, its leak sensors, its locks, its garage doors, its cameras, then its door and motion sensors, each a category of the room under a plain heading row
-// (title, and the count or the doors' line at the end) on the background, with no card around it (ADR 0074): the part is `headed`, so the room's page draws no Security heading over it.
+// (title, and the count or the doors' line at the end) on the background, with no card around it (ADR 0075): the part is `headed`, so the room's page draws no Security heading over it.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `securityModel`, run on the inputs cut to one area (ADR 0039): the same
 // `<hp-camera-card>` and `<hp-sensor-card>` the Security tab places, read by `readSecurity`. A tap asks for the camera's sheet or the
 // sensor's history (`CAMERA_SHEET`, `HISTORY_SHEET`), and a lock's button its sheet (`LOCK_SHEET`), which the Security pane draws and stays in the page behind (`overSheets`), so the room stays.

@@ -1,4 +1,4 @@
-// The room view's category headings (ADR 0074): which category each item of a room is (its Lights, its Media, its Climate, a subject's block), and where a heading row goes among the items as they are laid out.
+// The room view's category headings (ADR 0075): which category each item of a room is (its Lights, its Media, its Climate, a subject's block), and where a heading row goes among the items as they are laid out.
 // Pattern: pure functions over plain data (Bernhardt, functional core) on the descriptors' `room` parts (ADR 0039): an item listed by a subject is in the category of its `slot` (the chart is Climate's), a subject's block in its own;
 // a heading goes before the first item of each run of one category, so an item an admin moved into another category's run joins it, and a category split by the arrangement is headed again where it starts over.
 // Must not: touch the DOM or a global, read an entity, know what a key is drawn as, word anything the catalog does not, or mutate its arguments.

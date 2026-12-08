@@ -218,7 +218,7 @@ hp-dashboard-pane > hp-header-bar {
   font-size: calc(20px * var(--tx));
   letter-spacing: -0.01em;
 }
-/* A room view's category heading (ADR 0074, room-page.ts): a plain row on the background, no card: the title at the start, in the Rooms title's type, and the summary ("1 of 5 on") at the end in the secondary
+/* A room view's category heading (ADR 0075, room-page.ts): a plain row on the background, no card: the title at the start, in the Rooms title's type, and the summary ("1 of 5 on") at the end in the secondary
    ink; the category's tiles follow it. It is no item (no `data-key`), so it neither wobbles nor lifts in edit mode. */
 .hdash > .hsec {
   display: flex;

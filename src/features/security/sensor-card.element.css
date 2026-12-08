@@ -68,7 +68,7 @@
   font: var(--type-label-medium);
   letter-spacing: var(--track-label-medium);
 }
-/* plain (a room view's section, ADR 0074): no box, the title line is a heading row on the background as the room's other categories have (`.hsec`, home-pane.css), the tiles under it */
+/* plain (a room view's section, ADR 0075): no box, the title line is a heading row on the background as the room's other categories have (`.hsec`, home-pane.css), the tiles under it */
 :host([plain]) .sencard {
   padding: 0;
   background: none;

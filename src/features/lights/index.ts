@@ -83,7 +83,7 @@ export const lightsFeature: FeatureDescriptor = {
     items: ({store, systemData}, areaId, cls) => lightRoomItems(store, areaId, systemData, cls),
     units: ({store, systemData}, areaId, cls) => lightRoomUnits(store, areaId, systemData, cls),
     part: (_env, areaId) => html`<hp-lights-room .areaId=${areaId}></hp-lights-room>`,
-    // the end of the room's Lights heading: how many of its lights are on, of how many (ADR 0074)
+    // the end of the room's Lights heading: how many of its lights are on, of how many (ADR 0075)
     summary: ({store}, areaId) => {
       const {hass} = store;
       return hass

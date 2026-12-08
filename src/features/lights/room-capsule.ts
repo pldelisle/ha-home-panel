@@ -1,4 +1,4 @@
-// lightsCapsule: the lights capsule of a room card ("2 lights on", "Lights off"), cut from the tiles the Lights tab already groups; lightsSummary: the same count at the end of a room view's Lights heading ("1 of 5 on", ADR 0074).
+// lightsCapsule: the lights capsule of a room card ("2 lights on", "Lights off"), cut from the tiles the Lights tab already groups; lightsSummary: the same count at the end of a room view's Lights heading ("1 of 5 on", ADR 0075).
 // Pattern: a pure function over what `lightAreas` returns and the states (a humble object's other half, Meszaros): a room card and the Lights tab count the
 // same bulbs, since the tab's tiles say which lights are in an area; the words are catalog messages (`lights.lightsOn` is the pane's own).
 // Must not: import Lit or the DOM, read the clock or `hass`, or word a string of its own.
@@ -20,7 +20,7 @@ export function lightsCapsule(
   return {kind: 'lights', label: on ? t('lights.lightsOn', {n: on}) : t('home.room.lightsOff')};
 }
 
-/** The end of a room view's Lights heading (ADR 0074): how many of the area's lights are on, of how many ("1 of 5 on"), or that all are off; null for an area with no lights. */
+/** The end of a room view's Lights heading (ADR 0075): how many of the area's lights are on, of how many ("1 of 5 on"), or that all are off; null for an area with no lights. */
 export function lightsSummary(
   tiles: readonly Pick<LightArea, 'areaId' | 'ids'>[],
   states: HassEntities,

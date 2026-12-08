@@ -39,7 +39,7 @@ export interface FeatureEnv {
   sheetDetail(id: string): unknown;
   /** The area of the room view shown (ADR 0039), or null while a section is: a feature draws its tiles for that room only. */
   readonly room: string | null;
-  /** The rooms of the house, by area and name, sorted by name (ADR 0039): Home's room cards or its Rooms row draw them, the dock's Rooms entry and the phone's More page list them. */
+  /** The rooms of the house, by area and name, sorted by name (ADR 0039): Home's room cards or its Rooms row draw them, the More page of the phone's bar and the tablet's dock lists them. */
   readonly rooms: readonly {readonly areaId: string; readonly name: string}[];
   /** Whether Home shows its rooms as room cards under the scenes row, and no chips row: the Liquid Glass design on a screen that is not a phone (ADR 0043). The phone and Material keep the chips row. */
   readonly roomCards: boolean;
@@ -141,11 +141,11 @@ export interface RoomPart {
    */
   units?(env: FeatureEnv, areaId: string, cls: LayoutClass): readonly (readonly string[])[];
   /**
-   * Whether the part draws its own category headings (Security's Alarm, Locks, Cameras, Doors & motion): the room's page then draws no heading over its block (ADR 0074). Absent means the page heads it with the subject's title.
+   * Whether the part draws its own category headings (Security's Alarm, Locks, Cameras, Doors & motion): the room's page then draws no heading over its block (ADR 0075). Absent means the page heads it with the subject's title.
    */
   headed?: boolean;
   /**
-   * The words at the end of a category's heading row in the room (ADR 0074), "1 of 5 on", for the room's items of one `slot` (null for the subject's block), or null for none. Absent means the subject's `reading`, if it has one.
+   * The words at the end of a category's heading row in the room (ADR 0075), "1 of 5 on", for the room's items of one `slot` (null for the subject's block), or null for none. Absent means the subject's `reading`, if it has one.
    */
   summary?(env: FeatureEnv, areaId: string, slot: RoomSlot | null): string | null;
   /** Whether the room part shows; absent means it follows the tab's `available`. Devices draws its rooms before it has a tab (spec 31). */

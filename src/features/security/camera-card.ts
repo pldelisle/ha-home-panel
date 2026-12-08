@@ -24,7 +24,7 @@ export class CameraCard extends LitElement {
   };
   /** The model's cameras: the title and count, the empty state's words, and the tiles. */
   declare view: SecurityViewModel['cameras'] | undefined;
-  /** A room view's section rather than a card: no box, the title line a heading row on the background, the snapshots under it (the room's category headings, ADR 0074). */
+  /** A room view's section rather than a card: no box, the title line a heading row on the background, the snapshots under it (the room's category headings, ADR 0075). */
   declare plain: boolean;
 
   // The element's own rules, the card's chrome as the host's and what only its tree has, are in camera-card.element.css.

@@ -264,7 +264,7 @@
   aspect-ratio: auto;
   border-radius: var(--shape-tile);
 }
-/* plain (a room view's section, ADR 0074): no box, the title line is a heading row on the background as the room's other categories have (`.hsec`, home-pane.css), the snapshots under it */
+/* plain (a room view's section, ADR 0075): no box, the title line is a heading row on the background as the room's other categories have (`.hsec`, home-pane.css), the snapshots under it */
 :host([plain]) .camcard,
 :host([plain][glass]) .camcard {
   padding: 0;

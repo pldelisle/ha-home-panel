@@ -434,8 +434,6 @@ export const fr: Record<MessageKey, string> = {
   'room.section.sensors': 'Capteurs',
   'room.section.lightsOn': '{on} sur {n} {on, plural, one {allumée} other {allumées}}',
   'room.section.lightsOff': 'Tout éteint',
-  'rooms.sub': 'Toutes les pièces de la maison',
-  'rooms.close': 'Fermer',
   'more.title': 'Plus',
   'more.sub': 'Toutes les sections',
   'settings.title': 'Réglages',

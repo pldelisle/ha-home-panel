@@ -1,6 +1,6 @@
 /*
  * The rules every device row shares (the lock's, the cover's; each element's `:host` is its own file): a small heading, a row of device tiles that wraps, each tile square, and the tile's aside button (the kit's clear glass round button) that opens the device's sheet.
- * A room view's Security part gives the heading the room's category look through the `--hp-row-heading-*` hooks (security-room.element.css, ADR 0074); they inherit, so the owner sets them and the row reads them.
+ * A room view's Security part gives the heading the room's category look through the `--hp-row-heading-*` hooks (security-room.element.css, ADR 0075); they inherit, so the owner sets them and the row reads them.
  */
 .heading {
   margin: var(--hp-row-heading-margin, 0 0 8px);

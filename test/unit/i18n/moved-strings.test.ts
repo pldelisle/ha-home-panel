@@ -706,7 +706,7 @@ describe.each([
       'room.back',
       'room.reading.temperature',
       'room.reading.humidity',
-      // the room view's category headings (ADR 0074), the shell's and Lights', which came after the move
+      // the room view's category headings (ADR 0075), the shell's and Lights', which came after the move
       'room.section.lights',
       'room.section.media',
       'room.section.climate',

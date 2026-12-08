@@ -435,7 +435,7 @@ export const en = {
   'nav.more': 'More',
   // a section's name where the phone bar has room for one short word under its icon (the title stays the tooltip and the name a screen reader reads)
   'auto.short': 'Routines',
-  // the dock and the rail (src/shell/home-panel.ts): the section tabs' name as a list, and the dock's Rooms entry, which is also the Rooms sheet's heading and Home's Rooms section's
+  // the dock and the rail (src/shell/home-panel.ts): the section tabs' name as a list, and the More page's Rooms heading, which is also Home's Rooms section's
   'dock.holdHint': 'Hold, or press Shift+F10, for quick actions',
   'dock.menu': '{name} quick actions',
   'nav.sections': 'Sections',
@@ -444,7 +444,7 @@ export const en = {
   'room.back': 'Home',
   'room.reading.temperature': 'Temperature {n}',
   'room.reading.humidity': 'Humidity {n}',
-  // a room view's category headings (src/shell/room-sections.ts, ADR 0074): the title of each category of the room's items, and the Lights summary at the row's end
+  // a room view's category headings (src/shell/room-sections.ts, ADR 0075): the title of each category of the room's items, and the Lights summary at the row's end
   'room.section.lights': 'Lights',
   'room.section.media': 'Media',
   'room.section.climate': 'Climate',
@@ -454,10 +454,7 @@ export const en = {
   // a plural with one form, so the French one (allumée, allumées) has its categories to match
   'room.section.lightsOn': '{on, plural, one {# of {n} on} other {# of {n} on}}',
   'room.section.lightsOff': 'All off',
-  // the tablet's Rooms sheet (src/shell/rooms-sheet.ts), opened by the dock's Rooms entry: the line under its title and its Close button
-  'rooms.sub': 'Every room of the house',
-  'rooms.close': 'Close',
-  // the phone's More page (src/shell/more-page.ts): its title and the line under it
+  // the More page (src/shell/more-page.ts), of the phone's bar and the tablet's dock: its title and the line under it
   'more.title': 'More',
   'more.sub': 'All sections',
   // the settings popup behind the gear (src/shell/settings-popup.ts); its title is also the gear's and the popup's accessible name (src/shell/header.ts)

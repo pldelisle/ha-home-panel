@@ -1,5 +1,5 @@
 // <hp-room-page>: the page grid of a room view (spec 40, ticket C12): the room's items in the saved order and sizes, from the room's default items until an admin has arranged it, and the grid edit mode works on. Each category of the
-// room (its Lights, Media, Climate, Devices, a subject's block) has a plain heading row on the background before its items, the title at the start and a summary ("1 of 5 on") at the end, with no card around them (ADR 0074).
+// room (its Lights, Media, Climate, Devices, a subject's block) has a plain heading row on the background before its items, the title at the start and a summary ("1 of 5 on") at the end, with no card around them (ADR 0075).
 // Pattern: a `BodyPage` (body-page.ts) on page `room:<area_id>`, slotted into `<hp-room-pane>` (`grid`), which draws the room's bar, the readings and the Back button of a phone. The default items are
 // `roomDefaults`: the descriptors' `room.items` in the order of `ROOM_SLOTS`, and one block `card:part.<subject>` for a subject that lists none; saved under `layouts["room:<area_id>"]` (ADR 0046).
 // The library lists the room's own items first, under the room's name: what its subjects list for it, and every item of the library whose kind says it sits in this area.
@@ -46,7 +46,7 @@ export class RoomPage extends BodyPage {
     return roomUnitsOf(env.features, env, this.areaId, cls);
   }
 
-  /** The category headings of the room, before the first item of each run of a category (ADR 0074): an `h2` under the bar's `h1`, the summary beside it. */
+  /** The category headings of the room, before the first item of each run of a category (ADR 0075): an `h2` under the bar's `h1`, the summary beside it. */
   protected override titles(
     env: FeatureEnv,
     keys: readonly string[],

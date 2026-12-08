@@ -36,7 +36,7 @@ const items = (house: House) =>
     .locator('#hroom > [data-key]:not([hidden])')
     .evaluateAll(els => els.map(el => ({key: el.getAttribute('data-key')!, size: el.getAttribute('data-size')!})));
 const keys = async (house: House) => (await items(house)).map(i => i.key);
-/** the category headings of the room's grid, in order (ADR 0074): no items, so `items` never lists them */
+/** the category headings of the room's grid, in order (ADR 0075): no items, so `items` never lists them */
 const headings = (house: House) => room(house).locator('#hroom > .hsec h2');
 
 const saves = (house: House) => house.ws.filter(m => m.type === 'frontend/set_system_data');

@@ -1,4 +1,4 @@
-// The category headings of a room view (ADR 0074): which category each item of the room is in, titled and summed up by the subjects, and where a heading row goes among the items as they are laid out.
+// The category headings of a room view (ADR 0075): which category each item of the room is in, titled and summed up by the subjects, and where a heading row goes among the items as they are laid out.
 // The registry is the panel's own and the house the test house's living room (its lights, speaker and television, thermostat and chart, blind and plugs, scenes, and Security's block); the headings over literal key lists.
 import {describe, expect, test} from 'vitest';
 import {FEATURES} from '../../../src/shell/features.ts';

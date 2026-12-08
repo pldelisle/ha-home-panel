@@ -28,7 +28,7 @@ export const blocksOf = (
 
 /**
  * The places of a room's dashboard, in order (spec 44, "A room"): a room opens with its lights, then its media, its thermostat and its temperature chart, its blinds and other devices, its Scenes row and its sensors. The chart
- * follows the thermostat so that the room's Climate category is one run under one heading (ADR 0074).
+ * follows the thermostat so that the room's Climate category is one run under one heading (ADR 0075).
  */
 export const ROOM_SLOTS: readonly RoomSlot[] = ['lights', 'media', 'climate', 'chart', 'devices', 'scenes', 'sensors'];
 

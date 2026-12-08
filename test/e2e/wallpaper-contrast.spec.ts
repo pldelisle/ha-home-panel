@@ -523,7 +523,7 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
                 await open();
                 await startEditing(house);
                 // the page's tiles have their round buttons: a walk that met none would pass for the wrong reason. A room's first screen on a tablet can hold its Lights
-                // category alone (a heading starts a row, ADR 0074): one tile's badge and menu, so two marks are enough there
+                // category alone (a heading starts a row, ADR 0075): one tile's badge and menu, so two marks are enough there
                 expect(
                   (await collectEditMarks(house)).length,
                   `${tab} in edit mode shows its round buttons`,
@@ -686,18 +686,11 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
             const bad = await measureOver(house, scope);
             if (bad.length) failing[what] = bad;
           };
-          // the page that lists the sections the bar does not hold (a phone's More) or the sheet that lists the rooms (a tablet's dock)
-          if (isPhone(house)) {
-            await house.root().locator('#moretab').click();
-            await expect(house.root().locator('#pane-more')).toBeVisible();
-            await check('the More page', 'hp-more-page');
-          } else {
-            await house.root().locator('#roomstab').click();
-            await expect(house.root().locator('hp-rooms-sheet .sheet')).toBeVisible();
-            await check('the Rooms sheet', 'hp-rooms-sheet');
-          }
-          await house.page.keyboard.press('Escape');
-          if (isPhone(house)) await house.root().locator('#tab-home').click(); // More is a page: the tab leaves it
+          // the More page, of the phone's bar and the tablet's dock: the sections and the rooms
+          await house.root().locator('#moretab').click();
+          await expect(house.root().locator('#pane-more')).toBeVisible();
+          await check('the More page', 'hp-more-page');
+          await house.root().locator('#tab-home').click(); // More is a page: the tab leaves it
           // the settings popup: the modules, then the Glass submenu that holds the Blur setting
           await openSettings(house);
           await check('the settings popup', 'hp-settings-popup');

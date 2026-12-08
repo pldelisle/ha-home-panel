@@ -1,7 +1,4 @@
 /* ---------- Phone: the Tabs view under 600 px (iPhone). Bottom tab bar, one column, summary tiles that open sheets ---------- */
-.rtab.rmore {
-  display: none;
-}
 .app.tabsv.cp .wrap {
   display: block;
   /* Home Assistant 2026.12 pads the panel's host by the safe area itself (ha-panel-custom), so only the part of the inset it did not take is

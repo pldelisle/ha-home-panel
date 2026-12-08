@@ -213,7 +213,7 @@ const KINDS: readonly HomeKind[] = [
   },
   {
     // a room view's subject that lists no items of its own is one block of the room (spec 40, C12): its part, drawn as one full-row card at the end of the room; known in a room view only.
-    // The room's page heads the block with the subject's title as a visible level-2 heading (ADR 0074); a part that draws its own headings (`headed`, Security) is named by its subject as a level-2 heading a screen reader
+    // The room's page heads the block with the subject's title as a visible level-2 heading (ADR 0075); a part that draws its own headings (`headed`, Security) is named by its subject as a level-2 heading a screen reader
     // hears and no one sees, so the part's own headings (level 3) follow the bar's `h1` in order
     prefix: 'card:part.',
     group: 'cards',
@@ -243,7 +243,7 @@ const KINDS: readonly HomeKind[] = [
     sizes: ['w', 'l', 'row'],
     default: 'w',
     keys: env => env.rooms.map(r => roomKey(r.areaId)),
-    // the room cards are the Glass tablet's (no dock Rooms entry on a phone or Material, whose Rooms row is `card:rooms`): the other designs share the tablet's saved layout and must not draw them
+    // the room cards are the Glass tablet's (a phone and Material have none; their Rooms row is `card:rooms`): the other designs share the tablet's saved layout and must not draw them
     known: (key, env, cls) => env.roomCards && cls !== 'phone' && env.rooms.some(r => roomKey(r.areaId) === key),
     name: (key, env) => env.rooms.find(r => roomKey(r.areaId) === key)?.name ?? key,
     template: (key, size, _env, ctx) => {
