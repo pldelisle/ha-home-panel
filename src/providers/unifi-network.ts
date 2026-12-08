@@ -218,6 +218,19 @@ function equipmentOf(
   return devices.sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.name.localeCompare(b.name));
 }
 
+/** The firmware entities among the platform's: the `update` domain, in the registry's order. */
+const updateEntries = (entries: EntityRegistryEntry[]): EntityRegistryEntry[] =>
+  entries.filter(entry => entry.entity_id.startsWith('update.'));
+
+/** The firmware rows of these entries: available while the entity is `on`, installing from its `in_progress` attribute. */
+const updatesOf = (entries: EntityRegistryEntry[], states: HassEntities): UnifiInputs['updates'] =>
+  updateEntries(entries).map(({entity_id: id, device_id}) => ({
+    id,
+    device: device_id ?? '',
+    available: states[id]?.state === 'on',
+    installing: attributeOf(states, id, 'in_progress') === true,
+  }));
+
 /** The unifi entities of a role, in the registry's order. */
 const withKey = (entries: EntityRegistryEntry[], key: string): string[] =>
   entries.filter(entry => entry.translation_key === key).map(entry => entry.entity_id);
@@ -241,6 +254,14 @@ function latencyOf(id: string, states: HassEntities): {line: LatencyLine; target
 
 /** Every enabled entity of the platform: what a reader of the UniFi network subscribes to. */
 export const unifiIds = (registries: Registries): string[] => unifiEntries(registries).map(entry => entry.entity_id);
+
+/** The firmware entities only: what the header's stack subscribes to for the evening's "network updates waiting" filler. */
+export const unifiUpdateIds = (registries: Registries): string[] =>
+  updateEntries(unifiEntries(registries)).map(entry => entry.entity_id);
+
+/** The firmware of the equipment, read from these entities alone; `[]` when the integration is not there. */
+export const unifiUpdates = (states: HassEntities, registries: Registries): UnifiInputs['updates'] =>
+  updatesOf(unifiEntries(registries), states);
 
 /** The `device_state` sensors only: what the header's reader subscribes to. */
 export const unifiDeviceStateIds = (registries: Registries): string[] =>
@@ -280,11 +301,6 @@ export function unifiNetwork(states: HassEntities, registries: Registries, names
       name,
       mbps: value,
     })),
-    updates: inDomain('update').map(({entity_id: id, device_id}) => ({
-      id,
-      device: device_id ?? '',
-      available: states[id]?.state === 'on',
-      installing: attributeOf(states, id, 'in_progress') === true,
-    })),
+    updates: updatesOf(entries, states),
   };
 }

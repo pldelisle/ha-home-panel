@@ -13,6 +13,8 @@ import {
   chargingOvernight,
   doorOpen,
   energyToday,
+  FIRMWARE_HOURS,
+  firmwareWaiting,
   internetBack,
   internetDown,
   lightsUnreachable,
@@ -24,6 +26,7 @@ import {
   reminders,
   RULES,
   stackCards,
+  speedBelowPlan,
   sunrise,
   tomorrow,
   weatherWarning,
@@ -82,6 +85,7 @@ describe('the test house', () => {
       'internetDown',
       'onBackupLine',
       'internetBack',
+      'speedBelowPlan',
       'wxwarn',
       'carlow',
       'presence',
@@ -97,6 +101,7 @@ describe('the test house', () => {
       'tomorrow',
       'car',
       'energy',
+      'firmwareWaiting',
       'whoFiller',
     ]);
   });
@@ -314,6 +319,80 @@ describe('the internet is back', () => {
         frDeps,
       )[0],
     ).toMatchObject({label: 'Internet rétabli', body: [{kind: 'mid', text: 'après 12 min'}]});
+  });
+});
+
+describe('the speed below the plan', () => {
+  /** The bridge with the last speed test `ageH` hours before `now` at `down` of a plan of `plan` Mb/s. */
+  const tested = (down: number, ageH: number, plan: number | null = 1000, now = NOW): HealthInputs => {
+    const base = bridge('healthy', now);
+    return {
+      ...base,
+      internet: {
+        ...base.internet!,
+        speedtest: {downMbps: down, upMbps: 40, pingMs: 9, at: now - ageH * HOUR_MS},
+        plan: plan === null ? null : {downMbps: plan, upMbps: 100},
+      },
+    };
+  };
+
+  test('is an amber card when the test within a day was under half the plan, with both numbers, and opens the Network tab', () => {
+    const c = one(speedBelowPlan, {health: tested(400, 2)});
+    expect(c).toMatchObject({
+      key: 'netspeed',
+      tone: 'amber',
+      filler: false,
+      icon: 'download',
+      label: 'Speed below plan',
+      right: '12:00 pm',
+      go: {tab: 'network'},
+      body: [
+        {kind: 'big', value: '400', unit: 'Mb/s'},
+        {kind: 'mid', text: 'of 1,000 Mb/s'},
+      ],
+    });
+  });
+
+  test('holds the age at a day: 23 hours is shown, 25 hours is not, and a day to the millisecond is not', () => {
+    expect(run(speedBelowPlan, {health: tested(400, 23)})).toHaveLength(1);
+    expect(run(speedBelowPlan, {health: tested(400, 25)})).toEqual([]);
+    expect(run(speedBelowPlan, {health: tested(400, 24)})).toEqual([]);
+    expect(run(speedBelowPlan, {health: tested(400, 24 - 1 / 3600)})).toHaveLength(1);
+  });
+
+  test('holds the share at half the plan: 49 percent is below, 50 and 51 are not', () => {
+    expect(run(speedBelowPlan, {health: tested(490, 1)})).toHaveLength(1);
+    expect(run(speedBelowPlan, {health: tested(500, 1)})).toEqual([]);
+    expect(run(speedBelowPlan, {health: tested(510, 1)})).toEqual([]);
+  });
+
+  test('says a date, not a time, when the test was not today', () => {
+    expect(one(speedBelowPlan, {health: tested(400, 20)}).right).toBe('Nov 6');
+  });
+
+  test('needs the bridge, a test and a plan', () => {
+    expect(run(speedBelowPlan, {health: null})).toEqual([]);
+    expect(run(speedBelowPlan, {health: tested(400, 1, null)})).toEqual([]);
+    expect(run(speedBelowPlan, {health: tested(400, 1, 0)})).toEqual([]);
+    expect(run(speedBelowPlan, {health: bridge('healthy', NOW)})).toEqual([]);
+  });
+
+  test('a test from the future of the tablet’s clock is a fresh one', () => {
+    expect(run(speedBelowPlan, {health: tested(400, -1 / 60)})).toHaveLength(1);
+  });
+
+  test('the test house’s own test, at 612 of 1000 Mb/s, makes no card', () => {
+    expect(run(speedBelowPlan, {})).toEqual([]);
+  });
+
+  test('in French', () => {
+    expect(one(speedBelowPlan, {health: tested(400, 2)}, frDeps)).toMatchObject({
+      label: 'Vitesse sous le forfait',
+      body: [
+        {kind: 'big', value: '400', unit: 'Mb/s'},
+        {kind: 'mid', text: 'sur 1\u202f000\u00a0Mb/s'},
+      ],
+    });
   });
 });
 
@@ -863,5 +942,69 @@ describe('the Energy-today filler', () => {
     expect(one(energyToday, {history: {...history, flow: []}})).toMatchObject({body: [{kind: 'big'}], foot: ''});
     expect(run(energyToday, {history, now: at(21)})).toEqual([]);
     expect(run(energyToday, {history: null})).toEqual([]);
+  });
+});
+
+describe('the network updates filler', () => {
+  const update = (id: string, available: boolean, installing = false) => ({id, device: '', available, installing});
+  const two = [update('update.a', true), update('update.b', true), update('update.c', false)];
+
+  test('the evening window is one named constant, 18:00 to 22:00', () => {
+    expect(FIRMWARE_HOURS).toEqual([18, 22]);
+  });
+
+  test('shows from 18:00 up to 22:00: 17:59 and 22:00 are out, 18:00 and 21:59 are in', () => {
+    expect(run(firmwareWaiting, {updates: two, now: at(17, 59)})).toEqual([]);
+    expect(run(firmwareWaiting, {updates: two, now: at(18)})).toHaveLength(1);
+    expect(run(firmwareWaiting, {updates: two, now: at(21, 59)})).toHaveLength(1);
+    expect(run(firmwareWaiting, {updates: two, now: at(22)})).toEqual([]);
+    expect(run(firmwareWaiting, {updates: two, now: at(22, 1)})).toEqual([]);
+  });
+
+  test('is a filler that counts the updates waiting and opens the Network tab', () => {
+    expect(one(firmwareWaiting, {updates: two, now: at(19)})).toMatchObject({
+      key: 'netfirmware',
+      tone: null,
+      filler: true,
+      icon: 'wifi',
+      label: '2 network updates waiting',
+      go: {tab: 'network'},
+      foot: 'Tap for the details',
+    });
+    expect(one(firmwareWaiting, {updates: [update('update.a', true)], now: at(19)}).label).toBe(
+      '1 network update waiting',
+    );
+  });
+
+  test('an update that is installing is still waiting, as the Network page counts it', () => {
+    expect(one(firmwareWaiting, {updates: [update('update.a', true, true)], now: at(19)}).label).toBe(
+      '1 network update waiting',
+    );
+  });
+
+  test('none waiting, none read or no UniFi: no card', () => {
+    expect(run(firmwareWaiting, {updates: [update('update.a', false)], now: at(19)})).toEqual([]);
+    expect(run(firmwareWaiting, {updates: [], now: at(19)})).toEqual([]);
+  });
+
+  test('the test house has one update waiting, so its evening would say so; its 14:00 does not', () => {
+    expect(house.updates.filter(u => u.available)).toHaveLength(1);
+    expect(run(firmwareWaiting, {})).toEqual([]);
+    expect(one(firmwareWaiting, {now: at(19)}).label).toBe('1 network update waiting');
+  });
+
+  test('in French', () => {
+    expect(one(firmwareWaiting, {updates: two, now: at(19)}, frDeps)).toMatchObject({
+      label: '2 mises à jour réseau en attente',
+      foot: 'Toucher pour les détails',
+    });
+  });
+
+  test('waits behind every other card: it is a filler, and the stack keeps it for when nothing else applies', () => {
+    const evening = {...house, updates: two, now: at(19), playing: null};
+    expect(stackCards(evening, deps).map(c => [c.key, c.filler])).toEqual([
+      ['netfirmware', true],
+      ['who', true],
+    ]);
   });
 });
