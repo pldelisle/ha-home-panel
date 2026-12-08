@@ -170,6 +170,7 @@ describe('the kinds', () => {
       ['climate:figure:', 'cards'],
       ['climate:history', 'cards'],
       ['climate:room-chart:', 'cards'],
+      ['climate:rooms', 'cards'],
     ]);
   });
 });
@@ -216,5 +217,16 @@ describe("a room of the Climate dashboard (spec 44, 'A room')", () => {
     const before = {...env, store: {...env.store, hass: null}} as unknown as FeatureEnv;
     expect(roomChart.keys(before, 'tablet')).toEqual([]);
     expect(roomChart.known(roomChartKey('office'), before, 'tablet')).toBe(false);
+  });
+});
+
+describe('the rooms’ list', () => {
+  test('is known while the house has a thermostat, named Rooms, and never offered by the library', () => {
+    const rooms = climateKinds.find(kind => kind.prefix === 'climate:rooms')!;
+    expect(rooms.known('climate:rooms', envOf(fullHouse).env, 'tablet')).toBe(true);
+    expect(rooms.known('climate:rooms', envOf(houseOf([])).env, 'tablet')).toBe(false);
+    expect(rooms.name('climate:rooms', envOf(fullHouse).env)).toBe('Rooms');
+    expect(rooms.keys(envOf(fullHouse).env, 'tablet')).toEqual([]);
+    expect(rooms.sizes).toEqual(['row']);
   });
 });

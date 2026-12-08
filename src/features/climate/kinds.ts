@@ -1,6 +1,6 @@
 // The Climate item kinds (spec 44, spec 40, "The item registry"): the whole house, a thermostat tile for each room, the heat pump, the card that sets every room, the four figures and the history, each as a kind a page of the page grid can hold.
 // Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); one element, `<hp-climate-item>`, draws them all, told which by `which` and, for a room or a figure, `sel`.
-// A kind is known while the house has what it shows: a house with no thermostat has none of them, one with no heat pump no heat pump tile. The thermostats are the library's Devices, by the room they sit in; the rest are Cards.
+// The rooms' list (`climate:rooms`) is the person's other view of the thermostats, never in the library. A kind is known while the house has what it shows: a house with no thermostat has none of them, one with no heat pump no heat pump tile. The thermostats are the library's Devices, by the room they sit in; the rest are Cards.
 // Must not: read an entity but through `inputs.ts` (`climateOf`), draw (the element does), send a command, or import the shell or another feature.
 import {html} from 'lit';
 import type {Size} from '../../core/layout.ts';
@@ -8,6 +8,7 @@ import {areaOf, registriesOf} from '../../core/registry.ts';
 import {RANGES} from '../../ui/ranges.ts';
 import type {FeatureEnv, ItemContext, ItemKind} from '../../ui/feature.ts';
 import './climate-item.ts'; // defines <hp-climate-item>
+import './climate-rooms.ts'; // defines <hp-climate-rooms>
 import {
   ALL_KEY,
   ROOM_CHART_PREFIX,
@@ -17,6 +18,7 @@ import {
   HISTORY_KEY,
   HOUSE_KEY,
   HP_KEY,
+  ROOMS_KEY,
   THERMOSTAT_PREFIX,
   figureKey,
   figureOf,
@@ -167,6 +169,22 @@ export const roomChartKind: ItemKind = {
   template: (key, size, env, ctx) => draw('roomchart', areaOfChartKey(key))(key, size, env, ctx),
 };
 
+/**
+ * `climate:rooms`: the rooms as one list, a row for each thermostat, which the page draws in place of the thermostat tiles while the person chose the list (`dashboard.list`, core/page-view.ts). It is no item an admin adds or arranges:
+ * the library never offers it (no `keys`), and edit mode arranges the tiles it stands for.
+ */
+export const roomsKind: ItemKind = {
+  prefix: ROOMS_KEY,
+  group: 'cards',
+  sizes: ['row'],
+  default: 'row',
+  keys: () => [],
+  known: (_key, env) => hasRooms(env),
+  name: (_key, env) => env.store.t('climate.rooms.name'),
+  template: (key, size, _env, ctx) =>
+    html`<hp-climate-rooms data-key=${key} data-size=${size} .active=${ctx.active}></hp-climate-rooms>`,
+};
+
 /** Every kind Climate contributes, in the order the library and a layout meet them. */
 export const climateKinds: readonly ItemKind[] = [
   houseKind,
@@ -176,4 +194,5 @@ export const climateKinds: readonly ItemKind[] = [
   figureKind,
   historyKind,
   roomChartKind,
+  roomsKind,
 ];

@@ -19,6 +19,8 @@ export const HOUSE_KEY = 'climate:house';
 export const HP_KEY = 'climate:hp';
 export const ALL_KEY = 'climate:all';
 export const HISTORY_KEY = 'climate:history';
+/** The rooms as one list (the person's list view of the page, `dashboard.list`): drawn in place of the thermostat tiles, never saved in a layout. */
+export const ROOMS_KEY = 'climate:rooms';
 
 /** The figures, in the order the page draws them: each is the key `climate:figure:<id>` and the detail tile of the house it reads, by its place in the model's list. */
 export const FIGURES = ['warmest', 'coolest', 'heating', 'span'] as const;

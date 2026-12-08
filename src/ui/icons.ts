@@ -62,6 +62,13 @@ export const ICONS = {
   flow: svg`<circle cx="5" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="12" r="2.2"/><path d="M7 6c5 0 5 6 9.8 6M7 18c5 0 5-6 9.8-6"/>`,
   more: svg`<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>`,
   menu: svg`<path d="M4 7h16M4 12h16M4 17h16"/>`,
+  // a page's view as a list (the bar's view toggle): rows each led by a dot
+  rows: svg`<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="5" cy="6.5" r="1.2" fill="currentColor"/><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="5" cy="17.5" r="1.2" fill="currentColor"/>`,
+  // a reading's trend: rising or falling over the last hour
+  rising: svg`<path d="M12 19V5M6 11l6-6 6 6"/>`,
+  falling: svg`<path d="M12 5v14M6 13l6 6 6-6"/>`,
+  // a thermostat's setpoint: a dial with its mark
+  dial: svg`<circle cx="12" cy="12" r="8.5"/><path d="M12 12 15.5 8.5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/>`,
   gear: svg`<circle cx="12" cy="12" r="3"/><path d=${GEAR_PATH}/>`,
   moon: svg`<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>`,
   sun: svg`<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>`,

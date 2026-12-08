@@ -1,14 +1,14 @@
 // climateFeature: the descriptor of the Climate subject, which the registry lists and the shell draws the rail, the pane and the More word from.
 // Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data, and its elements are linked by importing this module. Climate is a dashboard (spec 44, ADR 0047): `dashboard` is the bar (`climateBar`), the default
 // layout (`climateLayout`) and the sheets (`<hp-climate-pane>`: the detail and the history, ADR 0021), and its `items` are the kinds the page is made of (kinds.ts); the shell draws the bar and the page grid, so `pane` is only the sheets again.
-// Both sheets are over the screen on every shape (`overSheets`, no `detailSheet`: a tablet no longer shows the detail in its page). Its `room` part is the room's thermostat tile and its Temperature chart card (`room.items`, spec 44's Dashboards 13), its temperature as a reading of the room's bar (`room.reading`) and its heating capsule on the room's card.
+// A person may see the thermostats as one list of rooms (`dashboard.list`, `<hp-climate-rooms>`) instead of their tiles. Both sheets are over the screen on every shape (`overSheets`, no `detailSheet`: a tablet no longer shows the detail in its page). Its `room` part is the room's thermostat tile and its Temperature chart card (`room.items`, spec 44's Dashboards 13), its temperature as a reading of the room's bar (`room.reading`) and its heating capsule on the room's card.
 // The tab is on the phone's bar, so it has no More word. It re-exports `glance`, the Home pane's tile reader (glance.ts, #267), and the ids that tile subscribes to (#268).
 // Must not: draw or hold state, import another feature, or read an entity beyond what `hasClimate` and the welcome's line (`climateOf`) read.
 import {html} from 'lit';
 import './climate-pane.ts'; // defines <hp-climate-pane>
 import './climate-room.ts'; // defines <hp-climate-room>
 import './opening-pill.ts'; // defines <hp-climate-opening>
-import {climateBar, climateLayout} from './dashboard.ts';
+import {ROOMS_KEY, THERMOSTAT_PREFIX, climateBar, climateLayout} from './dashboard.ts';
 import {hasClimate, climateOf, readClimate, type ClimateInputs} from './inputs.ts';
 import {climateKinds} from './kinds.ts';
 import {climateCapsule, climateChip, climateRoomAreas, climateRoomItems} from './room-items.ts';
@@ -70,6 +70,8 @@ export const climateFeature: FeatureDescriptor = {
       return inputs ? climateLayout(inputs) : [];
     },
     sheets,
+    // a person may see the thermostats as one list of rooms instead of their tiles (their own choice, in the bar)
+    list: {prefix: THERMOSTAT_PREFIX, key: ROOMS_KEY},
   },
   pane: sheets,
   room: {
