@@ -49,6 +49,8 @@ declare global {
       forecast(type: 'daily' | 'hourly', entries: object[]): void;
       /** delivers a to-do list's items to the live `todo/item/subscribe` subscriptions of that list, as Home Assistant pushes them when they change */
       todoItems(entityId: string, items: object[]): void;
+      /** replaces the repairs Home Assistant has waiting and fires `repairs_issue_registry_updated` to the live subscriptions (spec 49) */
+      repairs(issues: object[]): void;
       /** how many subscriptions with this message `type` the panel holds now */
       subscribed(type: string): number;
       /** the recorder answers every statistics request of this period ('all': of every period) with an error (null: it answers again) */
@@ -124,6 +126,8 @@ export type HouseOpts = {
   /** the panel's `config:` block */
   cfg?: object | null;
   lang?: 'en' | 'fr';
+  /** a named outage of test/houses/outages.mjs, applied to the full house before the panel loads */
+  outage?: string;
   /** the areas carry the French names a French-speaking household gives them (Salon, Cuisine, Bureau) */
   frenchAreas?: boolean;
   theme?: 'light' | 'dark' | 'auto';
@@ -235,6 +239,8 @@ export type House = {
   failNext: (pattern: string | null) => Promise<void>;
   /** Home Assistant pushes the list's items (`{uid, summary, status, due?}`) to the panel's `todo/item/subscribe` subscription of that list (`window.house.todoItems`) */
   todoItems: (entityId: string, items: object[]) => Promise<void>;
+  /** Home Assistant's repairs change (`window.house.repairs`): the list is replaced and `repairs_issue_registry_updated` is fired (spec 49) */
+  repairs: (issues: object[]) => Promise<void>;
   /** the signed-in user's profile language changes ('fr' draws the panel again in French); later setState calls keep it */
   setLanguage: (lang: 'en' | 'fr') => Promise<void>;
   /** setState, with last_changed set `agoMs` before now on the page's own clock (faked or not) */
@@ -395,18 +401,19 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House; quarantine:
           },
         );
     });
-    // WebKit raises this one message on most screens: ignored there, and only there, until #988 is fixed (the owner's decision, 2026-12-06).
-    // Exactly this text: any other page error, in either engine, still fails the test.
-    const ignored = (text: string) =>
-      browserName === 'webkit' && text === 'ResizeObserver loop completed with undelivered notifications.';
-    page.on('pageerror', e => {
-      if (!ignored(e.message)) errors.push(e.message);
-    });
+    page.on('pageerror', e => errors.push(e.message));
+    // WebKit reports a ResizeObserver loop as a page error; Chromium raises the same event on the window and Playwright does not report it, so it is made an error here (#988)
+    if (browserName === 'chromium')
+      await page.addInitScript(() => {
+        window.addEventListener('error', e => {
+          if (/^ResizeObserver loop/.test(e.message)) console.error(e.message);
+        });
+      });
     page.on('console', m => {
       const t = m.text();
       if (t.startsWith('SERVICE ')) calls.push(t.slice(8));
       else if (t.startsWith('WS ')) ws.push(JSON.parse(t.slice(3)) as House['ws'][number]);
-      else if (m.type() === 'error' && !/Failed to load resource/.test(t) && !ignored(t)) errors.push(t);
+      else if (m.type() === 'error' && !/Failed to load resource/.test(t)) errors.push(t);
     });
     // counts mutations per shadow root: attachShadow is wrapped before the panel defines its elements, as tabs.spec.ts's observer is
     await page.addInitScript(() => {
@@ -481,7 +488,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House; quarantine:
     if (o.time) await page.clock.install({time: new Date(o.time)});
     if (o.time && o.frozen) await page.clock.setFixedTime(new Date(o.time));
     await page.goto(
-      `/?house=${o.house}&lang=${o.lang}&admin=${o.admin ? 1 : 0}${o.frenchAreas ? '&french_areas=1' : ''}${o.two ? '&two=1' : ''}${o.dash ? '&dash=1' : ''}${o.forecast ? '&forecast=1' : ''}${o.refuseForecast ? `&refuse_forecast=${o.refuseForecast}` : ''}`,
+      `/?house=${o.house}&lang=${o.lang}&admin=${o.admin ? 1 : 0}${o.frenchAreas ? '&french_areas=1' : ''}${o.two ? '&two=1' : ''}${o.dash ? '&dash=1' : ''}${o.outage ? `&outage=${o.outage}` : ''}${o.forecast ? '&forecast=1' : ''}${o.refuseForecast ? `&refuse_forecast=${o.refuseForecast}` : ''}`,
     );
     const root = () => page.locator('home-panel');
     await root().locator('#rail').first().waitFor({state: 'attached'});
@@ -529,6 +536,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House; quarantine:
       },
       subscribed: type => page.evaluate(type => window.house.subscribed(type), type),
       asked: type => page.evaluate(type => window.house.asked(type), type),
+      repairs: issues => page.evaluate(issues => window.house.repairs(issues), issues),
       reads: () => page.evaluate(() => window.house.reads),
       generated: () => page.evaluate(() => window.house.generated),
       setStateSince: (id, patch, agoMs) =>
@@ -614,6 +622,20 @@ export async function panelSettled(house: House) {
     undefined,
     {polling: 'raf'},
   );
+}
+
+/**
+ * Navigates the page the fixture opened to the harness's kit page (`?kit=<name>`, kit.mjs) over the bare house, keeping its language and admin flag.
+ * It first waits for the network to be quiet: the fixture's page has fired `load` while its modules and lazy chunks are still arriving, and a navigation
+ * made in the middle of that sometimes never finished in Playwright's WebKit (its requests for the new page's modules stayed pending): the `goto` waited
+ * out its 30 seconds in 2 or 3 tests of a hundred in the kit specs, and in none of 810 once it waits. A person does not leave a page that is still opening.
+ */
+export async function gotoKit(house: House, kit: string): Promise<void> {
+  await house.page.waitForLoadState('networkidle');
+  const url = new URL(house.page.url());
+  url.searchParams.set('house', 'bare');
+  url.searchParams.set('kit', kit);
+  await house.page.goto(url.pathname + url.search);
 }
 
 // skip a test (or a describe's tests, as a beforeEach) on the wrong project, for checks about one layout

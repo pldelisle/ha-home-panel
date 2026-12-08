@@ -1,4 +1,4 @@
-// Room views (#506, ADR 0039, ADR 0043; spec 44, Dashboards 13): under Liquid Glass a tablet's Home shows a card for each room that has a tile and the dock's Rooms entry opens a sheet of them, a card opens that
+// Room views (#506, ADR 0039, ADR 0043; spec 44, Dashboards 13): under Liquid Glass a tablet's Home shows a card for each room that has a tile and the dock's More shows the More page, which lists them (ADR 0074), a card opens that
 // room's view, a dashboard of the room's tiles under its bar: the lights' tile switches the room and opens the room's sheet over the view, and a remembered room the house no longer has shows Home. Driven as a person
 // drives it: the cards, the bulb, the tile; what is read back is the screen's roles, text and the calls Home Assistant got. The bar, the default layout and the photo are room-dashboard.spec's.
 import {test, expect, expectCall, tabletOnly, phoneOnly, fontsLoaded, type House} from './fixtures';
@@ -17,8 +17,8 @@ const itemKeys = (house: House) =>
     .evaluateAll(els => els.map(e => e.getAttribute('data-key')));
 // a subject that lists no items of its own is one block of the room (`card:part.<subject>`)
 const block = (house: House, subject: string) => pane(house).locator(`#hroom > [data-key="card:part.${subject}"]`);
-// the Rooms entry of the tablet's dock: selected while a room view shows
-const roomsEntry = (house: House) => house.root().locator('#rail #roomstab');
+// More of the tablet's dock, the way to the rooms (ADR 0074): selected while a room view shows
+const roomsEntry = (house: House) => house.root().locator('#rail #moretab');
 
 test.describe('the rooms of the full house', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
@@ -35,7 +35,7 @@ test.describe('the rooms of the full house', () => {
         .locator('#hhome hp-room-card')
         .evaluateAll(cards => cards.map(c => c.getAttribute('area-id'))),
     ).toEqual(['bedroom', 'garage', 'kitchen', 'living_room', 'office']);
-    // the Other tile (no area) is not a room; the rail has no row for a room, only the Rooms entry
+    // the Other tile (no area) is not a room; the rail has no row for a room, only More
     await expect(house.root().locator('#rail [data-room]')).toHaveCount(0);
     await expect(roomsEntry(house)).toHaveCount(1);
   });
@@ -75,8 +75,8 @@ test.describe('the rooms of the full house', () => {
     expect(await itemKeys(house)).toEqual([
       'light:office',
       'thermostat:office',
-      'device:vacuum.office_vacuum',
       'climate:room-chart:office',
+      'device:vacuum.office_vacuum',
       'card:part.air',
       'card:part.cams',
     ]);
@@ -240,42 +240,6 @@ test.describe('the Air part of a room', () => {
     await expect(house.root().locator('hp-air-history')).toHaveCount(0);
     await expect(pane(house)).toBeVisible();
   });
-
-  test('the detail opens as a sheet over the room on a tablet, and the room stays', async ({house}) => {
-    tabletOnly();
-    await openRoom(house, 'office');
-    await air(house).getByRole('button', {name: 'Every room and the outside air'}).click();
-    const sheet = house.root().locator('#pane-air hp-air-pane hp-sheet');
-    await expect(sheet).toHaveAttribute('open', '');
-    await expect(sheet.locator('h2[slot="title"]')).toHaveText('Air quality');
-    await expect(sheet.locator('hp-air-detail hp-air-room')).toHaveCount(1);
-    await expect(roomsEntry(house)).toHaveAttribute('aria-selected', 'true');
-    await expect(house.root().locator('#rail [data-tab="air"]')).toHaveAttribute('aria-selected', 'false');
-    await expect(house.root().locator('#pane-air')).toHaveClass(/behind/);
-    await house.page.keyboard.press('Escape');
-    await expect(sheet).toHaveCount(0); // the pane draws a sheet only while it is open
-    await expect(pane(house)).toBeVisible();
-    await expect(house.root().locator('#pane-air')).not.toHaveClass(/behind/);
-  });
-
-  test('a room that goes away while the detail is open over it takes the sheet with it, and Home shows', async ({
-    house,
-  }) => {
-    tabletOnly();
-    await openRoom(house, 'office');
-    await air(house).getByRole('button', {name: 'Every room and the outside air'}).click();
-    await expect(house.root().locator('#pane-air hp-air-pane hp-sheet')).toHaveAttribute('open', '');
-    // the office's area is deleted in Home Assistant: its light and its purifier are in no room any more
-    await house.removeArea('office');
-    await expect(roomsEntry(house)).toHaveAttribute('aria-selected', 'false');
-    await expect(house.root().locator('hp-sheet[open]')).toHaveCount(0);
-    await expect(house.root().locator('#pane-home')).toBeVisible();
-    await expect(pane(house)).toBeHidden();
-    // nothing is left open in the host either: another room does not find the detail's sheet open over it
-    await openRoom(house, 'kitchen');
-    await expect(house.root().locator('hp-sheet[open]')).toHaveCount(0);
-    await expect(house.root().locator('#pane-air')).not.toHaveClass(/behind/);
-  });
 });
 
 // The Media part (#509): the room's speakers and, when it sits there, the television, as the Media page's cards (a speaker's `l` while it plays, the television's `w`); the controls open over the room.
@@ -321,9 +285,9 @@ test.describe('Media in a room view', () => {
     const sheet = house.root().getByRole('dialog', {name: 'Living room'});
     await expect(sheet).toBeVisible();
     // the card is slotted, so it is the sheet element's child and not the panel's
-    await expect(house.root().locator('#pane-media hp-sheet hp-speaker-pod')).toHaveCount(1);
-    // the history leads, the controls follow
-    await expect(house.root().locator('#pane-media hp-sheet .inner').first().locator('hp-chart')).toHaveCount(1);
+    await expect(house.root().locator('#pane-media hp-sheet hp-player')).toHaveCount(1);
+    // the controls alone, no history (spec 53)
+    await expect(house.root().locator('#pane-media hp-sheet hp-chart')).toHaveCount(0);
     // the tab did not change: the room's view is still the one selected, and the Media pane is in the page only behind the sheet
     await expect(roomsEntry(house)).toHaveAttribute('aria-selected', 'true');
     await expect(pane(house)).toBeVisible();
@@ -376,18 +340,11 @@ test.describe('the Security part of a room', () => {
     await openRoom(house, 'living_room');
     await expect(section(house).locator('hp-camera-card .camlbl b')).toHaveText(['Porch']);
     await expect(section(house).locator('hp-sensor-card hp-device-tile .name')).toHaveText(['Front door']);
-    // the room's alarm comes first (the house's), then its leak sensors (none here), then its locks (its front door's), then its garage doors (none), then the cameras' card, then the sensors'
+    // the room's alarm comes first (the house's), then its leak sensors (none here, so no row), then its locks (its front door's), then its garage doors (none, no row), then the cameras, then the sensors
     const order = await section(house)
       .locator('hp-security-room > *')
       .evaluateAll(cards => cards.map(c => c.localName));
-    expect(order).toEqual([
-      'hp-alarm-tiles',
-      'hp-leak-tiles',
-      'hp-lock-tiles',
-      'hp-cover-tiles',
-      'hp-camera-card',
-      'hp-sensor-card',
-    ]);
+    expect(order).toEqual(['hp-alarm-tiles', 'hp-lock-tiles', 'hp-camera-card', 'hp-sensor-card']);
     // a door that opens is a later state change: the camera keeps its registry row, so it stays in the room
     await house.setState('binary_sensor.front_door', {state: 'on'});
     await expect(section(house).locator('hp-sensor-card hp-device-tile[tone="warn"] .state .now')).toHaveText('Open');
@@ -566,7 +523,7 @@ test.describe('rooms on the phone, in French', () => {
 test.describe('rooms under Material', () => {
   test.use({houseOpts: {cfg: FULL_CFG, design: 'material', time: AFTERNOON, frozen: true}});
 
-  test("the tablet's Home shows the Rooms row, its rail has no Rooms entry, and a chip opens a room the rail does not select", async ({
+  test("the tablet's Home shows the Rooms row, its rail has no More, and a chip opens a room the rail does not select", async ({
     house,
   }) => {
     tabletOnly();
@@ -579,7 +536,7 @@ test.describe('rooms under Material', () => {
     const row = await house.root().locator('#hrooms').boundingBox();
     expect(row!.y).toBeGreaterThanOrEqual(above);
     expect(row!.y).toBeLessThan(above + 40);
-    await expect(house.root().locator('#rail #roomstab')).toHaveCount(0);
+    await expect(house.root().locator('#rail #moretab')).toBeHidden();
     // the assist chip: 32 px high, with a 48 px hit area: a tap 6 px above its edge still opens the room
     const chip = chips(house).first();
     expect((await chip.boundingBox())?.height).toBe(32);

@@ -7,18 +7,25 @@
 // screen, so one header is in the page and one `h1` (the bar's name, ADR 0047); a pane that is not shown draws its bar with nothing at the end. Light DOM (ADR 0032), as Home's pane: the items are the grid's children, styled by home-pane.css.
 // A subject's element sheets (`dashboard.sheets`) are drawn after the grid, on the pane on screen or not: a sheet a tile opens stays over whichever tab is shown. The bar is asked again when a card says what it reads has changed (`bar-change`), and the pane
 // listens to the subject's own entities only when the descriptor names them (`dashboard.ids`), every change otherwise.
+// A subject with a second view (`dashboard.list`: Climate's rooms as one list) has the person's choice in its bar, a round toggle at the bar's end before the shell's parts, saved in their user data (`views`, core/page-view.ts); while it is `list` and the page is not
+// being arranged, the items the list replaces are drawn as its one row (`listed`), and the layout saved is never touched by the choice.
 // Must not: know a subject (the descriptor does), read an entity but through the descriptor's `header` and the items' own elements, word anything, or hold the shell's header state (the shell passes the end slotted).
 import {ContextProvider} from '@lit/context';
 import {html, nothing, type TemplateResult} from 'lit';
 import {RegistryPane} from './registry-pane.ts';
-import {dashboardDefaults} from './page-layout.ts';
+import {dashboardDefaults, type PageLayout} from './page-layout.ts';
 import type {Item, LayoutClass, PageId} from '../core/layout.ts';
+import {rejectionReason} from '../core/api.ts';
+import {listed, viewOf, withView, type PageView} from '../core/page-view.ts';
+import {ToastEvent} from '../ui/events.ts';
 import {dashboardRangeContext, type DashboardRange} from '../ui/contexts.ts';
 import type {PanelStore} from '../core/store.ts';
 import '../ui/header-bar.ts'; // defines <hp-header-bar>
 import '../ui/range-tabs.ts'; // defines <hp-range-tabs>
 import type {SystemDataEvent} from '../ui/edit-events.ts';
 import type {RangeChangeDetail} from '../ui/range-tabs.ts';
+import '../ui/view-toggle.ts'; // defines <hp-view-toggle>
+import type {ViewChangeDetail} from '../ui/view-toggle.ts';
 import type {Range} from '../ui/ranges.ts';
 import type {FeatureDescriptor, FeatureEnv, FeatureKey} from '../ui/feature.ts';
 
@@ -110,6 +117,45 @@ export class DashboardPane extends RegistryPane {
     return this.feature?.dashboard?.resetPlan?.(this.systemData.parsed, cls) ?? super.resetPlanFor(cls);
   }
 
+  /** The page's view as the person chose it: `tiles` for a subject with no list. */
+  private get view(): PageView {
+    return this.feature?.dashboard?.list ? viewOf(this.userData.parsed.views, this.page) : 'tiles';
+  }
+
+  // While the person sees the list and the page is not arranged, its things are one row where the first was; edit mode always arranges the tiles, so a move or a removal is of a tile the layout knows.
+  protected override layoutOf(env: FeatureEnv, cls: LayoutClass): PageLayout {
+    const layout = super.layoutOf(env, cls);
+    const list = this.feature?.dashboard?.list;
+    if (!list || this.editing || this.view !== 'list') return layout;
+    return {...layout, items: listed(layout.items, list.prefix, list.key)};
+  }
+
+  private readonly onView = (e: CustomEvent<ViewChangeDetail>): void => {
+    e.stopPropagation();
+    const {view} = e.detail;
+    if (view === this.view) return;
+    const {page} = this;
+    // shown at once; a refusal puts the view back and says why
+    this.userData
+      .set(fresh => withView(fresh, page, view))
+      .catch((error: unknown) => {
+        const {t} = this.storeController.store;
+        this.dispatchEvent(new ToastEvent(t('view.notSaved', {reason: rejectionReason(error)}), true));
+      });
+  };
+
+  // the view choice: a round toggle at the bar's end, pressed while the list is shown; none while the page is arranged, which arranges the tiles
+  private viewToggle(env: FeatureEnv): TemplateResult | typeof nothing {
+    if (!this.feature?.dashboard?.list || this.editing) return nothing;
+    const list = this.view === 'list';
+    return html`<hp-view-toggle
+      slot="end"
+      .list=${list}
+      .label=${env.store.t('view.list')}
+      @view-change=${this.onView}
+    ></hp-view-toggle>`;
+  }
+
   protected defaults(env: FeatureEnv, cls: LayoutClass): Item[] {
     // the defaults may read what the house saved (an old order, a link): the page's own read of the system data, once for every item
     return this.feature ? dashboardDefaults(this.feature, {...env, systemData: this.systemData.parsed}, cls) : [];
@@ -129,7 +175,7 @@ export class DashboardPane extends RegistryPane {
         .chips=${bar.chips}
         .chipsLabel=${env.store.t('bar.chips')}
         .period=${bar.period}
-        >${bar.pills ?? nothing}${
+        >${bar.pills ?? nothing}${this.viewToggle(env)}${
           bar.ranges
             ? html`<hp-range-tabs
                 slot="range"

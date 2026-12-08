@@ -83,6 +83,9 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'media.volumeUpShort',
   'media.volume',
   'media.pause',
+  // the group chip is only its placeholders, and Navigation is the same word in Québec French (spec 53)
+  'media.player.groupChip',
+  'media.remote.navigation',
   // a number and a word that read the same in both: the port's and the SFP port's name, how many, and the screen reader's "Port 3, 1 Gb/s"
   'network.port',
   'network.sfp',
@@ -94,6 +97,7 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'network.health.aged',
   'network.item.internet',
   'network.internet.testAt',
+  'network.item.dns',
   'network.internet.chartTitle',
   'auto.short',
   'nav.sections',
@@ -146,7 +150,9 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'car.sessions.sessions',
   'car.sessions.date',
   'car.departure.line',
+  'car.departure.minute',
   // the same word in both languages: the areas Internet and DNS
+  'live.upkeep.updateLine',
   'live.check.health.internet',
   'live.check.health.dns',
   'automations.domain.script',
@@ -203,6 +209,7 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'devices.valve.position',
   'devices.timer.action.pause',
   'devices.alarm.code',
+  'houseSettings.section.upkeep',
   'houseSettings.group.hilo',
   'houseSettings.group.hydroQuebec',
   'houseSettings.rooms.item.climate.label',

@@ -1,12 +1,12 @@
-// The header's twenty-three Status checks: one named pure rule each over `LiveInputs`: an alarm going off first (spec 31, the panel's strongest
+// The header's twenty-six Status checks: one named pure rule each over `LiveInputs`: an alarm going off first (spec 31, the panel's strongest
 // attention), a leak sensor that is wet, the legacy `attention()`'s fourteen in its order, then the network's five (the four areas of the home health bridge, and the
-// UniFi equipment that is offline where there is no bridge, spec 28), then the house's own monitoring (its alerts and its security digest), and the fold.
+// UniFi equipment that is offline where there is no bridge, spec 28), then the house's own monitoring (its alerts and its security digest), then Home Assistant's own health for an admin (repairs, updates to install and the automatic backup, spec 49), and the fold.
 // Pattern: Chain of Responsibility in its collecting form (Gamma et al.): `CHECKS` is the chain and `runChecks` asks every link,
 // keeping each item and each "all is well" phrase in chain order; a link that returns null does not apply to this house.
 // The four health areas map the rules' phases (spec 28, "The checks"): Problem is a red item per issue, Warning an amber one, Unknown one amber item for the area,
 // Checking and Maintenance nothing, Recovering and Healthy a clear phrase; an area the house's rules lack is null. The rules decide what is a fault: the panel re-derives no threshold.
 // Must not: import a feature, read the clock or the states (everything comes through `readLive`), change a threshold (the
-// thresholds are copies of the legacy `attention()`'s, which #256 deleted), word an issue but through `issueWords`, show the home server (nothing about the NAS is shown), or list a device twice (the bridge's scope silences `unifiDeviceOffline`).
+// thresholds are copies of the legacy `attention()`'s, which #256 deleted), word an issue but through `issueWords`, show the home server (nothing about the NAS is shown), list a device twice (the bridge's scope silences `unifiDeviceOffline`), show Upkeep to anyone but an admin, or count a device's firmware as an update of Home Assistant's own.
 import {HOUR_MS, MINUTE_MS} from '../../core/figures.ts';
 import type {Formatters} from '../../core/i18n/format.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
@@ -14,6 +14,8 @@ import {issueWords} from '../../core/i18n/issue-words.ts';
 import {roomName, type RoomNameDeps} from '../../core/i18n/room-name.ts';
 import {wetLeaks} from '../../devices/leaks.ts';
 import type {HealthIssue, ScopeKey} from '../../providers/home-health.ts';
+import {backupLate} from '../../providers/upkeep.ts';
+import type {FeatureKey} from '../../ui/feature.ts';
 import type {LiveInputs} from './inputs.ts';
 
 export interface CheckItem {
@@ -22,6 +24,10 @@ export interface CheckItem {
   line: string;
   /** Unique in the popup's list: the check's key, with the sensor's id for a check that names one sensor per item. */
   key: string;
+  /** A page of Home Assistant's own (`/config/repairs`): the row is a link to it, opened in the top window (spec 49). Absent: the row leads nowhere. */
+  href?: string;
+  /** Where a tap on the item goes (spec 28, #299): the tab it asks the shell for. Absent, the item is words only. */
+  go?: {tab: FeatureKey};
 }
 
 /** What one link says: an item, several (one per sensor), and the phrase it says when all is well; any of them may be absent. */
@@ -41,6 +47,11 @@ export interface Check {
   /** Null: this check does not apply to this house (its integration is absent), so it shows no item and no phrase. */
   run(inputs: LiveInputs, deps: CheckDeps): CheckResult | null;
 }
+
+/** The pages of Home Assistant's Settings the Upkeep items lead to: its frontend's config panel routes `repairs`, `updates` and `backup`. */
+export const HA_REPAIRS_PATH = '/config/repairs';
+export const HA_UPDATES_PATH = '/config/updates';
+export const HA_BACKUPS_PATH = '/config/backup';
 
 /** The Hydro-Québec balance is stale after this long without an update. */
 export const HYDRO_QUEBEC_STALE_MS = 36 * HOUR_MS;
@@ -300,6 +311,9 @@ const AREAS = {
 } as const satisfies Record<string, {scope: ScopeKey; word: MessageKey}>;
 type Area = keyof typeof AREAS;
 
+/** Where the network's items lead: the Network tab, where the equipment, the internet and the rules' issues are told in full. */
+const NETWORK_TAB = {tab: 'network'} as const satisfies NonNullable<CheckItem['go']>;
+
 /** An issue's line: its words and how long it has stood. The rules' age when it is a number, else how long the area has been where it is; no age when neither is known. */
 function issueLine(issue: HealthIssue, area: string, since: number | null, now: number, {t, fmt}: CheckDeps): string {
   const words = issueWords(issue.issue, issue.component || area, t);
@@ -330,6 +344,7 @@ function healthCheck(key: string, area: Area): Check {
         key: itemKey,
         title: name,
         line,
+        go: NETWORK_TAB,
       });
       const cantCheck = () => item('warn', `health:unknown:${scope}`, t('live.check.health.cantCheck', {area}));
       if (reading.state === 'unknown') return {items: [cantCheck()]};
@@ -386,6 +401,7 @@ export const unifiDeviceOffline: Check = {
           key: `unifiOffline:${device.id}`,
           title: t('live.check.unifiOffline', {name: device.name}),
           line: t('live.check.unifiOfflineLine', {kind: device.kind}),
+          go: NETWORK_TAB,
         })),
     };
   },
@@ -431,7 +447,82 @@ export const securityDigest: Check = {
   },
 };
 
-/** The chain, in the legacy `attention()`'s order, then the network's, then the monitoring's, which is the popup's list order. */
+/** Repairs Home Assistant has waiting, for an admin: one item, red when one is critical; no phrase when there is none (spec 49). */
+export const upkeepRepairs: Check = {
+  key: 'upkeepRepairs',
+  run: ({upkeep, now}, {t, fmt}) => {
+    if (!upkeep?.admin || upkeep.repairs === null) return null;
+    const {repairs} = upkeep;
+    if (!repairs.length) return {};
+    const dated = repairs.map(repair => repair.created).filter(created => created > 0);
+    return {
+      item: {
+        level: repairs.some(repair => repair.severity === 'critical') ? 'crit' : 'warn',
+        key: 'upkeep:repairs',
+        href: HA_REPAIRS_PATH,
+        title: t('live.upkeep.repairs', {n: repairs.length}),
+        line: dated.length
+          ? t('live.upkeep.repairsLine', fmt.ago(Math.min(...dated), now))
+          : t('live.upkeep.repairsUndated'),
+      },
+    };
+  },
+};
+
+/** How many updates the line names before it says how many more. */
+const UPDATES_NAMED = 3;
+
+/** Home Assistant's own updates, for an admin: one amber item naming up to three; "Home Assistant up to date" when none waits (spec 49). */
+export const upkeepUpdates: Check = {
+  key: 'upkeepUpdates',
+  run: ({upkeep}, {t, fmt}) => {
+    if (!upkeep?.admin || upkeep.updates === null) return null;
+    const {updates} = upkeep;
+    if (!updates.length) return {clear: t('live.upkeep.updatesClear')};
+    const named = updates
+      .slice(0, UPDATES_NAMED)
+      .map(({title, version}) => (version === null ? title : t('live.upkeep.updateLine', {title, version})));
+    return {
+      item: {
+        level: 'warn',
+        key: 'upkeep:updates',
+        href: HA_UPDATES_PATH,
+        title: t('live.upkeep.updates', {n: updates.length}),
+        line: fmt.list(
+          updates.length > UPDATES_NAMED
+            ? [...named, t('live.upkeep.more', {n: updates.length - UPDATES_NAMED})]
+            : named,
+        ),
+      },
+    };
+  },
+};
+
+/** The automatic backup, for an admin: overdue or failed is one amber item; "Backups up to date" otherwise; nothing when automatic backups are not set up (spec 49). */
+export const upkeepBackup: Check = {
+  key: 'upkeepBackup',
+  run: ({upkeep, now}, {t, fmt}) => {
+    if (!upkeep?.admin || upkeep.backup === null) return null;
+    const {backup} = upkeep;
+    const late = backupLate(backup, now, upkeep.overdueDays);
+    if (late === null)
+      return backup.lastSuccess === null && backup.next === null ? {} : {clear: t('live.upkeep.backupClear')};
+    return {
+      item: {
+        level: 'warn',
+        key: 'upkeep:backup',
+        href: HA_BACKUPS_PATH,
+        title: t(late === 'failed' ? 'live.upkeep.backupFailed' : 'live.upkeep.backupOverdue'),
+        line:
+          backup.lastSuccess === null
+            ? t('live.upkeep.backupNever')
+            : t('live.upkeep.backupLast', fmt.ago(backup.lastSuccess, now)),
+      },
+    };
+  },
+};
+
+/** The chain, in the legacy `attention()`'s order, then the network's, then the monitoring's, then Home Assistant's own health's (spec 49), which is the popup's list order. */
 export const CHECKS: readonly Check[] = [
   alarmTriggered,
   leakWet,
@@ -456,6 +547,9 @@ export const CHECKS: readonly Check[] = [
   unifiDeviceOffline,
   infraAlerts,
   securityDigest,
+  upkeepRepairs,
+  upkeepUpdates,
+  upkeepBackup,
 ];
 
 /** Every link of the chain asked in order: the items and the phrases, each in chain order. */

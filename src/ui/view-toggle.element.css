@@ -1,0 +1,38 @@
+/*
+ * <hp-view-toggle>'s look: one 44 px round button, the bar's Settings button's size, on the glass recipe (`hp-glass`); pressed, the page's list is shown and the button wears a wash of the ink and the ink itself.
+ * Material draws a tonal button, its pressed state the secondary container.
+ */
+:host {
+  display: inline-grid;
+  flex: none;
+}
+.toggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--fg2);
+  cursor: pointer;
+}
+.toggle[aria-pressed='true'] {
+  --hp-tone: color-mix(in srgb, var(--fg) 40%, transparent);
+  --hp-wash: 100%;
+  color: var(--fg);
+}
+.toggle:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+:host([design='material']) .toggle {
+  background: var(--card2);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:host([design='material']) .toggle[aria-pressed='true'] {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}

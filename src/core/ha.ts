@@ -51,6 +51,8 @@ export interface PanelUserData {
   seen_version?: string;
   /** The person has been through the tour, or skipped it (spec 42, Install 15): `done`, written on its last step or on Skip. Read by `parseUserData`. */
   tour?: 'done';
+  /** How the person sees a dashboard's things, by page (`climate: 'list'`): a page with none shows tiles. Read by `parseUserData` with `parseViews` (`core/page-view.ts`). */
+  views?: Partial<Record<string, 'list'>>;
 }
 
 /** The panel's value in Home Assistant's frontend system data (key `home_panel`). */

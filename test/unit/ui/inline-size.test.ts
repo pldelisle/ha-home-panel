@@ -4,9 +4,14 @@ import {InlineSizeController} from '../../../src/ui/controllers/inline-size.ts';
 
 let width = 0;
 let notify: ((entries: unknown[]) => void) | undefined;
+// the observer tells in the next frame (#988): the frame clock is the test's
+let frame: (() => void) | undefined;
 beforeEach(() => {
   width = 0;
   notify = undefined;
+  frame = undefined;
+  vi.stubGlobal('requestAnimationFrame', (run: () => void) => ((frame = run), 1));
+  vi.stubGlobal('cancelAnimationFrame', () => (frame = undefined));
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -32,7 +37,11 @@ const make = (start = 1600) => {
   size.hostConnected();
   return {host, size};
 };
-const resize = (to: number) => notify?.([{borderBoxSize: [{inlineSize: to}], contentRect: {width: to}}]);
+const deliver = (to: number) => notify?.([{borderBoxSize: [{inlineSize: to}], contentRect: {width: to}}]);
+const resize = (to: number) => {
+  deliver(to);
+  frame?.();
+};
 
 describe('InlineSizeController', () => {
   test('is wide from the entering width and stays wide until it is under the leaving one', () => {
@@ -47,6 +56,16 @@ describe('InlineSizeController', () => {
     resize(1500);
     expect(size.atLeast).toBe(true);
     expect(host.updates).toBe(2);
+  });
+
+  test('the host is told in the next frame, not in the delivery of the width (#988)', () => {
+    const {host, size} = make(1400);
+    expect(size.atLeast).toBe(false);
+    deliver(1700);
+    expect(host.updates).toBe(0);
+    frame?.();
+    expect(host.updates).toBe(1);
+    expect(size.atLeast).toBe(true);
   });
 
   test('a room the page gives up on the left is taken from the width before it is compared, and the hysteresis still holds', () => {

@@ -1,6 +1,6 @@
 {
   "name": "ha-home-panel",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "A wall-tablet and phone dashboard for Home Assistant, installed as a custom sidebar panel",
   "type": "module",
   "private": true,
@@ -22,6 +22,10 @@
     "test:visual:update": "npm run build && docker run --rm --init --ipc=host -v \"$PWD\":/work -w /work -e CI=1 mcr.microsoft.com/playwright:v1.63.0-noble npx playwright test --project=visual --update-snapshots=all",
     "test:visual:container": "npm run build && container run --rm --init -c 4 -m 4g -v \"$PWD\":/work -w /work -e CI=1 mcr.microsoft.com/playwright:v1.63.0-noble npx playwright test --project=visual",
     "test:visual:update:container": "npm run build && container run --rm --init -c 4 -m 4g -v \"$PWD\":/work -w /work -e CI=1 mcr.microsoft.com/playwright:v1.63.0-noble npx playwright test --project=visual --update-snapshots=all",
+    "test:visual:webkit:docker": "npm run build && docker run --rm --init --ipc=host -v \"$PWD\":/work -w /work -e CI=1 mcr.microsoft.com/playwright:v1.63.0-noble npx playwright test --project=visual-webkit",
+    "test:visual:webkit:update": "npm run build && docker run --rm --init --ipc=host -v \"$PWD\":/work -w /work -e CI=1 mcr.microsoft.com/playwright:v1.63.0-noble npx playwright test --project=visual-webkit --update-snapshots=all",
+    "test:visual:webkit:container": "npm run build && container run --rm --init -c 4 -m 4g -v \"$PWD\":/work -w /work -e CI=1 mcr.microsoft.com/playwright:v1.63.0-noble npx playwright test --project=visual-webkit",
+    "test:visual:webkit:update:container": "npm run build && container run --rm --init -c 4 -m 4g -v \"$PWD\":/work -w /work -e CI=1 mcr.microsoft.com/playwright:v1.63.0-noble npx playwright test --project=visual-webkit --update-snapshots=all",
     "readme:shots": "npm run build && docker run --rm --init --ipc=host -v \"$PWD\":/work -w /work -e CI=1 -e README_SHOTS=1 mcr.microsoft.com/playwright:v1.63.0-noble npx playwright test --project=tablet --project=phone test/e2e/readme-shots.spec.ts",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run lit-analyzer && node --check dist/home-panel.js && npm run size",
     "format": "prettier --write .",

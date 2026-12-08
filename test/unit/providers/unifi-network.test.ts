@@ -2,7 +2,15 @@
 // how a port, a latency line, a Wi-Fi network and a tracker are read. Houses of literal entities with made-up names, at the hass seam.
 import {describe, expect, test} from 'vitest';
 import {houseOf, readingOf, storeOf, type Player} from '../features/media/support.ts';
-import {unifiDeviceStateIds, unifiIds, unifiNetwork} from '../../../src/providers/unifi-network.ts';
+import {
+  unifiDeviceStateIds,
+  unifiIds,
+  unifiNetwork,
+  unifiUpdateIds,
+  unifiUpdates,
+  wanLatency,
+  wanLatencyIds,
+} from '../../../src/providers/unifi-network.ts';
 
 type House = ReturnType<typeof houseOf>;
 type Device = {
@@ -65,6 +73,7 @@ describe('a device’s sensors, found by translation key', () => {
           id: 'gw',
           kind: 'gateway',
           name: 'Hub Alpha',
+          controllerName: 'Hub Alpha',
           mac: 'aa:bb:cc:00:00:01',
           model: 'UDM-Pro',
           state: 'online',
@@ -403,6 +412,20 @@ describe('line latency', () => {
       {line: 'backup', target: 'cloudflare', id: 'sensor.l4', ms: null},
     ]);
   });
+
+  test('the header and the stack read the latency alone: its ids, and the same rows without the rest of the integration', () => {
+    const {registries, states} = readingOf(house);
+    expect(wanLatencyIds(registries)).toEqual([
+      'sensor.l1',
+      'sensor.l2',
+      'sensor.l3',
+      'sensor.l4',
+      'sensor.l5',
+      'sensor.l6',
+    ]);
+    expect(wanLatency(states, registries)).toEqual(read(house)?.latency);
+    expect(wanLatency({}, {entities: {}})).toEqual([]);
+  });
 });
 
 describe('Wi-Fi networks, wired clients, trackers and firmware', () => {
@@ -452,6 +475,19 @@ describe('Wi-Fi networks, wired clients, trackers and firmware', () => {
     ]);
   });
 
+  test('the firmware alone: the same rows, and the ids a reader of them follows', () => {
+    const {states, registries} = readingOf(house);
+    expect(unifiUpdates(states, registries)).toEqual(read(house)?.updates);
+    expect(unifiUpdateIds(registries)).toEqual([
+      'update.hub_firmware',
+      'update.switch_firmware',
+      'update.ap_firmware',
+      'update.loose_firmware',
+    ]);
+    expect(unifiUpdates({}, {entities: {}})).toEqual([]);
+    expect(unifiUpdateIds({entities: {}})).toEqual([]);
+  });
+
   test('the equipment’s own trackers are not clients', () => {
     const tracked = houseOf([
       sensor('gw_state', 'connected', 'device_state', 'gw', {}, GATEWAY),
@@ -482,5 +518,20 @@ describe('names', () => {
       sensor('gw_state', 'connected', 'device_state', 'gw', {}, {...GATEWAY, name_by_user: 'Basement router'}),
     ]);
     expect(read(house)?.devices[0].name).toBe('Basement router');
+  });
+
+  test('the controller’s name (what the bridge’s series call a device) is Home Assistant’s `name`, never the household’s `name_by_user` nor the panel’s rename', () => {
+    const house = houseOf([
+      sensor('gw_state', 'connected', 'device_state', 'gw', {}, {...GATEWAY, name_by_user: 'Basement router'}),
+    ]);
+    const store = storeOf(house, {names: {gw: {en: 'Main router', fr: 'Routeur principal'}}});
+    const [device] = unifiNetwork(house.states, readingOf(house).registries, store.names)?.devices ?? [];
+    expect([device.name, device.controllerName]).toEqual(['Main router', 'Hub Alpha']);
+    expect(read(house)?.devices[0].controllerName).toBe('Hub Alpha');
+  });
+
+  test('a device with no name in the registry has an empty controller name', () => {
+    const house = houseOf([sensor('x_state', 'connected', 'device_state', 'gw', {}, {id: 'gw', model: 'UDM-Pro'})]);
+    expect(read(house)?.devices[0].controllerName).toBe('');
   });
 });

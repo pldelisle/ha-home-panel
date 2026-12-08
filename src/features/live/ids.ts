@@ -1,6 +1,6 @@
 // liveIds: the entity ids the header's Status checks and live activities read, so the store tells the pill (#256) only when one changes.
 // Pattern: the union of what `readLive` reads (the config's integration sensors, each room's three, the car's entities, each door and
-// motion sensor and its battery, each alarm panel and leak sensor, the home health bridge's four scope sensors and its issues sensor, the UniFi equipment's `device_state` sensors (no trackers or ports), and every light, which the Lights tab's tiles are made of) with no id twice, after the store's per-element subscription (ADR 0012).
+// motion sensor and its battery, each alarm panel and leak sensor, the home health bridge's four scope sensors and its issues sensor, the UniFi equipment's `device_state` sensors (no trackers or ports), Home Assistant's own updates and the backup's four sensors (spec 49), and every light, which the Lights tab's tiles are made of) with no id twice, after the store's per-element subscription (ADR 0012).
 // Must not: read a state's value or the clock, import a feature or the shell, or name an entity id (the providers and the house do).
 import {registriesOf} from '../../core/registry.ts';
 import type {PanelStore} from '../../core/store.ts';
@@ -10,6 +10,7 @@ import {leakIds, readLeaks} from '../../devices/leaks.ts';
 import {doorMotionSensors} from '../../providers/door-motion.ts';
 import {carEntityIds, findCar} from '../../providers/fordpass.ts';
 import {healthIds} from '../../providers/home-health.ts';
+import {upkeepIds} from '../../providers/upkeep.ts';
 import {unifiDeviceStateIds} from '../../providers/unifi-network.ts';
 
 /** The sensors of the integrations the header reads, by config key: the flow, Hilo, Hydro-Québec, the heat pump, the warnings, the Wallbox, the monitoring. */
@@ -68,6 +69,8 @@ export function liveIds({hass, config, names}: Pick<PanelStore, 'hass' | 'config
     ...leakIds(readLeaks(hass, config, names)),
     ...healthSensorIds(config),
     ...unifiDeviceStateIds(registries),
+    // Home Assistant's own updates (by platform, never every `update.*`: a device's firmware is spec 28's) and the backup's sensors
+    ...(config.upkeep.enabled ? upkeepIds(hass.states, registries, config) : []),
     // the Home sentence counts the lights on (spec 33); the tiles' grouping reads every light's group membership, so every light is followed
     ...Object.keys(hass.states).filter(id => id.startsWith('light.')),
   ];

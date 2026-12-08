@@ -27,12 +27,14 @@ import {createStore} from '../core/store.ts';
 import {SYSTEM_DATA_KEY, hidesSensitive, lookOnly, parseSystemData, withLookOnly} from '../core/system-data.ts';
 import {archiveHouse, createClimateArchive, jsonFetcher} from '../providers/climate-archive.ts';
 import {SavedConfig} from './saved-config.ts';
+import {FrameResizeObserver} from '../ui/controllers/frame-resize.ts';
 import {InlineSizeController} from '../ui/controllers/inline-size.ts';
 import {MediaQueryController} from '../ui/controllers/media-query.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {DragReorderController} from '../ui/controllers/drag-reorder.ts';
 import {SystemDataController} from '../ui/controllers/system-data.ts';
 import {LookController} from './look-controller.ts';
+import {RepairsWatch} from './repairs-watch.ts';
 import {sheetsDrawn} from '../ui/controllers/focus-containment.ts';
 import {
   apiContext,
@@ -41,6 +43,7 @@ import {
   doorViewContext,
   forecastContext,
   hourlyForecastContext,
+  repairsContext,
   layoutOwnerContext,
   optimisticContext,
   settingsContext,
@@ -55,6 +58,9 @@ import {OverlayStore} from '../ui/overlay-store.ts';
 import {ico} from '../ui/icons.ts';
 import {isMenuKey, KEY_MENU_MS} from '../ui/controllers/ask-about-press.ts';
 import {HOLD_SLOP, PressHold} from '../ui/controllers/press-hold.ts';
+import {DockHold} from './dock-hold.ts';
+import type {DockMenu} from './dock-menu.ts';
+import type {DockAction} from '../ui/feature.ts';
 import {SectionSwipe} from '../ui/controllers/section-swipe.ts';
 import {swipeTarget, type SwipeDirection} from '../ui/swipe.ts';
 import {
@@ -149,11 +155,11 @@ import {CAMERA_SHEET, DoorViewController} from '../features/security/index.ts'; 
 import './more-page.ts'; // defines <hp-more-page>
 import type {HideSectionEvent, PageMenuRequestEvent} from './more-page.ts';
 import type {HideSensitiveChangeEvent, LookOnlyChangeEvent} from './people-settings.ts';
-import './rooms-sheet.ts'; // defines <hp-rooms-sheet>
 import './library-sheet.ts'; // defines <hp-library-sheet>
 import './custom-page.ts'; // defines <hp-custom-page>, a page of the house's own
 import './page-editor.ts'; // defines <hp-page-editor>
 import './page-menu.ts'; // defines <hp-page-menu>
+import './dock-menu.ts'; // defines <hp-dock-menu>
 import type {PageSaveEvent} from './page-editor.ts';
 import type {PageMenu, PageMenuPickEvent} from './page-menu.ts';
 import type {LibraryAddEvent} from './library-sheet.ts';
@@ -167,7 +173,7 @@ import './room-pane.ts'; // defines <hp-room-pane>
 import './room-page.ts'; // defines <hp-room-page>, the room view's page grid (spec 40, C12)
 import {parseView, roomColor, roomList, roomOrder, roomTab, visibleView, type Room} from './rooms.ts';
 import {SheetMediator} from './sheet-host.ts';
-import {HOUSE_SETTINGS_SHEET, LIBRARY_SHEET, ROOMS_SHEET, WELCOME_SHEET} from './sheets.ts';
+import {HOUSE_SETTINGS_SHEET, LIBRARY_SHEET, WELCOME_SHEET} from './sheets.ts';
 import {ensureFonts} from '../ui/fonts.ts';
 import {registerGlassProperties} from '../ui/styles/glass-properties.ts';
 import {lens} from '../ui/lens.ts';
@@ -271,6 +277,7 @@ export class HomePanel extends LitElement {
     moreList: {state: true},
     epoch: {state: true},
     idleState: {state: true},
+    dockMenuFor: {state: true},
     asleep: {state: true},
     settingsOpen: {state: true},
     statusOpen: {state: true},
@@ -308,6 +315,7 @@ export class HomePanel extends LitElement {
   declare private epoch: number;
   /** The idle timer's state, drawn as `.app.idle`, the overlay's `hidden` and its `wake` class, and handed to <hp-idle-screen>. */
   declare private idleState: IdleState;
+  declare private dockMenuFor: string | null;
   /** How the screen is drawn while asleep, decided as it falls asleep and kept until it is awake again: This screen's While asleep, and black in the night window. */
   declare private asleep: Asleep;
   /** The settings popup behind the gear is open. */
@@ -409,6 +417,8 @@ export class HomePanel extends LitElement {
   private readonly forecast: ContextProvider<typeof forecastContext>;
   /** The hourly one, for the Weather dashboard's hero. */
   private readonly hourly: ContextProvider<typeof hourlyForecastContext>;
+  /** The repairs Home Assistant has waiting, one subscription for the whole panel, an admin's only (spec 49, ADR 0070). */
+  private readonly repairs: ContextProvider<typeof repairsContext>;
   /** The element the sheet over the page grew out of, which the sheet host measures as it opens (spec 43). */
   private readonly sheetOrigin: ContextProvider<typeof sheetOriginContext>;
   /** Whether a sensor may be asked about (spec 36): replaced only when Ask is switched on or off, or the excluded list changes, so the buttons below are not drawn again for nothing. */
@@ -482,16 +492,16 @@ export class HomePanel extends LitElement {
   private itemBlurTimer: ReturnType<typeof setTimeout> | undefined;
   private dockHint: MessageKey = 'arrange.dock.hint';
   // the floating row above the edit bar, watched for its height (`--edithidden-h`), so the page and a toast clear it
-  private auxObserver: ResizeObserver | undefined;
+  private auxObserver: FrameResizeObserver | undefined;
   // the edit bar, watched for its height (`--editbar-h`), so a toast rises above all of its rows
-  private barObserver: ResizeObserver | undefined;
+  private barObserver: FrameResizeObserver | undefined;
   private auxWatched: Element | null = null;
   private barWatched: Element | null = null;
   // the named side dock is as wide as its longest name (between two widths of tokens.css), which the page keeps clear of: its width is measured (`--dock-w`)
-  private railObserver: ResizeObserver | undefined;
+  private railObserver: FrameResizeObserver | undefined;
   private railWatched: Element | null = null;
   // the side dock is fixed to the screen, but the panel is not at the screen's left edge when Home Assistant's own sidebar is beside it: the panel's left edge is measured (`--panel-left`) when it moves with the window or the sidebar
-  private panelObserver: ResizeObserver | undefined;
+  private panelObserver: FrameResizeObserver | undefined;
   private readonly onWindowResize = (): void => {
     this.setPanelLeft();
     this.setHostInsets();
@@ -751,6 +761,7 @@ export class HomePanel extends LitElement {
     this.moreList = false;
     this.epoch = 0;
     this.idleState = 'active';
+    this.dockMenuFor = null;
     this.asleep = 'clock';
     this.settingsOpen = false;
     this.statusOpen = false;
@@ -783,6 +794,8 @@ export class HomePanel extends LitElement {
     new ContextProvider(this, {context: optimisticContext, initialValue: this.optimistic});
     this.forecast = new ContextProvider(this, {context: forecastContext, initialValue: []});
     this.hourly = new ContextProvider(this, {context: hourlyForecastContext, initialValue: []});
+    this.repairs = new ContextProvider(this, {context: repairsContext, initialValue: null});
+    new RepairsWatch(this, this.api, this.store, this.repairs);
     this.sheetOrigin = new ContextProvider(this, {context: sheetOriginContext, initialValue: undefined});
     this.askAvailability = new ContextProvider(this, {context: askContext, initialValue: NO_ASK});
     this.editOwner = 'house';
@@ -808,13 +821,18 @@ export class HomePanel extends LitElement {
     return this.appearance.value.dock !== 'bottom';
   }
 
+  /** Whether the dock's tablist lies vertically: the side dock (ADR 0048) and Material's tablet rail. */
+  private get railVertical(): boolean {
+    return this.sideDock || (!this.compact && !this.docked);
+  }
+
   /** Whether Home shows the rooms as cards: the dock on a screen that is not a phone. The phone and Material keep Home's Rooms row of chips; the phone's More page lists the rooms too. */
   private get roomCards(): boolean {
     return this.docked && !this.phone.matches;
   }
 
-  /** Whether the dock has a Rooms entry: the tablet's dock, once the house has a room (the phone's More page lists them there). */
-  private get roomsEntry(): boolean {
+  /** Whether the tablet's dock ends with More, the page of every section and the rooms (ADR 0074): the docked tablet, once the house has a room. The phone's bar always has it. */
+  private get tabletMore(): boolean {
     return this.roomCards && this.rooms.length > 0;
   }
 
@@ -851,6 +869,7 @@ export class HomePanel extends LitElement {
         ? tab
         : 'home';
     if (next !== this.selected) this.swiping = swiping;
+    this.dockMenu?.close();
     this.closeSheetsOver(this.ownView, next === this.ownView);
     this.selected = next;
     this.moreList = false;
@@ -859,9 +878,9 @@ export class HomePanel extends LitElement {
     this.flush();
   }
 
-  /** The bar's More button: the More page shows in place of the view (a tap on it again, or Back from a section it opened, returns to the list). Only a phone has it. */
+  /** The dock's More button: the More page shows in place of the view (a tap on it again, or Back from a section it opened, returns to the list). The phone's bar has it, and the docked tablet's dock (ADR 0074). */
   private showMore(): void {
-    if (!this.compact) return;
+    if (!this.tabOn('more')) return;
     // Back is in the pane that goes: the focus follows it to the list (WCAG 2.4.3); the More button keeps the focus it has
     const fromBack = (this.renderRoot as ShadowRoot).activeElement?.matches('#moreback') === true;
     this.closeSheetsOver(this.ownView, false);
@@ -888,14 +907,19 @@ export class HomePanel extends LitElement {
     return this.answered;
   }
 
-  /** The rows of the dock the bar does not hold, which the More page lists. */
+  /** The rows of the dock the bar does not hold: the phone's More page lists them, and a section among them keeps More selected. A tablet's dock holds every row. */
   private get moreRows(): readonly DockRow[] {
-    return this.rows.slice(this.bar);
+    return this.compact ? this.rows.slice(this.bar) : [];
   }
 
-  /** The sections of the dock the bar does not hold: what More says a word under. */
+  /** The rows the More page lists: on the phone those its bar does not hold, on the tablet every row after Home, so the page is the same overview of the house (ADR 0074). */
+  private get moreListRows(): readonly DockRow[] {
+    return this.compact ? this.moreRows : this.rows.slice(1);
+  }
+
+  /** The sections the More page lists: what it says a word under. */
   private get moreFeatures(): FeatureDescriptor[] {
-    return this.moreRows.flatMap(row => (row.kind === 'feature' ? [row.feature] : []));
+    return this.moreListRows.flatMap(row => (row.kind === 'feature' ? [row.feature] : []));
   }
 
   /** The keys the dock's drag moves, in order: the sections after Home, and on a phone only the bar's (the rest sit under More, which the dock does not draw). Home is fixed. */
@@ -932,7 +956,6 @@ export class HomePanel extends LitElement {
   // A new config or language draws the frame anew, as the legacy panel's draw did (ADR 0016): new elements, the sheets
   // and the popups closed. The update runs now, so the frame is new before anything else reads it.
   private resetFrame(): void {
-    this.sheets.forget(ROOMS_SHEET);
     this.sheets.forget(LIBRARY_SHEET);
     this.sheets.forget(ASK_SHEET);
     this.sheets.forget(BRIEF_SHEET);
@@ -949,9 +972,6 @@ export class HomePanel extends LitElement {
   }
 
   // arrow fields, so the template hands the same functions at every render
-
-  // the Rooms sheet's Close button, its backdrop and its swipe
-  private readonly onRoomsClose = (): void => this.sheets.close(ROOMS_SHEET);
 
   // The header's Ask button opens and closes the Ask sheet. The feature's code is a chunk of its own: the first tap fetches it, and the sheet is drawn once it is there
   // (a house that never taps pays nothing). The popups never stay open beside a sheet, so they close; a chunk that cannot be fetched closes the sheet and says so.
@@ -1706,7 +1726,7 @@ export class HomePanel extends LitElement {
       if (more?.focusCell(neighbour)) return;
     }
     // the phone's bar holds a few rows: the neighbour may be one that sits under More, so the focus goes to the first button the bar draws
-    const target = drawn(neighbour) ?? root.querySelector<HTMLElement>('.rtab:not([hidden])[data-ph]:not(.rrooms)');
+    const target = drawn(neighbour) ?? root.querySelector<HTMLElement>('.rtab:not([hidden])[data-ph]:not(.rmore)');
     target?.focus();
   }
 
@@ -1762,7 +1782,7 @@ export class HomePanel extends LitElement {
     const aux = this.renderRoot.querySelector('.editaux');
     if (aux === this.auxWatched) return;
     if (typeof ResizeObserver === 'undefined') return;
-    this.auxObserver ??= new ResizeObserver(() => this.setAuxHeight());
+    this.auxObserver ??= new FrameResizeObserver(() => this.setAuxHeight());
     if (this.auxWatched) this.auxObserver.unobserve(this.auxWatched);
     this.auxWatched = aux;
     if (aux) this.auxObserver.observe(aux);
@@ -1774,7 +1794,7 @@ export class HomePanel extends LitElement {
     const bar = this.renderRoot.querySelector('.editbar');
     if (bar === this.barWatched) return;
     if (typeof ResizeObserver === 'undefined') return;
-    this.barObserver ??= new ResizeObserver(() => this.setBarHeight());
+    this.barObserver ??= new FrameResizeObserver(() => this.setBarHeight());
     if (this.barWatched) this.barObserver.unobserve(this.barWatched);
     this.barWatched = bar;
     if (bar) this.barObserver.observe(bar);
@@ -1793,7 +1813,7 @@ export class HomePanel extends LitElement {
     const rail = this.appearance.value.dock === 'side-labels' ? this.renderRoot.querySelector('#rail') : null;
     if (rail === this.railWatched) return;
     if (typeof ResizeObserver === 'undefined') return;
-    this.railObserver ??= new ResizeObserver(() => this.setRailWidth());
+    this.railObserver ??= new FrameResizeObserver(() => this.setRailWidth());
     if (this.railWatched) this.railObserver.unobserve(this.railWatched);
     this.railWatched = rail;
     if (rail) this.railObserver.observe(rail);
@@ -1805,7 +1825,7 @@ export class HomePanel extends LitElement {
     const side = this.sideDock;
     if (side === (this.panelObserver !== undefined)) return;
     if (side && typeof ResizeObserver !== 'undefined') {
-      this.panelObserver = new ResizeObserver(() => this.setPanelLeft());
+      this.panelObserver = new FrameResizeObserver(() => this.setPanelLeft());
       this.panelObserver.observe(this);
     } else {
       this.panelObserver?.disconnect();
@@ -1851,9 +1871,33 @@ export class HomePanel extends LitElement {
       ?.style.setProperty('--edithidden-h', height > 0 ? `${Math.ceil(height) + 8}px` : '0px');
   }
 
+  // A hold on a dock button (spec 50, ADR 0071): the page's dock actions, asked of its descriptor, in a menu at the button. The shell imports no feature: `FEATURES` is the registry.
+  private readonly dockHold = new DockHold(this, {
+    actionsOf: key => (isFeatureKey(key) ? (FEATURES.find(f => f.key === key)?.dockActions?.(this.env) ?? []) : []),
+    allowed: () => !this.editing && this.idleState === 'active' && this.sheets.shown === null && !this.looksOnly,
+    onHold: (button, actions) => this.openDockMenu(button, actions),
+  });
+
+  // the key of the button whose dock menu is open, for its `aria-expanded`
+  private get dockMenu(): DockMenu | null {
+    return this.renderRoot.querySelector('hp-dock-menu');
+  }
+
+  private openDockMenu(button: HTMLElement, actions: readonly DockAction[]): void {
+    const row = this.rows.find(r => r.key === button.dataset.tab);
+    this.dockMenuFor = button.dataset.tab ?? null;
+    this.dockMenu?.openFor(button, row ? rowName(row, this.store.t) : '', actions);
+  }
+
+  private readonly onDockMenuToggle = (e: Event): void => {
+    if (!(e as CustomEvent<{open: boolean}>).detail.open) this.dockMenuFor = null;
+  };
+
   // The dock's pointer: a finger on a button lifts it (not on its remove badge, whose tap is a click), and the edit state has a `dragging` while it is up.
   private readonly onDockDown = (e: PointerEvent): void => {
     this.dockMoved = false;
+    // outside edit mode a press on a button is the hold's (spec 50); the drag below is edit mode's
+    if (!this.dockEditing) return this.dockHold.onPointerDown(e);
     if (
       e
         .composedPath()
@@ -1866,7 +1910,14 @@ export class HomePanel extends LitElement {
     if (this.dockReorder.lifted !== null) this.edit.send('dragStart');
   };
 
+  // the tablist's pointer move: edit mode's drag, or outside it the hold's slop
+  private readonly onDockMove = (e: PointerEvent): void => {
+    if (this.dockEditing) this.dockReorder.onPointerMove(e);
+    else this.dockHold.onPointerMove(e);
+  };
+
   private readonly onDockUp = (e: PointerEvent): void => {
+    if (!this.dockEditing) this.dockHold.onPointerUp(e);
     const lifted = this.dockReorder.lifted !== null;
     this.dockReorder.onPointerUp(e);
     if (lifted) this.edit.send('drop');
@@ -1882,7 +1933,8 @@ export class HomePanel extends LitElement {
     handleEvent: (e: Event): void => {
       const dragged = this.dockMoved;
       this.dockMoved = false;
-      if (!this.dockEditing) return;
+      // the click after a completed hold goes no further (spec 50)
+      if (!this.dockEditing) return this.dockHold.onClickCapture.handleEvent(e);
       const path = e.composedPath();
       const tab = path.find((n): n is HTMLElement => n instanceof HTMLElement && n.matches('.rtab[data-tab]'));
       if (!tab) return;
@@ -1899,9 +1951,10 @@ export class HomePanel extends LitElement {
   // In edit mode the menu key, Shift+F10 and a right click on a custom page's button open its menu (Rename, Delete), as the badge at its corner does for a finger.
   // The key is answered on its `keydown` (`onDockKey`), not on the `contextmenu` that Chromium makes of it: WebKit makes none, so a menu that waited for one would never open there (#1000).
   private readonly onDockContext = (e: MouseEvent): void => {
-    if (!this.dockEditing) return;
     // the `contextmenu` that follows a menu key the dock has answered is that key's own: the menu is open already (`onKeyMenuEcho` keeps the browser's away)
-    if (this.keyMenuEcho()) return;
+    if (this.keyMenuEcho()) return this.dockEditing ? undefined : e.preventDefault();
+    // outside edit mode a right click opens the button's dock menu, where its page has one (spec 50); the browser's own menu stays on any other
+    if (!this.dockEditing) return this.dockHold.onContextMenu(e);
     const tab = e
       .composedPath()
       .find((n): n is HTMLElement => n instanceof HTMLElement && n.matches('.rtab[data-tab]'));
@@ -1926,6 +1979,11 @@ export class HomePanel extends LitElement {
 
   // The dock's keys: in edit mode an arrow key moves the focused button and Delete hides it, as the kit's drag lets Lights' tiles move; otherwise the tabs' keys (`onTabsKey`).
   private readonly onDockKey = (e: KeyboardEvent): void => {
+    // outside edit mode the menu key and Shift+F10 on a button with dock actions open its menu (spec 50); the arrows, Home, End, Enter and Space stay the tabs'
+    if (!this.dockEditing && this.dockHold.onKeyDown(e)) {
+      this.dockMenuKeyAt = Date.now();
+      return;
+    }
     if (this.dockEditing) {
       const tab = e
         .composedPath()
@@ -1952,6 +2010,7 @@ export class HomePanel extends LitElement {
   private onEditChange(state: EditState, before: EditState): void {
     const {t} = this.store;
     if (before === 'viewing') {
+      this.dockMenu?.close();
       this.editedView = this.viewId;
       // the edit bar starts on whose layout is shown: someone who is not an admin arranges for themselves alone (spec 41, D10)
       this.setEditOwner(this.store.isAdmin ? (this.editedPane?.ownerShown?.() ?? 'house') : 'person');
@@ -1985,12 +2044,11 @@ export class HomePanel extends LitElement {
     this.hold.onPointerUp(e);
   };
 
-  // a tile of the More page, a row of the Rooms sheet, a room card or the Home card's header asks for a tab: the sheet closes (a no-op when it is not open), then the tab shows
+  // a tile or a room of the More page, a room card or the Home card's header asks for a tab: the tab shows
   private readonly onTabSelect = (e: TabSelectEvent): void => {
-    this.sheets.close(ROOMS_SHEET);
     const {detail} = e;
     this.setTab('room' in detail ? roomTab(detail.room) : 'page' in detail ? pageKey(detail.page) : detail.key);
-    // the button that asked was in the pane that is now hidden, or in the sheet that closed: focus goes to the view that shows (WCAG 2.4.3)
+    // the button that asked was in the pane that is now hidden: focus goes to the view that shows (WCAG 2.4.3)
     void this.focusShownView();
   };
 
@@ -2242,6 +2300,9 @@ export class HomePanel extends LitElement {
   }
 
   protected override willUpdate(): void {
+    // a dock menu gives way to the idle screen and to a sheet (spec 50)
+    if (this.dockMenuFor !== null && (this.idleState !== 'active' || this.sheets.shown !== null))
+      this.dockMenu?.close();
     // the one guard (ADR 0052): the client refuses every command while the screen only looks
     this.api.lookOnly = this.looksOnly;
     // the sensitive kinds kept from a person who is not an admin when the house says so (spec 41, D16): a new generation, and the frame drawn anew from it
@@ -2252,10 +2313,8 @@ export class HomePanel extends LitElement {
     }
     this.provideAskAvailability();
     this.phoneNow = this.phone.matches;
-    // More is a phone page: the shape left the phone, so the view that was under it shows again
-    if (!this.phoneNow) this.moreList = false;
-    // the Rooms sheet is the dock's, on a tablet: it closes when the shape or the design moved to one with no Rooms entry (the phone's More lists the rooms there)
-    if (!this.roomsEntry) this.sheets.close(ROOMS_SHEET);
+    // the shape or the design moved to one with no More (a tablet without the dock, or a house with no room): the view that was under the page shows again
+    if (!this.phoneNow && !this.tabletMore) this.moreList = false;
     // told here and not in `updated`: the timer's change lands in this very update
     if (this.phoneNow !== this.idleCompact) {
       this.idleCompact = this.phoneNow;
@@ -2309,8 +2368,6 @@ export class HomePanel extends LitElement {
       this.edit.send('leave');
     // a room that went away, or a page that was deleted, with a sheet open over it takes the sheet with it, as leaving it by a tab does
     this.closeSheetsOver(was, this.ownView === was);
-    // Another tab shows by another road than a tile of More (a card of Home, a house that stopped showing it): the Rooms sheet closes
-    if (this.viewId !== before) this.sheets.close(ROOMS_SHEET);
     // More shows with the words under its sections as they are now, and again after a fresh draw (a new language)
     const more = this.moreList;
     if (more && (!this.moreWasShown || this.moreSummariesEpoch !== this.epoch)) {
@@ -2393,13 +2450,6 @@ export class HomePanel extends LitElement {
         @toast-dismiss=${this.onToastDismiss}
         @toast-action=${this.onToastAction}
       ></hp-toast>
-      <hp-rooms-sheet
-        .rooms=${this.rooms}
-        .roomColor=${roomColor(FEATURES)}
-        .current=${this.room}
-        .open=${this.sheets.isOpen(ROOMS_SHEET)}
-        @sheet-close=${this.onRoomsClose}
-      ></hp-rooms-sheet>
       <hp-welcome-sheet
         .lines=${this.welcomeLines}
         .open=${this.sheets.isOpen(WELCOME_SHEET)}
@@ -2420,6 +2470,11 @@ export class HomePanel extends LitElement {
       ></hp-library-sheet>
       ${this.pageDialogs()}
       <hp-page-menu data-modal-keep .side=${this.sideDock}></hp-page-menu>
+      <hp-dock-menu
+        data-modal-keep
+        .vertical=${this.railVertical}
+        @dock-menu-toggle=${this.onDockMenuToggle}
+      ></hp-dock-menu>
       ${
         this.askLoaded
           ? html`<hp-ask-sheet
@@ -2777,7 +2832,7 @@ export class HomePanel extends LitElement {
       ${
         this.moreList
           ? html`<hp-more-page
-              .rows=${this.moreRows}
+              .rows=${this.moreListRows}
               .editing=${this.dockEditing}
               @hide-section=${this.onMoreHide}
               @page-menu-request=${this.onMoreMenu}
@@ -2844,17 +2899,15 @@ export class HomePanel extends LitElement {
 
   // The rail on a tablet, the bar on a phone: under Material what they were, and otherwise the dock (ADR 0043), the same nav and tablist drawn as a floating pill of icons.
   // Before the first answer about the house, every button is hidden: a tab that shows for a moment is a tab a frame can catch. The dock's buttons carry
-  // their name in their text (CSS clips it, so a screen reader reads it and nothing is drawn) and as a tooltip. The dock's Rooms entry, which a tablet's has once the
-  // house has a room, opens the Rooms sheet as the phone's More opens its own; it is selected while a room view shows. The tabs sit in their own tablist,
+  // their name in their text (CSS clips it, so a screen reader reads it and nothing is drawn) and as a tooltip. The dock's More, which a tablet's has once the
+  // house has a room, shows the More page as the phone's bar does (ADR 0074). The tabs sit in their own tablist,
   // since a button is not a tab; `.rtabs` takes no box of its own under Material.
   private renderRail(): TemplateResult {
     const {t} = this.store;
-    // the button that is selected: a section's, or a custom page's (a room's is the Rooms entry)
+    // the button that is selected: a section's, or a custom page's (a room view selects none)
     const tab = this.customPage !== null ? pageKey(this.customPage) : this.section;
     const dock = this.docked;
     const editing = this.dockEditing;
-    // on the side the dock is a column: the tablist lies vertically (ADR 0048)
-    const side = this.sideDock;
     // The buttons in the dock's order: the rows (Home, then the rest as a drag has it), then the sections the house does not show or the dock hides, which stay in the page, hidden.
     const [home, ...rest] = this.rows;
     const arranged = [...(home ? [home] : []), ...this.dockReorder.arrange(rest, row => row.key)];
@@ -2870,16 +2923,18 @@ export class HomePanel extends LitElement {
     const bar = new Set(arranged.slice(0, this.bar).map(row => row.key));
     const units = new Set(this.dragKeys());
     // the fifth button is the way to the other tabs, so it says More whichever tab shows; it is selected while one of them does
-    const more = this.moreFeatures;
-    const underMore = this.moreList || this.moreRows.some(row => row.key === tab);
+    // on a tablet the dock has no button for a room, so More, the way to the rooms, is the selected one while a room view shows (ADR 0074)
+    const roomUnderMore = !this.compact && this.tabletMore && this.room !== null;
+    const underMore = this.moreList || roomUnderMore || this.moreRows.some(row => row.key === tab);
+    // the alert dot of a section under More: on the tablet every section has its own button, which carries it
+    const moreAlert = this.moreRows.some(row => row.kind === 'feature' && this.alerts[row.feature.key] !== undefined);
     // in edit mode the dock ends with a + button, which adds a page, while the house has fewer than eight
     const adding = this.tabOn('add');
     // roving tabindex: the list is one tab stop, the selected tab's; the arrow keys move focus inside it (`onTabsKey`). In edit mode every button that can be moved is a stop, as an arrow key moves it
-    const ids = [...buttons.map(row => row.key), 'add', 'rooms', 'more'];
+    const ids = [...buttons.map(row => row.key), 'add', 'more'];
     const stop = stopAt([
       ...buttons.map(row => ({disabled: !this.tabOn(row.key), checked: tab === row.key})),
       {disabled: !adding, checked: false},
-      {disabled: !this.tabOn('rooms'), checked: this.room !== null},
       {disabled: !this.tabOn('more'), checked: underMore},
     ]);
     const stopKey = stop === null ? null : ids[stop];
@@ -2888,14 +2943,14 @@ export class HomePanel extends LitElement {
         class="rtabs"
         role="tablist"
         aria-label=${t('nav.sections')}
-        aria-orientation=${side || (!this.compact && !dock) ? 'vertical' : 'horizontal'}
+        aria-orientation=${this.railVertical ? 'vertical' : 'horizontal'}
         ?data-arranging=${editing}
         ?data-unsettled=${!this.dockData.settled && !this.dockWaited}
         @focusin=${this.onDockFocus}
         @focusout=${this.onDockBlur}
         @keydown=${this.onDockKey}
         @pointerdown=${this.onDockDown}
-        @pointermove=${this.dockReorder.onPointerMove}
+        @pointermove=${this.onDockMove}
         @pointerup=${this.onDockUp}
         @pointercancel=${this.onDockUp}
         @click=${this.onDockClick}
@@ -2910,6 +2965,8 @@ export class HomePanel extends LitElement {
             const page = row.kind === 'page' ? row.page : null;
             const name = rowName(row, t);
             const alert = row.kind === 'feature' ? this.alerts[row.feature.key] : undefined;
+            // a button whose page has dock actions now says it has a menu (spec 50); in edit mode the dock is the arrangement's, and says its own hint
+            const quick = !editing && row.kind === 'feature' && this.answered && this.dockHold.hasActions(row.key);
             // the phone's dock draws the name under the icon, short where the long one does not fit; the whole name is still the accessible name
             const drawn = dock && this.compact ? rowShortName(row, t) : name;
             const label = alert ? `${name}, ${alert}` : drawn !== name ? name : undefined;
@@ -2926,7 +2983,9 @@ export class HomePanel extends LitElement {
               translate=${page ? 'no' : 'yes'}
               aria-selected=${tab === row.key}
               aria-controls=${page ? ifDefined(tab === row.key ? 'pane-page' : undefined) : `pane-${row.key}`}
-              aria-describedby=${ifDefined(unit ? (page ? 'dockhintpage' : 'dockhint') : undefined)}
+              aria-haspopup=${ifDefined(quick ? 'menu' : undefined)}
+              aria-expanded=${ifDefined(quick ? String(this.dockMenuFor === row.key) : undefined)}
+              aria-describedby=${ifDefined(unit ? (page ? 'dockhintpage' : 'dockhint') : quick ? 'dockquick' : undefined)}
               tabindex=${unit || stopKey === row.key ? 0 : -1}
               title=${ifDefined(dock ? name : undefined)}
               ?data-alert=${alert !== undefined}
@@ -2960,48 +3019,32 @@ export class HomePanel extends LitElement {
                 ${ico('plus', 24)}<span aria-hidden="true">${t('arrange.add')}</span>
               </button>`
             : nothing
-        }${
-          this.roomsEntry
-            ? html`<button
-                type="button"
-                class="rtab rrooms"
-                role="tab"
-                id="roomstab"
-                aria-selected=${this.room !== null}
-                aria-controls=${ifDefined(this.room !== null ? 'pane-room' : undefined)}
-                tabindex=${stopKey === 'rooms' ? 0 : -1}
-                aria-haspopup="dialog"
-                title=${t('nav.rooms')}
-                @click=${() => this.sheets.open(ROOMS_SHEET)}
-              >
-                ${ico('door', 24)}<span>${t('nav.rooms')}</span>
-              </button>`
-            : nothing
         }<button
           type="button"
           class="rtab rmore"
           role="tab"
           id="moretab"
           aria-selected=${underMore}
-          aria-controls=${ifDefined(this.moreList ? 'pane-more' : undefined)}
+          aria-controls=${ifDefined(this.moreList ? 'pane-more' : roomUnderMore ? 'pane-room' : undefined)}
           tabindex=${stopKey === 'more' ? 0 : -1}
           title=${ifDefined(dock ? t('nav.more') : undefined)}
-          ?data-alert=${more.some(f => this.alerts[f.key] !== undefined)}
+          ?hidden=${!this.tabOn('more')}
+          ?data-alert=${moreAlert}
           @click=${() => this.showMore()}
         >
           ${ico('more', 24)}<span>${t('nav.more')}</span>
         </button>
       </div>
+      <span id="dockquick" hidden>${t('dock.holdHint')}</span>
       <span id="dockhint" hidden>${t('arrange.dock.hint')}</span>
       <span id="dockhintpage" hidden>${t('pages.dock.hint')}</span>
     </nav>`;
   }
 
-  // Whether a tab is on screen: the house shows it (and has answered) and the dock does not hide it, and on the phone the bar holds it; More is the phone's alone, and Rooms the tablet dock's.
+  // Whether a tab is on screen: the house shows it (and has answered) and the dock does not hide it, and on the phone the bar holds it; More is the phone's, and the docked tablet's once the house has a room.
   // The roving tabindex and the arrow keys pass over a tab that is not, as CSS does (`.cp .rtab`).
   private tabOn(key: string): boolean {
-    if (key === 'more') return this.compact;
-    if (key === 'rooms') return this.roomsEntry && this.answered;
+    if (key === 'more') return this.compact || (this.tabletMore && this.answered);
     // the + button is there in edit mode, while the house has room for one more page
     if (key === 'add') return this.answered && this.dockEditing && canAddPage(this.pages);
     const at = this.rows.findIndex(row => row.key === key);
@@ -3012,9 +3055,8 @@ export class HomePanel extends LitElement {
   private readonly onTabsKey = (e: KeyboardEvent): void => {
     if (e.altKey || e.ctrlKey || e.metaKey) return; // Alt+Left (back), Cmd+Up and the like are the browser's and the system's
     const buttons = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('.rtab')];
-    // a section's tab is on screen when the registry says so, Rooms' when the tablet's dock has the entry, + when edit mode has it and More's when the phone is
-    const on = (b: HTMLElement) =>
-      this.tabOn(b.dataset.tab ?? (b.id === 'roomstab' ? 'rooms' : b.id === 'addtab' ? 'add' : 'more'));
+    // a section's tab is on screen when the registry says so, + when edit mode has it and More's when the phone or the docked tablet is
+    const on = (b: HTMLElement) => this.tabOn(b.dataset.tab ?? (b.id === 'addtab' ? 'add' : 'more'));
     const from = buttons.findIndex(b => b === this.shadowRoot?.activeElement);
     if (from < 0) return;
     const to = focusTo(

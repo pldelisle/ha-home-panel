@@ -274,14 +274,44 @@ describe.each([
       'media.chip.playing',
       'media.previous',
       'media.next',
-      'media.history.hint',
-      'media.history.loading',
-      'media.history.failed',
-      'media.history.notPlaying',
-      'media.history.playedFor',
       // a room's Scenes row (spec 44, Dashboards 13)
       'media.roomScenes',
-      'media.history.onFor',
+      // the scene used last (spec 51)
+      'media.usedLast',
+      // a hold on the dock's Media button (spec 50) is new words, not moved ones
+      'media.dock.pause',
+      'media.dock.play',
+      // the player and the remote (spec 53) are new words, not moved ones
+      'media.player.switch',
+      'media.player.groupWith',
+      'media.player.groupChip',
+      'media.player.group',
+      'media.player.more',
+      'media.player.turnOff',
+      'media.player.sources',
+      'media.player.shuffle',
+      'media.player.repeat',
+      'media.player.repeatOne',
+      'media.player.nothing',
+      'media.player.volumeGroup',
+      'media.player.groupVolume',
+      'media.player.eachVolume',
+      'media.player.ungroup',
+      'media.player.joined',
+      'media.player.left',
+      'media.player.ungrouped',
+      'media.remote.input',
+      'media.remote.apps',
+      'media.remote.navigation',
+      'media.remote.up',
+      'media.remote.down',
+      'media.remote.left',
+      'media.remote.right',
+      'media.remote.ok',
+      'media.remote.back',
+      'media.remote.home',
+      'media.remote.muted',
+      'media.remote.volume',
     ],
   ],
   // the page's bar chip, the Last motion card, the quick actions and the history's words for a leak sensor, a lock, a garage door and an alarm (spec 44, Dashboards 11) are new words of the redesign, not moved ones; so are the door view's (spec 32)
@@ -347,6 +377,16 @@ describe.each([
       'energy.history.hint',
       'energy.hilo.hint',
       'energy.water.hint',
+      // the water heater's switch: Off on its tile and card, and its sheet's On and Off
+      'energy.water.off',
+      'energy.water.switchOn',
+      'energy.water.switchOff',
+      'energy.water.switchUnavailable',
+      'energy.water.switchLabel',
+      'energy.water.offAsk',
+      'energy.water.offAskLine',
+      'energy.water.offConfirm',
+      'energy.water.offCancel',
       'energy.used',
       'energy.period.today',
       'energy.tile.waterLine',
@@ -395,8 +435,25 @@ describe.each([
     ['src/features/climate/'],
     [],
     [
+      // the rooms as one list (the person's list view): written for the panel, never in the layer
+      'climate.rooms.cooling',
+      'climate.rooms.heating',
+      'climate.rooms.humidity',
+      'climate.rooms.name',
+      'climate.rooms.outside',
+      'climate.rooms.setpoint',
+      'climate.rooms.temperature',
       'climate.chart.heating',
       'climate.chart.heatingTime',
+      // Climate at a glance (spec 48)
+      'climate.headline.comfortable',
+      'climate.headline.room',
+      'climate.opening.closed',
+      'climate.opening.open',
+      'climate.percent',
+      'climate.mark.humid',
+      'climate.mark.dry',
+      'climate.mark.battery',
       // the rooms' anomaly notes came after the move (spec 37)
       'climate.note.colder',
       'climate.note.warmer',
@@ -482,6 +539,8 @@ describe.each([
       'live.leakWetLine',
       // the network in the Status checks (spec 28) is new words, not moved ones: the catalogs' own test covers their French
       ...Object.keys(en).filter(key => key.startsWith('live.check.')),
+      // Home Assistant's own health in the Status checks (spec 49) is new words too
+      ...Object.keys(en).filter(key => key.startsWith('live.upkeep.')),
     ],
   ],
   // the bar's Next chip (spec 44, Dashboards 12) is a new word of the redesign, not a moved one: the catalogs' own test covers its French
@@ -527,6 +586,10 @@ describe.each([
       'lights.history.title',
       'lights.history.series',
       'lights.history.failed',
+      // the lights key: Back on, its name and its toast (spec 51)
+      'lights.key.backOn',
+      'lights.key.backOnLabel',
+      'lights.key.backOn.done',
       // the gear's Type menu and its toast (a light's type: suspended, recessed, lamp or wall lamp)
       'lights.type',
       'lights.type.lamp',
@@ -539,7 +602,26 @@ describe.each([
   ],
   ['people', 'people.', ['src/features/people/'], []],
   // the Morning brief's card (spec 34) is new words, not moved ones: the catalogs' own test covers their French
-  ['stack', 'stack.', ['src/features/stack/'], [], ['stack.brief']],
+  [
+    'stack',
+    'stack.',
+    ['src/features/stack/'],
+    [],
+    // the Morning brief's card, and the internet's three (spec 28, Home health 4), which came after the move
+    [
+      'stack.brief',
+      'stack.internetDown',
+      'stack.onBackupLine',
+      'stack.internetBack',
+      'stack.backAfter',
+      'stack.sinceAt',
+      // and Home health 5's two cards (the speed below the plan, the evening's waiting updates)
+      'stack.speedBelowPlan',
+      'stack.speedOfPlan',
+      'stack.firmwareWaiting',
+      ...Object.keys(en).filter(key => key.startsWith('stack.upkeep.')),
+    ],
+  ],
   // the room card's capsules (spec 30, A6) and the Home sentence (spec 33, said by src/features/live/sentence.ts) are new words, not moved ones: the catalogs' own test covers their French
   [
     'home',
@@ -668,7 +750,20 @@ describe.each([
     'room.',
     ['src/core/i18n/room-name.ts'],
     [],
-    ['room.back', 'room.reading.temperature', 'room.reading.humidity'],
+    [
+      'room.back',
+      'room.reading.temperature',
+      'room.reading.humidity',
+      // the room view's category headings (ADR 0075), the shell's and Lights', which came after the move
+      'room.section.lights',
+      'room.section.media',
+      'room.section.climate',
+      'room.section.devices',
+      'room.section.scenes',
+      'room.section.sensors',
+      'room.section.lightsOn',
+      'room.section.lightsOff',
+    ],
   ],
 ])('the %s move', (move, prefix, folders, extra, except = []) => {
   const moved = read(move);

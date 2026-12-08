@@ -1,4 +1,4 @@
-// <hp-devices-card>: the Devices item of the Network dashboard (spec 27, Network 7): how many devices are connected, and the devices the config watches, each online or offline with its wired link speed when known.
+// <hp-devices-card>: the Devices item of the Network dashboard (spec 27, Network 7): how many devices are connected, and the devices the config watches, each online or offline with its wired link speed when known. With the bridge (Network 13) it also says how many devices have a weak signal and how many people are on the VPN, and, for a DHCP pool at 80 percent or more, which network is running out of addresses.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `DevicesView`: the words and tones are `networkModel`'s, drawn on the glass recipe's card with the kit's status text (a dot and a word, never a capsule). Its own
 // `StoreController` listens to `deviceIds`, the trackers and the watched ids only, so about sixty trackers that change often wake this card and no other (ADR 0012), and only while the page is on screen.
 // The card opens nothing yet, so it is no button: no Tab stop, no pointer, read as its text, a group named by its title.
@@ -63,6 +63,31 @@ export class DevicesCardElement extends LitElement {
               >`
         }
       </div>
+      ${
+        view.counts.length
+          ? html`<ul class="facts">
+              ${repeat(
+                view.counts,
+                count => count.id,
+                count => html`<li class="fact" data-id=${count.id}>${count.text}</li>`,
+              )}
+            </ul>`
+          : nothing
+      }
+      ${
+        view.dhcp.length
+          ? html`<ul class="pools">
+              ${repeat(
+                view.dhcp,
+                pool => pool.network,
+                pool =>
+                  html`<li class="status warn" data-network=${pool.network}>
+                    <i aria-hidden="true"></i>${pool.text}
+                  </li>`,
+              )}
+            </ul>`
+          : nothing
+      }
       ${
         view.rows.length
           ? html`<ul class="rows" aria-label=${store.t('network.watched')}>

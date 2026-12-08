@@ -80,6 +80,6 @@ test.describe('what it costs', () => {
     await house.mutations.reset();
     await house.setState('climate.living_room', {attributes: {temperature: 23}});
     await house.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-    expect(await house.mutations.count('hp-lights-pane, hp-light-tile, hp-lights-all-off'), 'mutations').toBe(0);
+    expect(await house.mutations.count('hp-lights-pane, hp-light-tile, hp-lights-key'), 'mutations').toBe(0);
   });
 });

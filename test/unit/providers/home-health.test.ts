@@ -8,11 +8,17 @@ import {entity} from '../fake-hass.ts';
 import {houseOf, storeOf} from '../features/media/support.ts';
 import {
   activeLine,
+  apLoad,
   HEALTH_IDS,
   healthIds,
   homeHealth,
+  internetOutages,
   internetState,
+  internetStateIds,
+  speedPlanIds,
   parseVector,
+  scopeIds,
+  scopeStateOf,
   type HealthInputs,
   type InternetInputs,
   type InternetLine,
@@ -45,6 +51,42 @@ const ALL_OK = [
   scope('home_health_unifi', '0'),
 ];
 
+describe('the scope sensors, as the 24-hour strip asks for them', () => {
+  test('scopeIds are the four scope sensors, where the config puts them', () => {
+    expect(scopeIds(storeOf(houseOf([], [])).config)).toEqual({
+      internet: 'sensor.home_health_internet',
+      dns: 'sensor.home_health_dns',
+      pihole: 'sensor.home_health_pihole',
+      unifi: 'sensor.home_health_unifi',
+    });
+    const {config} = storeOf(houseOf([], []), {entities: {home_health_unifi: 'sensor.my_unifi'}});
+    expect(scopeIds(config).unifi).toBe('sensor.my_unifi');
+  });
+
+  test('scopeStateOf reads the rules’ number as the history keeps it (text), through the table homeHealth uses', () => {
+    expect(['0', '1', '2', '3', '4'].map(scopeStateOf)).toEqual([
+      'healthy',
+      'checking',
+      'warning',
+      'unknown',
+      'problem',
+    ]);
+    const hass = houseOf([], [entity('sensor.home_health_dns', '4')]);
+    expect(homeHealth(hass.states, storeOf(hass).config)?.scopes.dns?.state).toBe(scopeStateOf('4'));
+  });
+
+  test('scopeStateOf reads text that is no number of the rules’ as null', () => {
+    expect(['', 'unknown', 'unavailable', '5', '-1', '2.5'].map(scopeStateOf)).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+});
+
 describe('the ids', () => {
   test('are the contract defaults', () => {
     expect(healthIds(storeOf(houseOf([], [])).config)).toEqual(HEALTH_IDS);
@@ -65,12 +107,95 @@ describe('the ids', () => {
     const keys = Object.keys(HEALTH_IDS);
     const {config} = storeOf(houseOf([], []), {entities: Object.fromEntries(keys.map(k => [k, `sensor.mine_${k}`]))});
     expect(healthIds(config)).toEqual(Object.fromEntries(keys.map(k => [k, `sensor.mine_${k}`])));
-    expect(keys).toHaveLength(20);
+    expect(keys).toHaveLength(27);
   });
 
   test('an override is the sensor that is read', () => {
     const result = read([entity('sensor.my_unifi', '4')], {entities: {home_health_unifi: 'sensor.my_unifi'}});
     expect(result?.scopes).toEqual({unifi: {state: 'problem', since: Date.parse('2026-01-01T00:00:00+00:00')}});
+  });
+});
+
+describe('internetStateIds', () => {
+  test('are the sensors that decide internetState: the Internet scope, the issues, the web checks, the lines and the response times', () => {
+    expect(internetStateIds(storeOf(houseOf([], [])).config)).toEqual([
+      'sensor.home_health_internet',
+      'sensor.home_health_issues',
+      'sensor.network_web_v4',
+      'sensor.network_web_v6',
+      'sensor.network_lines',
+      'sensor.network_lines_priority',
+      'sensor.network_rtt_cloudflare',
+      'sensor.network_rtt_google',
+    ]);
+  });
+
+  test('follow the config’s overrides', () => {
+    const {config} = storeOf(houseOf([], []), {
+      entities: {home_health_internet: 'sensor.mine', network_web_v4: 'sensor.web4'},
+    });
+    expect(internetStateIds(config)).toContain('sensor.mine');
+    expect(internetStateIds(config)).toContain('sensor.web4');
+    expect(internetStateIds(config)).not.toContain('sensor.home_health_internet');
+  });
+});
+
+describe('speedPlanIds', () => {
+  test('are the last speed test’s four sensors and the plan’s two, which the speed card reads', () => {
+    expect(speedPlanIds(storeOf(houseOf([], [])).config)).toEqual([
+      'sensor.network_speedtest_download',
+      'sensor.network_speedtest_upload',
+      'sensor.network_speedtest_ping',
+      'sensor.network_speedtest_at',
+      'sensor.network_plan_download',
+      'sensor.network_plan_upload',
+    ]);
+  });
+
+  test('follow the config’s overrides', () => {
+    const {config} = storeOf(houseOf([], []), {entities: {network_plan_download: 'sensor.plan'}});
+    expect(speedPlanIds(config)).toContain('sensor.plan');
+    expect(speedPlanIds(config)).not.toContain('sensor.network_plan_download');
+  });
+});
+
+describe('internetOutages', () => {
+  const T0 = Date.parse('2026-12-07T10:00:00+00:00');
+  const MIN = 60_000;
+  const at = (minutes: number, state: string) => ({
+    state,
+    lastUpdated: T0 + minutes * MIN,
+    lastChanged: T0 + minutes * MIN,
+  });
+  const window = {start: T0 - 24 * 60 * MIN, end: T0 + 60 * MIN};
+
+  test('a span at Problem (4) runs from its point to the next point that is not Problem', () => {
+    expect(internetOutages([at(-60, '0'), at(0, '4'), at(12, '1'), at(15, '0')], window)).toEqual([
+      {from: T0, to: T0 + 12 * MIN},
+    ]);
+  });
+
+  test('a span still going has no end; one that began before the window starts at the window', () => {
+    expect(internetOutages([at(-2000, '4')], window)).toEqual([{from: window.start, to: null}]);
+    expect(internetOutages([at(-60, '0'), at(30, '4')], window)).toEqual([{from: T0 + 30 * MIN, to: null}]);
+  });
+
+  test('two outages come in order; points out of order are sorted; a gap or any other state ends the span', () => {
+    expect(
+      internetOutages([at(40, '0'), at(30, 'unavailable'), at(20, '4'), at(0, '4'), at(5, '0'), at(25, '4')], window),
+    ).toEqual([
+      {from: T0, to: T0 + 5 * MIN},
+      {from: T0 + 20 * MIN, to: T0 + 30 * MIN},
+    ]);
+  });
+
+  test('the state is read as a number, as the scope sensor is: `4.0` is Problem', () => {
+    expect(internetOutages([at(0, '4.0'), at(12, '0.0')], window)).toEqual([{from: T0, to: T0 + 12 * MIN}]);
+  });
+
+  test('a point after the window’s end is not read, and no point is no outage', () => {
+    expect(internetOutages([at(90, '4')], window)).toEqual([]);
+    expect(internetOutages([], window)).toEqual([]);
   });
 });
 
@@ -167,7 +292,7 @@ describe('homeHealth', () => {
     expect(read([issues()])).toMatchObject({scopes: {}, issues: [], issueCount: 0});
   });
 
-  test('the blocks of the later tickets are null, and the internet block is null without the internet sensors', () => {
+  test('every block is null without its sensors: the internet, DNS, the Wi-Fi, the VPN and the DHCP pools', () => {
     expect(read(ALL_OK)).toMatchObject({internet: null, dns: null, wifi: null, vpnUsers: null, dhcp: null});
   });
 });
@@ -397,6 +522,204 @@ describe('the internet block', () => {
   test('the plan needs its two sensors', () => {
     expect(internet(GOOD_NET.filter(s => s.entity_id !== HEALTH_IDS.network_plan_upload))?.plan).toBeNull();
     expect(internet(swap(net('network_plan_download', 'unavailable')))?.plan).toBeNull();
+  });
+});
+
+describe('the DNS block', () => {
+  const dns = (...states: State[]) => read(states)?.dns;
+
+  test('reads both sensors: the response time in milliseconds and the share of lookups blocked in percent', () => {
+    expect(dns(net('network_dns_response', '9.4'), net('network_dns_blocked', '18.2'))).toEqual({
+      responseMs: 9.4,
+      blockedShare: 18.2,
+    });
+  });
+
+  test('is null when the house has neither sensor, and a block of one sensor is a bridge', () => {
+    expect(dns(...ALL_OK, entity('sensor.other', '1'))).toBeNull();
+    expect(read([net('network_dns_blocked', '18')])).toMatchObject({
+      scopes: {},
+      issues: [],
+      internet: null,
+      dns: {responseMs: null, blockedShare: 18},
+    });
+  });
+
+  test('a missing sensor reads null, and so does one that is no number', () => {
+    expect(dns(net('network_dns_response', '9'))).toEqual({responseMs: 9, blockedShare: null});
+    expect(dns(net('network_dns_blocked', '0'))).toEqual({responseMs: null, blockedShare: 0});
+    for (const bad of ['unknown', 'unavailable', 'NaN', 'x', '']) {
+      expect(dns(net('network_dns_response', bad), net('network_dns_blocked', bad))).toEqual({
+        responseMs: null,
+        blockedShare: null,
+      });
+    }
+    expect(dns(net('network_dns_response', '7'), net('network_dns_blocked', 'unknown'))).toEqual({
+      responseMs: 7,
+      blockedShare: null,
+    });
+  });
+
+  test('a sensor that exists but reads nothing still makes the block, so the house is known to have DNS sensors', () => {
+    expect(dns(net('network_dns_response', 'unknown'))).toEqual({responseMs: null, blockedShare: null});
+  });
+
+  test('is no part of the internet block: a DNS sensor alone makes no Internet card', () => {
+    expect(read([net('network_dns_response', '9')])?.internet).toBeNull();
+    expect(internet([...GOOD_NET, net('network_dns_response', '9')])).toEqual(internet(GOOD_NET));
+  });
+
+  test('reads the ids the entities: map renames', () => {
+    const states = [entity('sensor.my_dns', '12'), entity('sensor.my_blocked', '30')];
+    expect(
+      read(states, {entities: {network_dns_response: 'sensor.my_dns', network_dns_blocked: 'sensor.my_blocked'}})?.dns,
+    ).toEqual({responseMs: 12, blockedShare: 30});
+  });
+});
+
+describe('the Wi-Fi block', () => {
+  const wifi = (...states: State[]) => read(states)?.wifi;
+  const airtime = (...rows: unknown[]) => vector('network_ap_airtime', '35', rows);
+  const retries = (...rows: unknown[]) => vector('network_ap_retries', '14', rows);
+  const ap = (name: string, mac: string | undefined, value: string | number) =>
+    row(mac === undefined ? {name} : {name, mac}, value);
+
+  test('joins the airtime rows and the retries rows into one access point each, by MAC when both carry one', () => {
+    expect(
+      wifi(
+        airtime(ap('Hall AP', 'AA:BB:CC:00:00:03', '22.4'), ap('Upstairs AP', 'aa-bb-cc-00-00-04', 35)),
+        retries(ap('Upstairs AP', 'aa:bb:cc:00:00:04', '14'), ap('Hall AP', 'aa:bb:cc:00:00:03', 8)),
+        net('network_weak_signal', '4'),
+      ),
+    ).toEqual({
+      aps: [
+        {mac: 'aa:bb:cc:00:00:03', name: 'Hall AP', airtimePct: 22.4, retriesPer100: 8},
+        {mac: 'aa:bb:cc:00:00:04', name: 'Upstairs AP', airtimePct: 35, retriesPer100: 14},
+      ],
+      weakSignal: 4,
+    });
+  });
+
+  test('joins by name when the retries rows (the radios’ series) carry no MAC, and keeps the MAC the airtime rows know', () => {
+    expect(
+      wifi(
+        airtime(ap('Hall AP', 'aa:bb:cc:00:00:03', 22)),
+        retries(ap('Hall AP', undefined, 9), ap('Garden AP', undefined, 120)),
+      )?.aps,
+    ).toEqual([
+      {mac: 'aa:bb:cc:00:00:03', name: 'Hall AP', airtimePct: 22, retriesPer100: 9},
+      {mac: null, name: 'Garden AP', airtimePct: null, retriesPer100: 120},
+    ]);
+  });
+
+  test('two MACs are two access points even under one name, and a row with neither a name nor a MAC is dropped', () => {
+    expect(
+      wifi(
+        airtime(
+          ap('Hall AP', 'aa:bb:cc:00:00:03', 22),
+          ap('Hall AP', 'aa:bb:cc:00:00:04', 40),
+          row({}, 50),
+          row({name: '  '}, 60),
+        ),
+      )?.aps,
+    ).toEqual([
+      {mac: 'aa:bb:cc:00:00:03', name: 'Hall AP', airtimePct: 22, retriesPer100: null},
+      {mac: 'aa:bb:cc:00:00:04', name: 'Hall AP', airtimePct: 40, retriesPer100: null},
+    ]);
+  });
+
+  test('a value that is no number reads null, and a retry rate above 100 is kept: it is a clue, not a fault', () => {
+    expect(wifi(airtime(ap('Hall AP', undefined, 'NaN')), retries(ap('Hall AP', undefined, '240')))?.aps).toEqual([
+      {mac: null, name: 'Hall AP', airtimePct: null, retriesPer100: 240},
+    ]);
+  });
+
+  test('any of the three sensors makes the block, and a sensor with no rows is no access point', () => {
+    expect(wifi(net('network_weak_signal', '2'))).toEqual({aps: [], weakSignal: 2});
+    expect(wifi(airtime())).toEqual({aps: [], weakSignal: null});
+    expect(wifi(retries(ap('Hall AP', undefined, 5)))?.aps).toHaveLength(1);
+    expect(wifi(...ALL_OK)).toBeNull();
+    expect(read([net('network_weak_signal', '2')])).toMatchObject({scopes: {}, internet: null, dns: null});
+  });
+
+  test('the weak-signal count is a count: a negative or a state that is no number reads null', () => {
+    for (const bad of ['-1', 'unknown', 'unavailable', 'x']) {
+      expect(wifi(net('network_weak_signal', bad))?.weakSignal).toBeNull();
+    }
+    expect(wifi(net('network_weak_signal', '0'))?.weakSignal).toBe(0);
+  });
+
+  test('is no part of the internet block, and reads the ids the entities: map renames', () => {
+    expect(read([airtime(), net('network_weak_signal', '1')])?.internet).toBeNull();
+    const states = [entity('sensor.my_air', '20', {result: [ap('Hall AP', undefined, 20)]})];
+    expect(read(states, {entities: {network_ap_airtime: 'sensor.my_air'}})?.wifi?.aps).toHaveLength(1);
+  });
+});
+
+describe('the VPN count and the DHCP pools', () => {
+  const pools = (...rows: unknown[]) => read([vector('network_dhcp', '42', rows)])?.dhcp;
+
+  test('the VPN count is the sensor’s number, 0 included, and null when it reads none', () => {
+    expect(read([net('network_vpn_users', '1')])?.vpnUsers).toBe(1);
+    expect(read([net('network_vpn_users', '0')])?.vpnUsers).toBe(0);
+    for (const bad of ['unknown', 'unavailable', '-2', 'x'])
+      expect(read([net('network_vpn_users', bad)])?.vpnUsers).toBeNull();
+    expect(read(ALL_OK)?.vpnUsers).toBeNull();
+  });
+
+  test('a VPN sensor alone is a bridge', () => {
+    expect(read([net('network_vpn_users', '0')])).toMatchObject({scopes: {}, issues: [], internet: null, vpnUsers: 0});
+  });
+
+  test('the pools are one row for each network, the pools under 80 percent too', () => {
+    expect(pools(row({network: 'Home'}, '42.5'), row({network: 'Guests'}, 85))).toEqual([
+      {network: 'Home', pct: 42.5},
+      {network: 'Guests', pct: 85},
+    ]);
+  });
+
+  test('drops a row with no network or no number, and a sensor with no rows is no pool', () => {
+    expect(
+      pools(row({network: 'Home'}, 'NaN'), row({}, 90), row({network: ' '}, 90), row({network: 'Guests'}, 90)),
+    ).toEqual([{network: 'Guests', pct: 90}]);
+    expect(pools()).toEqual([]);
+  });
+
+  test('is null without the sensor, and a pool sensor alone is a bridge', () => {
+    expect(read(ALL_OK)?.dhcp).toBeNull();
+    expect(read([vector('network_dhcp', '10', [row({network: 'Home'}, 10)])])).toMatchObject({
+      scopes: {},
+      dhcp: [{network: 'Home', pct: 10}],
+    });
+  });
+});
+
+describe('apLoad', () => {
+  const aps = [
+    {mac: 'aa:bb:cc:00:00:03', name: 'Hall AP', airtimePct: 22, retriesPer100: 8},
+    {mac: null, name: 'Garden AP', airtimePct: 12, retriesPer100: null},
+    {mac: 'aa:bb:cc:00:00:06', name: 'Cellar AP', airtimePct: 5, retriesPer100: 1},
+  ];
+  const wifi = {aps, weakSignal: null};
+
+  test('joins by MAC, whatever the device is called', () => {
+    expect(apLoad(wifi, {mac: 'AA:BB:CC:00:00:03', controllerName: 'Renamed in the controller'})).toBe(aps[0]);
+  });
+
+  test('joins by the controller’s name when the row has no MAC, or the device has none', () => {
+    expect(apLoad(wifi, {mac: 'aa:bb:cc:00:00:05', controllerName: 'Garden AP'})).toBe(aps[1]);
+    expect(apLoad(wifi, {mac: null, controllerName: 'Hall AP'})).toBe(aps[0]);
+  });
+
+  test('two MACs that differ are two devices, even under one name', () => {
+    expect(apLoad(wifi, {mac: 'aa:bb:cc:00:00:09', controllerName: 'Hall AP'})).toBeNull();
+  });
+
+  test('is null for an access point the bridge does not see, for one with no name and no MAC, and for a house with no Wi-Fi block', () => {
+    expect(apLoad(wifi, {mac: 'aa:bb:cc:00:00:07', controllerName: 'Roof AP'})).toBeNull();
+    expect(apLoad(wifi, {mac: null, controllerName: ''})).toBeNull();
+    expect(apLoad(wifi, {mac: 'not a mac', controllerName: '  '})).toBeNull();
+    expect(apLoad(null, {mac: 'aa:bb:cc:00:00:03', controllerName: 'Hall AP'})).toBeNull();
   });
 });
 

@@ -1,8 +1,9 @@
 // readLive: what the header's Status checks and live activities read of the house, composed from the providers.
 // Pattern: a composition of readers at one place (ADR 0025): powerNow, hiloRates, hiloChallenge, hiloGateway, hydroQuebec, heatPump,
-// warningCount, findCar and readCar, wallbox, doorMotionSensors, waterHeaterNow, infraAlerts and securityDigest, homeHealth and unifiNetwork (spec 28, the network in the Status checks), lightAreas (for the Home sentence, spec 33), and the device layer's readAlarms and readLeaks;
+// warningCount, findCar and readCar, wallbox, doorMotionSensors, waterHeaterNow, infraAlerts and securityDigest, homeHealth and unifiNetwork (spec 28, the network in the Status checks), upkeepUpdates and upkeepBackup (spec 49, Home Assistant's own health), lightAreas (for the Home sentence, spec 33), and the device layer's readAlarms and readLeaks;
 // this is the one file that knows which providers the header reads.
 // Must not: import a feature, word anything a person reads, read the clock (`now` is passed in), or touch the DOM or `hass`.
+import type {RepairIssue} from '../../core/api.ts';
 import type {ResolvedConfig} from '../../core/config.ts';
 import type {HassEntities, Registries} from '../../core/hass.ts';
 import type {Names} from '../../core/i18n/names.ts';
@@ -31,6 +32,7 @@ import {
   type SecurityDigestInputs,
 } from '../../providers/infra-monitoring.ts';
 import {powerNow, waterHeaterNow, type PowerNow, type WaterHeaterNow} from '../../providers/power.ts';
+import {upkeepBackup, upkeepUpdates, type UpkeepBackup, type UpkeepUpdate} from '../../providers/upkeep.ts';
 import {unifiDeviceStateIds, unifiNetwork, type UnifiInputs} from '../../providers/unifi-network.ts';
 import {wallbox, type WallboxInputs} from '../../providers/wallbox.ts';
 import {healthSensorIds} from './ids.ts';
@@ -68,6 +70,14 @@ export interface LiveInputs {
   alarms: AlarmInputs[];
   /** The leak sensors (spec 31): one that is wet is a red item in the pill, after the alarm. */
   leaks: LeakInputs[];
+  /** Home Assistant's own health (spec 49): null when `upkeep.enabled` is false. Repairs are null when not read (not an admin, not yet). */
+  upkeep: {
+    admin: boolean;
+    repairs: readonly RepairIssue[] | null;
+    updates: UpkeepUpdate[] | null;
+    backup: UpkeepBackup | null;
+    overdueDays: number;
+  } | null;
   /** The percent a battery is low at, or under (`devices.battery_low`): the sensors' batteries are a warning at it. */
   batteryLow: number;
   /**
@@ -108,6 +118,8 @@ export function readLive(
   config: ResolvedConfig,
   names: Names,
   now: number,
+  /** The repairs the shell holds (null when not read) and whether the signed-in person is an admin: Home Assistant's own health is an admin's (spec 49). */
+  extra: {repairs: readonly RepairIssue[] | null; admin: boolean} = {repairs: null, admin: false},
 ): LiveInputs {
   const car = findCar(states);
   return {
@@ -135,6 +147,15 @@ export function readLive(
     // the attention of the pill reads every alarm, whoever is signed in (spec 41, D16): a triggered one says so by name, with no control
     alarms: readAlarms({states: alarmStates(states), ...registries}, withSensitive(config), names),
     leaks: readLeaks({states: leakStates(states), ...registries}, config, names),
+    upkeep: config.upkeep.enabled
+      ? {
+          admin: extra.admin,
+          repairs: extra.repairs,
+          updates: upkeepUpdates(states, registries, config),
+          backup: upkeepBackup(states, registries),
+          overdueDays: config.upkeep.backupOverdueDays,
+        }
+      : null,
     batteryLow: config.devices.batteryLow,
     lights: lightsOf(states, registries, config, names),
   };

@@ -8,8 +8,10 @@ const key = (over: Partial<CardKey> = {}): CardKey => ({
   changes: 0,
   now: NOW,
   history: null,
+  outages: [],
   forecast: [],
   generation: 1,
+  admin: true,
   ...over,
 });
 
@@ -17,14 +19,30 @@ describe('CardCache', () => {
   test('a tick in the same minute picks from the kept cards; each change of the key computes them again', () => {
     const cache = new CardCache<string[]>();
     const forecast: unknown[] = [];
+    const outages: unknown[] = [];
     const compute = vi.fn(() => ['card']);
-    const first = cache.get(key({forecast}), compute);
+    const first = cache.get(key({forecast, outages}), compute);
     // three twenty-second turns inside the minute: no rule runs
-    expect(cache.get(key({forecast, now: NOW + 20_000}), compute)).toBe(first);
-    expect(cache.get(key({forecast, now: NOW + 59_999}), compute)).toBe(first);
+    expect(cache.get(key({forecast, outages, now: NOW + 20_000}), compute)).toBe(first);
+    expect(cache.get(key({forecast, outages, now: NOW + 59_999}), compute)).toBe(first);
     expect(compute).toHaveBeenCalledTimes(1);
-    for (const over of [{now: NOW + 60_000}, {changes: 1}, {history: {at: NOW}}, {forecast: []}, {generation: 2}])
-      cache.get(key({forecast, ...over}), compute);
-    expect(compute).toHaveBeenCalledTimes(6);
+    for (const over of [
+      {now: NOW + 60_000},
+      {changes: 1},
+      {history: {at: NOW}},
+      {outages: []},
+      {forecast: []},
+      {generation: 2},
+    ])
+      cache.get(key({forecast, outages, ...over}), compute);
+    expect(compute).toHaveBeenCalledTimes(7);
+  });
+
+  test('a change of admin alone computes the cards again', () => {
+    const cache = new CardCache<string[]>();
+    const compute = vi.fn(() => ['card']);
+    cache.get(key(), compute);
+    cache.get(key({admin: false}), compute);
+    expect(compute).toHaveBeenCalledTimes(2);
   });
 });

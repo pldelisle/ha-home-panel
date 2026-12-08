@@ -1,4 +1,4 @@
-// carControls: the actions row (with its two questions), the charger's card and the departure row and editor as strings, numbers and flags, from the inputs, the values held while a tap awaits Home Assistant and the departure draft.
+// carControls: the actions row (with its two questions), the charger's card and the departure list and editor as strings, numbers and flags, from the inputs, the values held while a tap awaits Home Assistant and the departure draft.
 // Pattern: a pure view-model function, a humble object's other half (Meszaros, Fowler), as `carModel`: it reads no clock, no `hass` and no store, words every message through `deps.t` and every number through `deps.fmt`,
 // and takes a held value from `deps.overlay` (ADR 0023). The rules began as the legacy `renderCarControls`, `depState` and `depDesc` (deleted in #253) and were reshaped by docs/apple-hig-audit-car-2026-11-17.md; the elements, which hold the dialogs and the draft, call it.
 // Must not: import the DOM, Lit or the shell, read the clock, hold text the household reads (a catalog key says it), or decide a command (commands.ts does).
@@ -14,7 +14,7 @@ import type {CarFeatureInputs} from './inputs.ts';
 import {K} from './keys.ts';
 import {
   DAYS,
-  clockWords,
+  departureDays,
   draftFromSchedule,
   scheduleWords,
   validate,
@@ -247,61 +247,84 @@ function seatWords(seats: string | null, t: Translate): string {
   return cool ? t('car.comfort.seatCool', {level: cool[1]}) : '';
 }
 
-/** The departure row: one button that opens the editor, saying what Ford saved and whether it is on (HIG, Lists and tables: a row navigates or toggles, not both). */
+/** The departure tile's words: its name, and what Ford saved with whether it is on. */
 export interface DepartureRowView {
   title: string;
   line: string;
 }
 
-/** The departure editor (a sheet with Cancel and Save, HIG Sheets): the switch, the time, the cabin to choose and the days as a checkmark list. */
+/** One of Ford's departure times in the list: its time in the house's format and its days, and what a screen reader hears for the row that opens it. */
+export interface DepartureTimeView {
+  index: number;
+  time: string;
+  days: string;
+  label: string;
+}
+
+/**
+ * The departure sheet, as Ford's own app lays it out (owner, 2026-12-08): the switch for all departure times, then each time as a row that opens its editor, then a row that adds one.
+ */
+export interface DepartureView {
+  car: CarRef;
+  row: DepartureRowView;
+  /** The switch for every departure time, which acts at once: the entity it turns, its name, whether it is on and whether the car has it. */
+  all: {id: string; label: string; on: boolean; disabled: boolean};
+  times: DepartureTimeView[];
+  /** What the list says while Ford saved no time. */
+  empty: string;
+  add: string;
+}
+
+/** A time wheel's names: each column's, and the two halves of a 12-hour day. */
+export interface WheelWords {
+  hour: string;
+  minute: string;
+  period: string;
+  am: string;
+  pm: string;
+}
+
+/** The departure editor (a sheet with Cancel and Save, HIG Sheets): "Depart by" as a time wheel, the days as seven chips, the cabin temperature, and Delete for a saved time. */
 export interface DepartureEditorView {
   title: string;
-  /** The first row, a switch that acts at once (not on Save): the entity it turns, what a screen reader calls it, whether it is on and whether the car has it. */
-  departure: {id: string; label: string; on: boolean; disabled: boolean};
   cancel: string;
   save: string;
   /** Whether Save can be pressed; `reason` says what is missing while it cannot. */
   canSave: boolean;
   reason: string;
-  /** Whether the rows below the switch answer a tap: not while the car's switch is there and off (Ford keeps no schedule then); a car with no switch has none that is off. */
-  live: boolean;
-  /** `value` is the input's `HH:MM`; `shown` is the same time in the house's format (`8:30 am`), what the row reads. */
-  time: {label: string; value: string; shown: string};
+  departBy: string;
+  /** The wheel's `HH:MM`, whether the house reads a 12-hour clock, and its names. */
+  wheel: {value: string; twelve: boolean; words: WheelWords};
+  daysLabel: string;
+  /** `chip` is the two letters on the chip, `name` the day a screen reader hears. */
+  days: {day: string; chip: string; name: string; chosen: boolean}[];
+  climate: string;
   cabin: {
     label: string;
     options: ChoiceView[];
     chosen: CabinTemperature | undefined;
     choose: string;
-    /** what the row reads: the chosen cabin's name, or `choose` while none is */ shown: string;
+    /** what the field reads: the chosen cabin's name, or `choose` while none is */ shown: string;
   };
-  repeat: string;
-  days: {day: string; name: string; checked: boolean}[];
   foot: string;
+  /** Delete's words, and whether it can be pressed; null for a new time, and for the only one (nothing would be left to save: the switch turns them off). */
+  delete: {label: string; enabled: boolean} | null;
 }
 
-export interface DepartureView {
-  car: CarRef;
-  row: DepartureRowView;
-  editor: DepartureEditorView;
-}
+/** Whether the house reads a 12-hour clock: its 1 pm is not written with a 13. */
+export const twelveHour = (fmt: Pick<Formatters, 'clock'>): boolean => !fmt.clock(13, 0).includes('13');
 
-/** The departure row from what Ford saved, and its editor from `draft`, what the person edits and has not saved. Null while the house has no car. */
-export function departureControls(
-  inputs: CarFeatureInputs,
-  draft: ScheduleDraft,
-  {t, fmt, overlay}: ControlsDeps,
-): DepartureView | null {
+/** The departure list from what Ford saved. Null while the house has no car. */
+export function departureControls(inputs: CarFeatureInputs, {t, fmt, overlay}: ControlsDeps): DepartureView | null {
   const {car, ref} = inputs;
   if (!car || !ref) return null;
   const depId = ref.id('switch', 'departuretimes');
   const on = overlay(K.departure(depId), car.departureOn === true);
-  const problem = validate(draft);
-  const cabins: ChoiceView[] = [
-    {value: 'low', label: t('car.comfort.cool')},
-    {value: 'medium', label: t('car.comfort.medium')},
-    {value: 'high', label: t('car.comfort.warm')},
-    {value: 'off', label: t('car.off')},
-  ];
+  const times = car.departures.map((time, index) => {
+    const clock = fmt.clock(time.hours, time.minutes);
+    const days = departureDays(time.days, t);
+    return {index, time: clock, days, label: t('car.departure.editRow', {time: clock, days})};
+  });
   return {
     car: ref,
     row: {
@@ -313,25 +336,61 @@ export function departureControls(
         state: t(on ? 'car.departure.on' : 'car.departure.off'),
       }),
     },
-    editor: {
-      title: t('car.departure.title'),
-      departure: {id: depId, label: t('car.comfort.departure'), on, disabled: !car.departureAvailable},
-      cancel: t('car.action.cancel'),
-      save: t('car.departure.save'),
-      canSave: problem === null,
-      reason: problem === null ? '' : t(problem),
-      live: on || !car.departureAvailable,
-      time: {label: t('car.departure.time'), value: draft.time, shown: clockWords(draft.time, fmt)},
-      cabin: {
-        label: t('car.departure.cabin'),
-        options: cabins,
-        chosen: draft.temp ?? undefined,
-        choose: t('car.departure.choose'),
-        shown: cabins.find(({value}) => value === draft.temp)?.label ?? t('car.departure.choose'),
+    all: {id: depId, label: t('car.departure.all'), on, disabled: !car.departureAvailable},
+    times,
+    empty: t('car.departure.none'),
+    add: t('car.departure.add'),
+  };
+}
+
+/** The editor of `draft`: a new time (`editing` null) or Ford's time at `editing`, among `count` saved times. */
+export function departureEditor(
+  draft: ScheduleDraft,
+  editing: number | null,
+  count: number,
+  {t, fmt}: Pick<ControlsDeps, 't' | 'fmt'>,
+): DepartureEditorView {
+  const problem = validate(draft);
+  const cabins: ChoiceView[] = [
+    {value: 'low', label: t('car.comfort.cool')},
+    {value: 'medium', label: t('car.comfort.medium')},
+    {value: 'high', label: t('car.comfort.warm')},
+    {value: 'off', label: t('car.off')},
+  ];
+  return {
+    title: t(editing === null ? 'car.departure.new' : 'car.departure.edit'),
+    cancel: t('car.action.cancel'),
+    save: t('car.departure.save'),
+    canSave: problem === null,
+    reason: problem === null ? '' : t(problem),
+    departBy: t('car.departure.departBy'),
+    wheel: {
+      value: draft.time,
+      twelve: twelveHour(fmt),
+      words: {
+        hour: t('car.departure.hour'),
+        minute: t('car.departure.minute'),
+        period: t('car.departure.period'),
+        am: t('car.departure.am'),
+        pm: t('car.departure.pm'),
       },
-      repeat: t('car.departure.repeat'),
-      days: DAYS.map(day => ({day, name: t('car.departure.every', {day}), checked: draft.days.includes(day)})),
-      foot: t('car.departure.foot'),
     },
+    daysLabel: t('car.departure.days'),
+    days: DAYS.map(day => ({
+      day,
+      chip: t('car.departure.dayChip', {day}),
+      name: t('car.departure.dayLong', {day}),
+      chosen: draft.days.includes(day),
+    })),
+    climate: t('car.departure.climate'),
+    cabin: {
+      label: t('car.departure.temperature'),
+      options: cabins,
+      chosen: draft.temp ?? undefined,
+      choose: t('car.departure.choose'),
+      shown: cabins.find(({value}) => value === draft.temp)?.label ?? t('car.departure.choose'),
+    },
+    foot: t('car.departure.foot'),
+    delete: editing === null || count < 2 ? null : {label: t('car.departure.delete'), enabled: draft.temp !== null},
   };
 }

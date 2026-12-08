@@ -46,10 +46,18 @@ src/features/climate/
   climate-tiles.ts, .css   climateTile(item, wide): the room view's tile, an `<hp-climate-tile>` (spec 30, A10), and the grid it draws it in (the Climate page's items are `climate-item.ts`'s); tileKey(e): the room a `tile-tap` came from
   setting-words.ts         settingWord(value, t): a mode, fan speed or preset as the catalog words it, for the detail's controls and the tile's mode choice
   seg-tone.ts              SEG_TONE: the colour a group of choices wears for a tone
+  room-list.ts             roomRows(inputs, trends, deps): the rooms' list (a person's list view of the page): each room's comfort dot, name, temperature and humidity with their trends, setpoint and its light, and the row's sentence
+  trends.ts                trendWindow, trendOf, roomTrends: a reading now against the recorder's five-minute mean an hour before (0.3° or 2 points make a trend)
+  trends-loader.ts         ClimateTrends: the five-minute means the trends compare with, through the kit's WindowedHistory while the list is on screen
+  climate-rooms.ts, .element.css  <hp-climate-rooms>: the list as a glass card of row buttons sharing their columns (a subgrid), which scroll sideways together; a row asks for the detail sheet of its room
   room-items.ts            climateRoomAreas, climateItemsIn, climateKeysIn, climateRoomItems, climateChip: the thermostats cut to one area, for a room view (ADR 0039): its thermostat tiles and its Temperature chart card (`climate:room-chart:<area_id>`, Dashboards 13)
   climate-room.ts          <hp-climate-room>: the room view's thermostat tile; a tap asks for the detail sheet over the room
   *.element.css            each element's own rules, moved from the legacy sheet
 ```
+
+## The rooms as a list
+
+A person may see the thermostats as one list instead of their tiles (`dashboard.list` in the descriptor, `core/page-view.ts`): the toggle at the end of the bar (`<hp-view-toggle>`) saves `views.climate: 'list'` in their own user data, never the house's. While it is on and the page is not being arranged, the shell draws the `thermostat:` items as one full-row `climate:rooms` item where the first of them was; the layout the house saved is not touched, and edit mode arranges the tiles. The heat pump keeps its own tile. A row is the room's comfort dot (sage in the ranges, the warning ink outside, faint when the thermostat does not answer), its name, its temperature and humidity (each led by its trend's arrow, or its own glyph when steady, and a soft warning pill when outside its range) and its setpoint, lit with the heat's wash while it heats. A trend compares the reading now with the five-minute mean nearest the hour before the load (`ClimateTrends`, refreshed with the cache, every 15 minutes).
 
 ## The heat pump
 

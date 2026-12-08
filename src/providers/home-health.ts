@@ -1,15 +1,16 @@
-// The home's health rules as Home Assistant sensors: four scope sensors (Internet, DNS, Pi-hole, UniFi), the issues sensor and the internet's sensors
-// of the bridge package (`examples/packages/home-health.yaml`), read into `HealthInputs`; and the two pure rules that read them, `internetState` and
-// `activeLine`, here (not in the Network feature) because the header and the smart stack need them too and may not import a feature (the two-adapters rule).
+// The home's health rules as Home Assistant sensors: four scope sensors (Internet, DNS, Pi-hole, UniFi), the issues sensor, the internet's sensors, the two
+// of DNS and the Wi-Fi's (the airtime and the retries of each access point, the devices with a weak signal, the people on the VPN and the DHCP pools' use) of the bridge package (`examples/packages/home-health.yaml`), read into `HealthInputs`; and the pure rules that read them,
+// `internetState`, `activeLine`, `apLoad` (which joins an access point to the bridge's rows) and `internetOutages` (the spans the Internet scope sat at Problem, from its state history), here (not in the Network feature) because the header and the smart stack need them too and may not import a feature (the two-adapters rule).
 // The package fixes the default ids; the config's `entities:` may rename them.
 // Pattern: an anti-corruption layer (Evans) over Prometheus's vector shape, parsed once with superstruct at the boundary (ADR 0015: parse, don't validate:
 // a row that does not parse is dropped, `NaN` and `±Inf` are no number); a scope or an issue the panel has no word for is dropped here, so nothing downstream can show it.
 // Must not: call Prometheus (ADR 0068: it reaches the panel only as sensors), hold an address, word anything a person reads, read the clock (`internetState`
-// is given the time), or import a feature or another provider.
+// is given the time), import a feature or another provider (so `apLoad` takes an access point's MAC and name as plain data), or join an access point by the household's own name for it (`name_by_user`): the bridge says the controller's name.
 import {array, is, number, record, string, tuple, type, union} from 'superstruct';
 import type {ResolvedConfig} from '../core/config.ts';
 import type {EntityKey} from '../core/entities.ts';
 import type {HassEntities} from '../core/hass.ts';
+import type {HistoryPoint} from '../core/ha.ts';
 import {attributeOf, hasState, numberOf, textOf} from '../core/states.ts';
 
 /** The four areas the panel shows, as the rules' `scope` label names them: Internet, DNS, Pi-hole and UniFi. */
@@ -54,6 +55,38 @@ export interface InternetInputs {
   since: {web: number | null; lines: number | null};
 }
 
+/** What the bridge says of DNS: how fast lookups are answered and how many the ad blocker stopped. */
+export interface DnsInputs {
+  /** How long DNS takes to answer, in milliseconds. */
+  responseMs: number | null;
+  /** The share of lookups blocked in the last 24 hours (a rolling day, not since midnight), in percent: 18 is 18 %. */
+  blockedShare: number | null;
+}
+
+/** One access point as the bridge says it: the MAC when the series carry one (an unconfirmed pitfall: the radio series may not) and the controller's name for it, with its airtime and its retries. */
+export interface ApHealth {
+  /** Lower-case with colons; null when the series carry no `mac`. */
+  mac: string | null;
+  /** The controller's name for the device (`name`, never the household's): empty when the series carry none. */
+  name: string;
+  /** How busy the radio's airtime is, in percent; null when the airtime sensor has no row for the access point or reads no number. */
+  airtimePct: number | null;
+  /** Retransmitted packets for each 100 sent. It can exceed 100: a clue, not a fault. */
+  retriesPer100: number | null;
+}
+
+export interface WifiInputs {
+  aps: ApHealth[];
+  /** The devices whose signal is weak; null when the sensor is missing or reads no count. */
+  weakSignal: number | null;
+}
+
+/** A DHCP pool's use: the network it serves and how much of it is taken, in percent. */
+export interface DhcpPool {
+  network: string;
+  pct: number;
+}
+
 export interface HealthInputs {
   /** A scope the house's rules lack is absent; `since` is the sensor's `last_changed` in milliseconds. */
   scopes: Partial<Record<ScopeKey, {state: HealthState; since: number | null}>>;
@@ -63,13 +96,14 @@ export interface HealthInputs {
   issueCount: number;
   /** Null when the house has none of the internet's sensors, so the block hides by construction; the blocks below stay null until the later tickets fill them in. */
   internet: InternetInputs | null;
-  dns: {responseMs: number | null; blockedPct: number | null} | null;
-  wifi: {
-    aps: {mac: string | null; name: string; airtimePct: number | null; retriesPer100: number | null}[];
-    weakSignal: number | null;
-  } | null;
+  /** The DNS card's two figures: null when the house has neither sensor, else each part is null when its sensor is missing or reads no number. */
+  dns: DnsInputs | null;
+  /** The Wi-Fi's sensors: null when the house has none of the airtime, the retries or the weak-signal sensors. */
+  wifi: WifiInputs | null;
+  /** The people on the VPN; null when the sensor is missing or reads no count. */
   vpnUsers: number | null;
-  dhcp: {network: string; pct: number}[] | null;
+  /** The DHCP pools' use, one row for each network the bridge says (the pools under 80 % too: `dhcpPressure` picks); null when the house has no such sensor. */
+  dhcp: DhcpPool[] | null;
 }
 
 /** The contract's default entity ids: what the package's `unique_id`s make. The keys are the `entities:` keys that rename them. */
@@ -94,6 +128,13 @@ export const HEALTH_IDS = {
   network_plan_download: 'sensor.network_plan_download',
   network_plan_upload: 'sensor.network_plan_upload',
   network_drops_month: 'sensor.network_drops_month',
+  network_dns_response: 'sensor.network_dns_response',
+  network_dns_blocked: 'sensor.network_dns_blocked',
+  network_ap_airtime: 'sensor.network_ap_airtime',
+  network_ap_retries: 'sensor.network_ap_retries',
+  network_weak_signal: 'sensor.network_weak_signal',
+  network_vpn_users: 'sensor.network_vpn_users',
+  network_dhcp: 'sensor.network_dhcp',
 } as const;
 export type HealthIdKey = keyof typeof HEALTH_IDS;
 
@@ -119,6 +160,13 @@ const OVERRIDE = {
   network_plan_download: 'networkPlanDownload',
   network_plan_upload: 'networkPlanUpload',
   network_drops_month: 'networkDropsMonth',
+  network_dns_response: 'networkDnsResponse',
+  network_dns_blocked: 'networkDnsBlocked',
+  network_ap_airtime: 'networkApAirtime',
+  network_ap_retries: 'networkApRetries',
+  network_weak_signal: 'networkWeakSignal',
+  network_vpn_users: 'networkVpnUsers',
+  network_dhcp: 'networkDhcp',
 } as const satisfies Record<HealthIdKey, EntityKey>;
 
 /** The ids to read: the defaults, each replaced by the `entities:` override when the config gives one. */
@@ -128,6 +176,40 @@ export function healthIds(config: Pick<ResolvedConfig, 'entities'>): Record<Heal
     HealthIdKey,
     string
   >;
+}
+
+/** The sensors that decide `internetState`: the Internet scope and the issues (the state is the rules'), the two web checks, the two line vectors and the response times. The header's stack follows these for its internet cards; the last speed test and the plan are `speedPlanIds`, the speed card's. */
+const INTERNET_STATE_KEYS = [
+  'home_health_internet',
+  'home_health_issues',
+  'network_web_v4',
+  'network_web_v6',
+  'network_lines',
+  'network_lines_priority',
+  'network_rtt_cloudflare',
+  'network_rtt_google',
+] as const satisfies readonly HealthIdKey[];
+
+/** The ids `internetState` reads, whatever the config renamed them to. They need no registry, and a house without the bridge has none of them. */
+export function internetStateIds(config: Pick<ResolvedConfig, 'entities'>): string[] {
+  const ids = healthIds(config);
+  return INTERNET_STATE_KEYS.map(key => ids[key]);
+}
+
+/** The last speed test's sensors and the plan's: what the stack's "speed below plan" card reads (the line's speed now and the drops stay the Network page's). */
+const SPEED_PLAN_KEYS = [
+  'network_speedtest_download',
+  'network_speedtest_upload',
+  'network_speedtest_ping',
+  'network_speedtest_at',
+  'network_plan_download',
+  'network_plan_upload',
+] as const satisfies readonly HealthIdKey[];
+
+/** The ids the last speed test and the plan are read from, whatever the config renamed them to. */
+export function speedPlanIds(config: Pick<ResolvedConfig, 'entities'>): string[] {
+  const ids = healthIds(config);
+  return SPEED_PLAN_KEYS.map(key => ids[key]);
 }
 
 /** One row of a Prometheus instant vector: its labels, its value (null when `NaN` or `±Inf`) and its timestamp. */
@@ -167,6 +249,23 @@ const SCOPE_SENSOR: Record<ScopeKey, HealthIdKey> = {
 };
 /** The rules' numbers 0 to 4, by their `order`. */
 const STATE_BY_NUMBER: HealthState[] = ['healthy', 'checking', 'warning', 'unknown', 'problem'];
+
+/** The ids of the four scope sensors, where the config puts them: what the 24-hour strip asks the recorder for. */
+export function scopeIds(config: Pick<ResolvedConfig, 'entities'>): Record<ScopeKey, string> {
+  const ids = healthIds(config);
+  return {
+    internet: ids[SCOPE_SENSOR.internet],
+    dns: ids[SCOPE_SENSOR.dns],
+    pihole: ids[SCOPE_SENSOR.pihole],
+    unifi: ids[SCOPE_SENSOR.unifi],
+  };
+}
+
+/** A scope sensor's state as the recorder's history keeps it (the rules' number as text, `"4"`) read as a phase; null for text that is no number of the rules' (`unavailable`, `unknown`, `7`). */
+export function scopeStateOf(raw: string): HealthState | null {
+  const n = parseFloat(raw);
+  return STATE_BY_NUMBER[Number.isFinite(n) ? n : -1] ?? null;
+}
 /** An issue's phase label, and the order the list shows them in. */
 const PHASE_BY_LABEL: Record<string, HealthState> = {
   Healthy: 'healthy',
@@ -211,8 +310,26 @@ const sinceOf = (states: HassEntities, id: string): number | null => {
   return Number.isNaN(at) ? null : at;
 };
 
-/** The sensors of the internet block: the house has the block when it has any of them. */
-const INTERNET_KEYS: HealthIdKey[] = Object.keys(HEALTH_IDS).filter(k => k.startsWith('network_')) as HealthIdKey[];
+/** The sensors of the DNS block: the house has the block when it has either of them. */
+export const DNS_KEYS = ['network_dns_response', 'network_dns_blocked'] as const satisfies readonly HealthIdKey[];
+
+/** The sensors the access points' tiles read: each access point's airtime and retries. */
+export const AP_KEYS = ['network_ap_airtime', 'network_ap_retries'] as const satisfies readonly HealthIdKey[];
+
+/** The sensors of the Wi-Fi block: the house has the block when it has any of them. */
+export const WIFI_KEYS = [...AP_KEYS, 'network_weak_signal'] as const satisfies readonly HealthIdKey[];
+
+/** The sensors the Devices card reads from the bridge: the devices with a weak signal, the people on the VPN and the DHCP pools' use. */
+export const COUNT_KEYS = [
+  'network_weak_signal',
+  'network_vpn_users',
+  'network_dhcp',
+] as const satisfies readonly HealthIdKey[];
+
+/** The sensors of the internet block (every `network_` sensor but the DNS, Wi-Fi, VPN and DHCP ones): the house has the block when it has any of them. */
+export const INTERNET_KEYS: readonly HealthIdKey[] = (Object.keys(HEALTH_IDS) as HealthIdKey[]).filter(
+  k => k.startsWith('network_') && !([...DNS_KEYS, ...WIFI_KEYS, ...COUNT_KEYS] as readonly string[]).includes(k),
+);
 
 /** 1 is true, 0 is false, anything else (no number, 0.5, 2) is no reading. */
 function flagOf(states: HassEntities, id: string): boolean | null {
@@ -250,6 +367,81 @@ function readLines(states: HassEntities, ids: Record<HealthIdKey, string>): Inte
     if (line) line.priority = lowest(line.priority, value);
   }
   return [...lines.values()].sort(byPriority);
+}
+
+/** The DNS block; null when the house has neither of its sensors. */
+function readDns(states: HassEntities, ids: Record<HealthIdKey, string>): DnsInputs | null {
+  if (!DNS_KEYS.some(k => hasState(states, ids[k]))) return null;
+  return {
+    responseMs: numberOf(states, ids.network_dns_response),
+    blockedShare: numberOf(states, ids.network_dns_blocked),
+  };
+}
+
+/** A MAC as the panel keeps it, lower-case with colons, from colons, dashes or bare hex; null when it is none. */
+function macOf(raw: string | undefined): string | null {
+  const hex = (raw ?? '').toLowerCase().replace(/[^0-9a-f]/g, '');
+  return hex.length === 12 ? (hex.match(/../g) as string[]).join(':') : null;
+}
+
+/** An access point's identity in a vector row: the `mac` label when it has one, and the `name` label. */
+const identityOf = (metric: Record<string, string>): {mac: string | null; name: string} => ({
+  mac: macOf(metric.mac),
+  name: (metric.name ?? '').trim(),
+});
+
+/**
+ * Whether two access points are the same: by MAC when both have one, else by the controller's name (never an empty name). The radio series may carry no `mac` (an unconfirmed pitfall), so a row
+ * without one joins on the name, and a device with no MAC in the registry does too; two MACs that differ are two devices whatever they are called.
+ */
+const sameAp = (a: {mac: string | null; name: string}, b: {mac: string | null; name: string}): boolean =>
+  a.mac !== null && b.mac !== null ? a.mac === b.mac : a.name !== '' && a.name === b.name;
+
+/** A count of devices or people: a number that is no less than 0, else no reading. */
+function countOf(states: HassEntities, id: string): number | null {
+  const n = numberOf(states, id);
+  return n !== null && n >= 0 ? n : null;
+}
+
+/** The Wi-Fi block: the airtime vector and the retries vector joined into one row for each access point (by MAC when the rows have one, else by name), with the weak-signal count; null when the house has none of its sensors. */
+function readWifi(states: HassEntities, ids: Record<HealthIdKey, string>): WifiInputs | null {
+  if (!WIFI_KEYS.some(k => hasState(states, ids[k]))) return null;
+  const aps: ApHealth[] = [];
+  const rowOf = (key: 'airtimePct' | 'retriesPer100', attr: unknown) => {
+    for (const {metric, value} of parseVector(attr)) {
+      const who = identityOf(metric);
+      if (who.mac === null && who.name === '') continue;
+      let ap = aps.find(candidate => sameAp(candidate, who));
+      if (!ap) aps.push((ap = {...who, airtimePct: null, retriesPer100: null}));
+      // a row that names the MAC after one that did not teaches the access point its MAC
+      ap.mac ??= who.mac;
+      ap[key] = value;
+    }
+  };
+  rowOf('airtimePct', attributeOf(states, ids.network_ap_airtime, 'result'));
+  rowOf('retriesPer100', attributeOf(states, ids.network_ap_retries, 'result'));
+  return {aps, weakSignal: countOf(states, ids.network_weak_signal)};
+}
+
+/** The DHCP pools, one for each network the bridge names (a row with no network or no number is dropped); null when the house has no such sensor. */
+function readDhcp(states: HassEntities, ids: Record<HealthIdKey, string>): DhcpPool[] | null {
+  if (!hasState(states, ids.network_dhcp)) return null;
+  return parseVector(attributeOf(states, ids.network_dhcp, 'result')).flatMap(({metric, value}) => {
+    const network = (metric.network ?? '').trim();
+    return network && value !== null ? [{network, pct: value}] : [];
+  });
+}
+
+/**
+ * What the bridge says of one access point: the row whose MAC is the device's, else the one that has the same name as the controller gives the device (`name`, never the household's `name_by_user`);
+ * null when the bridge has no row for it (an access point it does not see), or no Wi-Fi block.
+ */
+export function apLoad(
+  wifi: Pick<WifiInputs, 'aps'> | null,
+  device: {mac: string | null; controllerName: string},
+): Pick<ApHealth, 'airtimePct' | 'retriesPer100'> | null {
+  const who = {mac: macOf(device.mac ?? undefined), name: device.controllerName.trim()};
+  return wifi?.aps.find(ap => sameAp(ap, who)) ?? null;
 }
 
 /** The internet's block; null when the house has none of its sensors. */
@@ -292,7 +484,20 @@ export function homeHealth(states: HassEntities, config: Pick<ResolvedConfig, 'e
   const ids = healthIds(config);
   const scopes = (Object.keys(SCOPE_SENSOR) as ScopeKey[]).filter(scope => hasState(states, ids[SCOPE_SENSOR[scope]]));
   const internet = readInternet(states, ids);
-  if (scopes.length === 0 && !hasState(states, ids.home_health_issues) && internet === null) return null;
+  const dns = readDns(states, ids);
+  const wifi = readWifi(states, ids);
+  const dhcp = readDhcp(states, ids);
+  const vpn = hasState(states, ids.network_vpn_users);
+  if (
+    scopes.length === 0 &&
+    !hasState(states, ids.home_health_issues) &&
+    internet === null &&
+    dns === null &&
+    wifi === null &&
+    dhcp === null &&
+    !vpn
+  )
+    return null;
   const issues = readIssues(attributeOf(states, ids.home_health_issues, 'result'));
   const readings = scopes.map(scope => {
     const id = ids[SCOPE_SENSOR[scope]];
@@ -309,11 +514,43 @@ export function homeHealth(states: HassEntities, config: Pick<ResolvedConfig, 'e
     issues,
     issueCount: issues.filter(i => i.phase !== 'maintenance').length,
     internet,
-    dns: null,
-    wifi: null,
-    vpnUsers: null,
-    dhcp: null,
+    dns,
+    wifi,
+    vpnUsers: countOf(states, ids.network_vpn_users),
+    dhcp,
   };
+}
+
+/** A stretch the Internet scope sat at Problem, in milliseconds; `to` is null while it still does. */
+export interface Outage {
+  from: number;
+  to: number | null;
+}
+
+/** The rules' number for Problem, the scope sensor's state while the internet is out. */
+const PROBLEM_STATE = STATE_BY_NUMBER.indexOf('problem');
+
+/**
+ * The spans of `window` the Internet scope sensor's history sat at Problem, in order. A point holds from its change to the next point; the span ends at the first point
+ * that is not Problem (a gap, `unavailable`, included: the panel does not claim the line came back through a hole in the monitoring), and one that began before the window
+ * starts at the window. A point after the window's end is not read. Recovering is no state of the scope sensor, so it can never end a span early.
+ */
+export function internetOutages(points: readonly HistoryPoint[], window: {start: number; end: number}): Outage[] {
+  const known = points.filter(p => p.lastChanged < window.end).sort((a, b) => a.lastChanged - b.lastChanged);
+  const spans: Outage[] = [];
+  let open: Outage | null = null;
+  for (const point of known) {
+    // a number, as `homeHealth` reads the sensor: `4.0` is Problem as `4` is
+    if (Number(point.state) === PROBLEM_STATE) {
+      open ??= {from: Math.max(window.start, point.lastChanged), to: null};
+    } else if (open) {
+      open.to = Math.max(window.start, point.lastChanged);
+      spans.push(open);
+      open = null;
+    }
+  }
+  if (open) spans.push(open);
+  return spans;
 }
 
 /** What the internet is doing, in the five states the panel words. */

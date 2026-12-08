@@ -47,6 +47,8 @@ export const DEFAULT_ENTITIES = {
   whP: null,
   whT: null,
   whE: null,
+  // the switch that turns the water heater on and off; unset = the one switch on its power sensor's device (providers/water-heater-switch.ts)
+  whS: null,
   evP: null,
   wbStatus: null,
   wbAmps: null,
@@ -98,6 +100,13 @@ export const DEFAULT_ENTITIES = {
   networkPlanDownload: null,
   networkPlanUpload: null,
   networkDropsMonth: null,
+  networkDnsResponse: null,
+  networkDnsBlocked: null,
+  networkApAirtime: null,
+  networkApRetries: null,
+  networkWeakSignal: null,
+  networkVpnUsers: null,
+  networkDhcp: null,
 } satisfies Record<string, string | null>;
 /** The keys of DEFAULT_ENTITIES: the entities each card reads. */
 export type EntityKey = keyof typeof DEFAULT_ENTITIES;
@@ -151,6 +160,7 @@ export const ENTITY_ALIAS: Record<string, EntityKey> = {
   water_heater_power: 'whP',
   water_heater_temperature: 'whT',
   water_heater_energy: 'whE',
+  water_heater_switch: 'whS',
   ev_charger_power: 'evP',
   ev_charger_status: 'wbStatus',
   ev_charger_current: 'wbAmps',
@@ -194,6 +204,13 @@ export const ENTITY_ALIAS: Record<string, EntityKey> = {
   network_plan_download: 'networkPlanDownload',
   network_plan_upload: 'networkPlanUpload',
   network_drops_month: 'networkDropsMonth',
+  network_dns_response: 'networkDnsResponse',
+  network_dns_blocked: 'networkDnsBlocked',
+  network_ap_airtime: 'networkApAirtime',
+  network_ap_retries: 'networkApRetries',
+  network_weak_signal: 'networkWeakSignal',
+  network_vpn_users: 'networkVpnUsers',
+  network_dhcp: 'networkDhcp',
 };
 /** Every key the `entities:` block accepts: both spellings. */
 export const ENTITY_KEYS = [...Object.keys(ENTITY_ALIAS), ...Object.keys(DEFAULT_ENTITIES)];

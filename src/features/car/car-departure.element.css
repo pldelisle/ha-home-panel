@@ -1,74 +1,136 @@
 /*
- * <hp-car-departure>'s own rules: the row on the tab (one button that opens the editor, with the chevron that says it opens), and the editor's time field, cabin menu and
- * checkmarks. The row is a list row of the card the detail sheet wraps it in (car-pane.element.css); the editor is dialog.css.
+ * <hp-car-departure>'s own rules: the list (the switch for all departure times, a row for each time with the car's tone as a mark at its start, as Ford's app draws it, and the Add row) and the
+ * editor's time wheel, day chips, temperature field and Delete. The list and the editor's sheet are dialog.css's `.list`, `.lrow`, `.gl` and `.foot`.
  */
 :host {
   display: block;
   min-width: 0;
 }
-.open {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
+.lrow.time,
+.lrow.add {
   min-height: 60px;
-  padding: 6px 12px 6px 14px;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
 }
-/* a press dips the row like every press of the panel (`--press-scale-cell`, 0.97; none under Reduce Motion, where the token is 1) */
-@media (prefers-reduced-motion: no-preference) {
-  .open {
-    transition: transform var(--motion-press-ms) var(--motion-standard);
-  }
-}
-.open:active {
-  transform: scale(var(--press-scale-cell));
-}
-.open svg {
-  flex: none;
-  color: var(--fg2);
-}
-.tx {
+.lrow .tx {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
 }
-.tx b {
+.lrow .tx b {
   font-weight: 600;
+  font-size: calc(17px * var(--tx));
 }
-.tx small {
-  font-size: calc(12.5px * var(--tx));
+.lrow .tx small {
+  font-size: calc(13px * var(--tx));
   color: var(--fg2);
+}
+/* the car's tone down the start of each time, as Ford's list marks one */
+.mark {
+  align-self: stretch;
+  flex: none;
+  width: 3px;
+  margin: 2px 0;
+  border-radius: var(--shape-pill);
+  background: var(--c-ev);
 }
 .chev {
   display: grid;
   place-items: center;
-}
-.open .chev svg {
   color: var(--fg3);
 }
-.open:focus-visible {
-  outline: var(--focus-width) solid var(--focus-color);
-  outline-offset: var(--focus-offset);
-  border-radius: var(--shape-segment);
+.chev.down svg {
+  transform: rotate(90deg);
 }
-/* the time and cabin rows: the value is text the house formats, and the native field (transparent) fills the whole row, so a tap anywhere on it opens the picker or the menu (44 pt at least, HIG Buttons) */
-.pick {
+.plus {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--c-ev);
+}
+.empty {
+  color: var(--fg2);
+}
+/* a press dips a row like every press of the panel (`--press-scale-cell`, 0.97; none under Reduce Motion, where the token is 1) */
+@media (prefers-reduced-motion: no-preference) {
+  .lrow.time,
+  .lrow.add,
+  .day {
+    transition:
+      transform var(--motion-press-ms) var(--motion-standard),
+      background-color var(--motion-fade-ms) var(--motion-fade);
+  }
+}
+.lrow.time:active,
+.lrow.add:active,
+.day:active {
+  transform: scale(var(--press-scale-cell));
+}
+hp-time-wheel {
+  margin: 4px 0 8px;
+}
+/* the days as seven chips in a row: a chosen day is filled with the text colour and its letters turn to the card's, so it is told by its fill and weight, not by a hue alone */
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0 4px;
+}
+.day {
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--shape-control);
+  background: var(--ctl-bg);
+  box-shadow: var(--ctl-edge);
+  font: inherit;
+  font-weight: 500;
+  font-size: calc(15px * var(--tx));
+  color: var(--fg);
+  cursor: pointer;
+}
+.day[aria-pressed='true'] {
+  background: var(--fg);
+  color: var(--bg, var(--card));
+  font-weight: 700;
+  box-shadow: none;
+}
+/* the chip shows two letters and a screen reader hears the day's name (the name holds no aria-label, so the letters a person sees are not a second name) */
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.day {
   position: relative;
 }
-.pick .shown {
-  padding: 6px 10px;
-  border-radius: var(--shape-icon);
-  background: var(--card);
-  font-weight: 600;
+.day:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
 }
-.dtime,
+/* the temperature: a field with its label above its value, and the native menu (transparent) over the whole row, so a tap anywhere opens it (44 pt at least, HIG Buttons) */
+.pick {
+  position: relative;
+  min-height: 60px;
+}
+.ftx {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.ftx small {
+  font-size: calc(12px * var(--tx));
+  color: var(--fg2);
+}
+.ftx b {
+  font-weight: 600;
+  font-size: calc(17px * var(--tx));
+}
 .cabin {
   position: absolute;
   inset: 0;
@@ -87,18 +149,15 @@
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: -2px;
 }
-/* departures are off: the rows are dimmed and do not answer */
-.lrow[aria-disabled='true'],
-.pick:has(:disabled) {
+.del {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+}
+.del button {
+  min-width: 160px;
+}
+.del button:disabled {
   opacity: 0.4;
-}
-.dtime:disabled,
-.cabin:disabled {
   cursor: default;
-}
-.chk {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  color: var(--fg);
 }

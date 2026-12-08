@@ -1,4 +1,4 @@
-// The default layout of a room's dashboard (spec 44, Dashboards 13, "A room"): the room's lights as a group tile (`l`), its media (`w`), its thermostat (`w`), its blinds and other devices (`s`), its Scenes row, its sensors (`s`) and its temperature chart (`w`),
+// The default layout of a room's dashboard (spec 44, Dashboards 13, "A room"): the room's lights as a group tile (`l`), its media (`w`), its thermostat (`w`) and its temperature chart (`w`), its blinds and other devices (`s`), its Scenes row and its sensors (`s`),
 // in that order, whichever subject lists them, and only those the room has, with no hole. The registry is the panel's own and the houses are the test house and literal ones; every size is what the kinds allow.
 import {describe, expect, test} from 'vitest';
 import type {LayoutClass} from '../../../src/core/layout.ts';
@@ -22,7 +22,7 @@ const keys = (env: FeatureEnv, area: string, cls: LayoutClass = 'tablet') =>
   roomDefaults(env, area, cls).map(item => `${item.key} ${item.size}`);
 
 describe('the default layout of a room', () => {
-  test('a full room: lights, media, thermostat, devices, scenes, sensors and chart, then the blocks of the subjects with no items', () => {
+  test('a full room: lights, media, thermostat and chart, devices, scenes and sensors, then the blocks of the subjects with no items', () => {
     // the test house's living room, with a scene and a sensor pinned to it
     const hass = houseOf(
       [
@@ -59,10 +59,10 @@ describe('the default layout of a room', () => {
       'light:den l',
       'speaker:media_player.den_pod l',
       'thermostat:den w',
+      'climate:room-chart:den w',
       'device:cover.den_blind s',
       'scenes.room:den row',
       'sensor:sensor.den_noise s',
-      'climate:room-chart:den w',
     ]);
   });
 
@@ -72,11 +72,11 @@ describe('the default layout of a room', () => {
       'speaker:media_player.living_room_speaker l',
       'media:tv w',
       'thermostat:living_room w',
+      'climate:room-chart:living_room w',
       'device:cover.living_room_blind s',
       'device:switch.reading_lamp_plug s',
       'device:input_boolean.guest_mode s',
       'scenes.room:living_room row',
-      'climate:room-chart:living_room w',
       'card:part.cams row',
     ]);
   });

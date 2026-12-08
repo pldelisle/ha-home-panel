@@ -8,11 +8,13 @@ import {power, temperatureFigure, type Formatters} from '../../core/i18n/format.
 import type {Translate} from '../../core/i18n/messages.ts';
 import {roomName, type RoomNameDeps} from '../../core/i18n/room-name.ts';
 import type {HeatPumpInputs} from '../../providers/heat-pump.ts';
+import type {TileMark} from '../../ui/device-tile-view.ts';
 import type {IconName} from '../../ui/icons.ts';
 import {bareReading, type Reading} from '../../ui/reading.ts';
 import {OFF_AT_OR_BELOW, onCoolingSide, type RoomPower} from '../../providers/power.ts';
 import {settingWord} from './setting-words.ts';
 import type {ClimateInputs} from './inputs.ts';
+import {climateMarks, type MarkId} from './marks.ts';
 import type {RoomNote} from './notes.ts';
 
 /** The heat pump's actions, and the modes that stand in for a missing action, that the catalog words, by what Home Assistant says; any other is shown as it says it. */
@@ -71,6 +73,10 @@ export interface ClimateItem extends Pick<Reading, 'value' | 'missing'> {
   askEntity?: string;
   /** Yesterday's anomaly note of a room (spec 37), "1.8° colder than usual yesterday."; absent on a usual day, and for the house and the heat pump. */
   note?: string;
+  /** A room's marks on Climate's page (spec 48): Warmest, Coolest, Most humid, Driest, and a low battery in the warning ink; absent where nothing asks for them, or none applies. */
+  marks?: readonly TileMark[];
+  /** A room's humidity under its figure ("38%"); absent where nothing asks for it, and without a humidity. */
+  line?: string;
 }
 
 /** The words, the figures and the names an item is written with. */
@@ -78,6 +84,8 @@ export interface ClimateItemsDeps extends RoomNameDeps {
   fmt: Formatters;
   /** The rooms' anomaly notes by the room's key (`ClimateNotes`); none before they load, or where nothing asks them. */
   notes?: ReadonlyMap<string, RoomNote>;
+  /** Climate's page (spec 48): the rooms' marks and their humidity line. */
+  marks?: true;
 }
 
 /** A room's anomaly note as the household reads it: the degrees to a decimal, colder or warmer. */
@@ -154,9 +162,25 @@ function heatPumpTarget(heatPump: HeatPumpInputs, t: Translate): ClimateTarget |
   };
 }
 
+const MARK_WORDS: Record<MarkId, MessageKey> = {
+  battery: 'climate.mark.battery',
+  warmest: 'climate.warmest',
+  coolest: 'climate.coolest',
+  humid: 'climate.mark.humid',
+  dry: 'climate.mark.dry',
+};
+
+/** A room's humidity as the tile's small line: "38%"; none without a humidity. */
+function airLine(humidity: number | null, {t, fmt}: ClimateItemsDeps) {
+  if (humidity === null) return undefined;
+  return t('climate.percent', {n: fmt.integer(Math.round(humidity))});
+}
+
 /** The items in list order: the whole house, each room, then the heat pump when the house has one. */
-export function climateItems({rooms, heatPump, heatPumpOn}: ClimateInputs, deps: ClimateItemsDeps): ClimateItem[] {
+export function climateItems(inputs: ClimateInputs, deps: ClimateItemsDeps): ClimateItem[] {
+  const {rooms, heatPump, heatPumpOn, readings} = inputs;
   const {t, fmt} = deps;
+  const marks = deps.marks ? climateMarks(inputs) : undefined;
   const average = averageTemperature(rooms);
   const heating = heatingCount(rooms);
   const items: ClimateItem[] = [
@@ -171,6 +195,12 @@ export function climateItems({rooms, heatPump, heatPumpOn}: ClimateInputs, deps:
     },
     ...rooms.map((room): ClimateItem => {
       const note = deps.notes?.get(room.key);
+      const reading = readings.get(room.key);
+      const words = (marks?.get(room.key) ?? []).map((mark): TileMark => ({
+        text: t(MARK_WORDS[mark], mark === 'battery' ? {n: fmt.integer(Math.round(reading!.battery!))} : undefined),
+        ...(mark === 'battery' ? {tone: 'warn' as const} : {}),
+      }));
+      const line = marks ? airLine(reading?.humidity ?? null, deps) : undefined;
       return {
         id: room.key,
         icon: room.icon,
@@ -185,6 +215,8 @@ export function climateItems({rooms, heatPump, heatPumpOn}: ClimateInputs, deps:
         target: roomTarget(room),
         askEntity: room.temp,
         ...(note ? {note: roomNoteText(note, deps)} : {}),
+        ...(words.length ? {marks: words} : {}),
+        ...(line === undefined ? {} : {line}),
       };
     }),
   ];

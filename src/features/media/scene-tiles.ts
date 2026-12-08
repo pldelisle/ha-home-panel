@@ -1,20 +1,25 @@
 // <hp-scene-tiles>: the Home tab's scenes row, one tile per scene and per mode, which the Home pane composes (#268).
 // Pattern: humble object (Meszaros) over `sceneTiles`, run in `willUpdate` with the panel's held values (ADR 0023); a tap holds what
 // it asks for and runs `runScene` or `setMode` through its `CommandRunner`; the row says `hp-empty` when it has nothing to show.
-// A store controller on `mediaIds` (ADR 0012), and a redraw each minute while connected, so a "Last 5 min ago" line keeps time.
+// A store controller on `mediaIds` (ADR 0012), and a redraw each minute while connected, so a "Last 5 min ago" line keeps time. It reads the recorder, through the panel's cache (`SceneLooks`, ADR 0028), for each scene's look: a dot per light, as the light was when the scene last ran (spec 51); it sends nothing new.
 // Given `scene`, it is the tile of that one scene and nothing else (an item of an arrangeable page, spec 40: a square cell, the icon over the name), and it does not say `hp-empty`. Given `area`, it is the row of the scenes of that room (spec 44).
 // Must not: read an entity itself (`sceneTiles` does), hold a string the household reads, or tell its container more than `hp-empty`.
-import {LitElement, html, unsafeCSS} from 'lit';
+import {ContextConsumer} from '@lit/context';
+import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {classMap} from 'lit/directives/class-map.js';
 import {ifDefined} from 'lit/directives/if-defined.js';
 import {repeat} from 'lit/directives/repeat.js';
+import type {StatisticsCache} from '../../core/statistics-cache.ts';
 import type {Overlay} from '../../ui/overlay-store.ts';
 import {K, SCENE_RAN_MS, runScene, setMode} from './commands.ts';
 import {mediaIds} from './ids.ts';
+import {sceneLights} from './scene-look.ts';
+import {SceneLooks} from './scene-look-loader.ts';
 import {sceneTiles, type SceneTileView} from './scenes.ts';
 import tilesOwn from './scene-tiles.element.css?inline';
 import {areaOf, registriesOf} from '../../core/registry.ts';
 import {CommandRunner} from '../../ui/commands.ts';
+import {statisticsCacheContext} from '../../ui/contexts.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {OptimisticController} from '../../ui/controllers/optimistic.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
@@ -43,6 +48,8 @@ export class SceneTiles extends LitElement {
     overlay: this.optimistic,
     t: () => this.storeController.store.t,
   });
+  private cache: StatisticsCache | undefined;
+  private readonly looks: SceneLooks;
   private tiles: SceneTileView[] = [];
   /** What the row last told its container; undefined until the first draw, which always tells it. */
   private empty: boolean | undefined;
@@ -54,6 +61,27 @@ export class SceneTiles extends LitElement {
     this.area = '';
     // `compact` and `glass` come from the shell as host attributes the tiles' rules test
     new AppearanceConsumer(this);
+    // the panel's one cache is the shell's (ADR 0028); the consumer is made before the controller, so the cache is there when the controller's first update asks
+    new ContextConsumer(this, {
+      context: statisticsCacheContext,
+      subscribe: false,
+      callback: cache => {
+        this.cache = cache;
+      },
+    });
+    this.looks = new SceneLooks(this, () => {
+      const {hass, generation} = this.storeController.store;
+      if (!hass) return null;
+      const scenes = this.tiles
+        .filter(tile => tile.kind === 'scene')
+        .map(tile => ({
+          id: tile.id,
+          at: Date.parse(hass.states[tile.id]?.state),
+          lights: sceneLights(hass.states, tile.id),
+        }))
+        .filter(ask => !isNaN(ask.at));
+      return {cache: this.cache, store: {generation}, scenes};
+    });
   }
 
   override connectedCallback(): void {
@@ -71,7 +99,13 @@ export class SceneTiles extends LitElement {
     this.toggleAttribute('single', this.scene !== '');
     const {hass, config, t, fmt, names} = this.storeController.store;
     if (!hass) return;
-    const tiles = sceneTiles(hass.states, registriesOf(hass), config, this.overlay, {t, fmt, names, now: Date.now()});
+    const tiles = sceneTiles(hass.states, registriesOf(hass), config, this.overlay, {
+      t,
+      fmt,
+      names,
+      now: Date.now(),
+      looks: this.looks.looks(),
+    });
     const registries = registriesOf(hass);
     this.tiles = this.scene
       ? tiles.filter(tile => tile.kind === 'scene' && tile.id === this.scene)
@@ -87,13 +121,21 @@ export class SceneTiles extends LitElement {
       tile =>
         html`<button
           type="button"
-          class=${classMap({scenetile: true, [tile.kind]: true, active: tile.active})}
+          class=${classMap({scenetile: true, [tile.kind]: true, active: tile.active, last: tile.last})}
           data-id=${tile.id}
           aria-pressed=${ifDefined(tile.pressed)}
           ?disabled=${tile.disabled}
           @click=${this.onTap}
         >
-          <span class="pic">${ico(tile.icon, 22)}</span><b>${tile.name}</b><small>${tile.subLine}</small>
+          <span class="pic">${ico(tile.icon, 22)}</span><b>${tile.name}</b><small>${tile.subLine}</small>${
+            tile.swatches.length
+              ? html`<span class="look" aria-hidden="true"
+                  >${tile.swatches.map(
+                    s => html`<i class=${s.on ? 'on' : 'off'} style="--sw:${s.color};--lv:${s.level}"></i>`,
+                  )}</span
+                >`
+              : nothing
+          }
         </button>`,
     );
   }
