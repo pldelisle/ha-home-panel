@@ -1,6 +1,6 @@
 # Spec 53: A player and a remote. A tap on a speaker opens a music player, a tap on the television opens a remote; neither shows history
 
-Parent: the owner's request of 2026-12-08 ("When I click on a device that plays music, I want a player. I don't care about the history of the player. I only want the controls. Same for TV"). Issue: see the pull request that commits this file.
+Parent: the owner's request of 2026-12-08 ("When I click on a device that plays music, I want a player. I don't care about the history of the player. I only want the controls. Same for TV"). Issue: #1089.
 Depends on: nothing open. Builds on the Media sheet (`<hp-media-pane>`, spec 44 and ADR 0021), the TV sources (ADR 0025), the kit's slider (spec 43, Controls 3) and the popover menu (`popover-menu.ts`).
 Blocks: nothing.
 Ships as: one pull request for the whole spec. ADR: none; the sheet keeps its id (`media.controls`), its owner and its request, and only its body changes.
