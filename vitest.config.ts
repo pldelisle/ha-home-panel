@@ -35,7 +35,7 @@ export default defineConfig({
         'src/ui/{ranges,seg-keys,entity-picker-keys,picker-options,steps,thin-axis,toast-schedule,tile-slide,device-tile-view,object-keys,detent,haptics,ask-about-view}.ts', // the kit's pure files; its elements are proven by the harness
         'src/ui/commands.ts', // the command layer: the runner, the store and its controller are tested with fakes (ADR 0023)
         'src/ui/overlay-store.ts',
-        'src/ui/controllers/{optimistic,armed,windowed-history,system-data,ask-about-press}.ts',
+        'src/ui/controllers/{optimistic,armed,windowed-history,system-data,ask-about-press,frame-resize}.ts',
         'src/ui/styles/host.ts',
         'src/ui/styles/glass-properties.ts',
         'src/shell/features.ts',
@@ -118,6 +118,7 @@ export default defineConfig({
         'src/ui/controllers/windowed-history.ts': {statements: 100},
         'src/ui/controllers/system-data.ts': {statements: 100},
         'src/ui/controllers/ask-about-press.ts': {statements: 100, branches: 100},
+        'src/ui/controllers/frame-resize.ts': {statements: 100},
         'src/ui/styles/host.ts': {statements: 100},
         'src/ui/styles/glass-properties.ts': {statements: 100},
         'src/shell/drift.ts': {statements: 100},

@@ -388,11 +388,14 @@ test.describe('the dock on the side, with names', () => {
   test('the edit bar is centred in the room beside the column', async ({house}) => {
     tabletOnly();
     await edit(house);
-    const bar = await box(house, '.editbar');
-    const p = await box(house, '#rail');
     const size = house.page.viewportSize()!;
-    expect(bar.left).toBeGreaterThan(p.right);
-    expect(Math.abs((bar.left + bar.right) / 2 - (p.right + 24 + size.width) / 2)).toBeLessThanOrEqual(2);
+    // the column's width reaches the bar in the next frame (`--dock-w`, #988)
+    await expect(async () => {
+      const bar = await box(house, '.editbar');
+      const p = await box(house, '#rail');
+      expect(bar.left).toBeGreaterThan(p.right);
+      expect(Math.abs((bar.left + bar.right) / 2 - (p.right + 24 + size.width) / 2)).toBeLessThanOrEqual(2);
+    }).toPass();
   });
 });
 
@@ -501,10 +504,13 @@ test.describe('beside Home Assistant’s sidebar', () => {
         await edit(house);
         const p = await box(house, '#rail');
         expect(p.left).toBe(276);
-        const bar = await box(house, '.editbar');
         const width = house.page.viewportSize()!.width;
-        expect(bar.left).toBeGreaterThan(p.right);
-        expect(Math.abs((bar.left + bar.right) / 2 - (p.right + 24 + width) / 2)).toBeLessThanOrEqual(2);
+        // the column's width and the panel's left edge reach the bar in the next frame (`--dock-w`, `--panel-left`, #988)
+        await expect(async () => {
+          const bar = await box(house, '.editbar');
+          expect(bar.left).toBeGreaterThan(p.right);
+          expect(Math.abs((bar.left + bar.right) / 2 - (p.right + 24 + width) / 2)).toBeLessThanOrEqual(2);
+        }).toPass();
       });
 
       test('a toast is centred in the same room and never covers the column', async ({house}) => {

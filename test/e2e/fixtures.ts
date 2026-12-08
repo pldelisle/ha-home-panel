@@ -397,18 +397,19 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House; quarantine:
           },
         );
     });
-    // WebKit raises this one message on most screens: ignored there, and only there, until #988 is fixed (the owner's decision, 2026-12-06).
-    // Exactly this text: any other page error, in either engine, still fails the test.
-    const ignored = (text: string) =>
-      browserName === 'webkit' && text === 'ResizeObserver loop completed with undelivered notifications.';
-    page.on('pageerror', e => {
-      if (!ignored(e.message)) errors.push(e.message);
-    });
+    page.on('pageerror', e => errors.push(e.message));
+    // WebKit reports a ResizeObserver loop as a page error; Chromium raises the same event on the window and Playwright does not report it, so it is made an error here (#988)
+    if (browserName === 'chromium')
+      await page.addInitScript(() => {
+        window.addEventListener('error', e => {
+          if (/^ResizeObserver loop/.test(e.message)) console.error(e.message);
+        });
+      });
     page.on('console', m => {
       const t = m.text();
       if (t.startsWith('SERVICE ')) calls.push(t.slice(8));
       else if (t.startsWith('WS ')) ws.push(JSON.parse(t.slice(3)) as House['ws'][number]);
-      else if (m.type() === 'error' && !/Failed to load resource/.test(t) && !ignored(t)) errors.push(t);
+      else if (m.type() === 'error' && !/Failed to load resource/.test(t)) errors.push(t);
     });
     // counts mutations per shadow root: attachShadow is wrapped before the panel defines its elements, as tabs.spec.ts's observer is
     await page.addInitScript(() => {
