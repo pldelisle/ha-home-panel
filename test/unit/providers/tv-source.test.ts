@@ -7,7 +7,7 @@ import {fullHouse, houseOf, readingOf, recorded, type Player} from '../features/
 import {TV_SOURCES, findTv} from '../../../src/features/media/inputs.ts';
 import {SAMSUNG_APPS, SAMSUNG_KEYS, samsungTvSource} from '../../../src/providers/samsung-tv.ts';
 import {tvEntitySource} from '../../../src/providers/tv-entity.ts';
-import type {TvSource} from '../../../src/providers/tv-source.ts';
+import {remoteOf, type TvSource} from '../../../src/providers/tv-source.ts';
 
 type House = ReturnType<typeof houseOf>;
 const tvOf = (house: House, sources?: readonly TvSource[]) => {
@@ -236,5 +236,28 @@ describe('the state, the input and the volume', () => {
     expect(playback('playing')).toBe('playing');
     expect(playback('on')).toBe('unknown');
     expect(playback('idle')).toBe('unknown');
+  });
+});
+
+describe("the set's remote (spec 53)", () => {
+  test('the remote on the same device, else the one named like the player, else none; a hidden one is never it', () => {
+    const states = {
+      'media_player.den_tv': entity('media_player.den_tv', 'on'),
+      'remote.box': entity('remote.box', 'on'),
+      'remote.den_tv': entity('remote.den_tv', 'on'),
+      'remote.hidden': entity('remote.hidden', 'on'),
+    };
+    const onDevice = {
+      entities: {
+        'media_player.den_tv': {entity_id: 'media_player.den_tv', device_id: 'd1'},
+        'remote.box': {entity_id: 'remote.box', device_id: 'd1'},
+      },
+    };
+    expect(remoteOf('media_player.den_tv', states, onDevice)).toBe('remote.box');
+    // no remote on its device: the one whose object id is the player's
+    expect(remoteOf('media_player.den_tv', states, {entities: {}})).toBe('remote.den_tv');
+    expect(remoteOf('media_player.other', {'remote.hidden': states['remote.hidden']}, {})).toBeNull();
+    const hidden = {entities: {'remote.den_tv': {entity_id: 'remote.den_tv', hidden: true}}};
+    expect(remoteOf('media_player.den_tv', {'remote.den_tv': states['remote.den_tv']}, hidden)).toBeNull();
   });
 });
