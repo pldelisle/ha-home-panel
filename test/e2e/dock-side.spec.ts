@@ -38,6 +38,29 @@ const topAt = (house: House, x: number, y: number) =>
     },
     [x, y] as const,
   );
+/**
+ * Waits until the shell has measured the column. Edit mode gives each named row its badge, so the column grows (188 to 200 px); the shell reads its width (a ResizeObserver) into `--dock-w`, which the edit bar and
+ * the page keep clear of, so the bar is first drawn 6 px off its place and moves when the observation arrives, a frame later. WebKit on a loaded runner is read in between, and some runs stayed there. The wait
+ * asks for a frame at each poll, and ends when the measure is the width the column has.
+ */
+const columnMeasured = (house: House) =>
+  expect
+    .poll(
+      () =>
+        house.root().evaluate(
+          host =>
+            new Promise<string>(resolve =>
+              requestAnimationFrame(() => {
+                const root = host.shadowRoot!;
+                const width = Math.ceil(root.querySelector('#rail')!.getBoundingClientRect().width);
+                const measured = root.querySelector<HTMLElement>('#app')!.style.getPropertyValue('--dock-w');
+                resolve(`${measured} for a column of ${width}px`);
+              }),
+            ),
+        ),
+      {message: 'the shell has measured the column'},
+    )
+    .toMatch(/^(\d+)px for a column of \1px$/);
 const edit = async (house: House) => {
   await house.root().locator('#gear').click();
   await house.root().locator('[data-edit]').click();
@@ -388,6 +411,7 @@ test.describe('the dock on the side, with names', () => {
   test('the edit bar is centred in the room beside the column', async ({house}) => {
     tabletOnly();
     await edit(house);
+    await columnMeasured(house);
     const size = house.page.viewportSize()!;
     // the column's width reaches the bar in the next frame (`--dock-w`, #988)
     await expect(async () => {
@@ -502,6 +526,8 @@ test.describe('beside Home Assistant’s sidebar', () => {
         tabletOnly();
         await offset(house, 256);
         await edit(house);
+        // the icons' column has one width; the named one is measured
+        if (dock === 'side-labels') await columnMeasured(house);
         const p = await box(house, '#rail');
         expect(p.left).toBe(276);
         const width = house.page.viewportSize()!.width;

@@ -619,6 +619,20 @@ export async function panelSettled(house: House) {
   );
 }
 
+/**
+ * Navigates the page the fixture opened to the harness's kit page (`?kit=<name>`, kit.mjs) over the bare house, keeping its language and admin flag.
+ * It first waits for the network to be quiet: the fixture's page has fired `load` while its modules and lazy chunks are still arriving, and a navigation
+ * made in the middle of that sometimes never finished in Playwright's WebKit (its requests for the new page's modules stayed pending): the `goto` waited
+ * out its 30 seconds in 2 or 3 tests of a hundred in the kit specs, and in none of 810 once it waits. A person does not leave a page that is still opening.
+ */
+export async function gotoKit(house: House, kit: string): Promise<void> {
+  await house.page.waitForLoadState('networkidle');
+  const url = new URL(house.page.url());
+  url.searchParams.set('house', 'bare');
+  url.searchParams.set('kit', kit);
+  await house.page.goto(url.pathname + url.search);
+}
+
 // skip a test (or a describe's tests, as a beforeEach) on the wrong project, for checks about one layout
 export const tabletOnly = () => test.skip(test.info().project.name.startsWith('phone'), 'tablet layout');
 export const phoneOnly = () => test.skip(!test.info().project.name.startsWith('phone'), 'phone layout');
