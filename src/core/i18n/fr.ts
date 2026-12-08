@@ -1229,6 +1229,15 @@ export const fr: Record<MessageKey, string> = {
   'energy.glance.water': "{state} · {kwh} kWh aujourd'hui",
   'energy.water.heating': 'Chauffe · {power}',
   'energy.water.idle': 'Au repos · {power}',
+  'energy.water.off': 'Éteint',
+  'energy.water.switchOn': 'Allumé. Le réservoir garde l’eau chaude.',
+  'energy.water.switchOff': 'Éteint. L’eau refroidit jusqu’à ce que vous le rallumiez.',
+  'energy.water.switchUnavailable': 'Ne répond pas',
+  'energy.water.switchLabel': 'Alimentation du chauffe-eau',
+  'energy.water.offAsk': 'Éteindre le chauffe-eau\u00a0?',
+  'energy.water.offAskLine': 'L’eau reste chaude un moment, puis refroidit jusqu’à ce que vous le rallumiez.',
+  'energy.water.offConfirm': 'Éteindre',
+  'energy.water.offCancel': 'Annuler',
   'energy.water.temperature': 'Température de l’eau',
   'energy.water.power': 'Puissance de chauffe',
   'energy.water.last24':
@@ -2598,6 +2607,10 @@ export const fr: Record<MessageKey, string> = {
   'devices.waterHeater.state': '{n, number, ::.#}° · {mode}',
   'devices.waterHeater.degrees': '{n, number, ::.#}°',
   'devices.waterHeater.hint': 'Ouvre les commandes',
+  'devices.waterHeater.off': 'Éteint',
+  'devices.waterHeater.on': 'Allumé',
+  'devices.waterHeater.heating': 'Chauffe',
+  'devices.waterHeater.idle': 'Au repos',
   'devices.waterHeater.target': 'Consigne',
   'devices.waterHeater.modeLabel': 'Mode',
   'devices.waterHeater.away': 'Mode absence',
@@ -3201,6 +3214,9 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.entities.water_heater_energy.label': 'Énergie du chauffe-eau',
   'houseSettings.entities.water_heater_energy.help':
     "L'énergie du chauffe-eau. Sans valeur, ce qui en a besoin reste masqué.",
+  'houseSettings.entities.water_heater_switch.label': 'Interrupteur du chauffe-eau',
+  'houseSettings.entities.water_heater_switch.help':
+    'L’interrupteur qui allume et éteint le chauffe-eau. Laissé vide, le seul interrupteur de l’appareil de son capteur de puissance est utilisé.',
   'houseSettings.entities.ev_charger_power.label': 'Puissance de la borne',
   'houseSettings.entities.ev_charger_power.help':
     'La puissance de la borne de recharge. Sans valeur, ce qui en a besoin reste masqué.',

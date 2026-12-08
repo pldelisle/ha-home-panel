@@ -3,8 +3,9 @@
 // The page itself is the shell's: a header bar and the page grid of `<hp-energy-item>`s; a tile or a card asks for a sheet, which this element, drawn after the grid by the descriptor's `dashboard.sheets`, answers (ADR 0021). It keeps the selection the load's sheet
 // was asked for; the range is the page's one (`SharedRange`), which the chart card's chips choose and the sheets' own tabs choose too.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over a view model: `energyModel` runs in `willUpdate` and the template places what it returns; a store controller on `energyIds` (ADR 0012), paused while no sheet is open, and `EnergyHistory`, which loads
-// the history while a sheet is on screen (ADR 0028). A sheet exists only while open, so a closed sheet holds no chart. The sheets open over any tab: Home's Energy and Water heater tiles ask for the detail and the water heater's card.
-// Must not: draw the page or a tile (the shell and `<hp-energy-item>` do), read an entity itself (`readEnergy` does), hold a string the household reads, call the API (the history controller asks the cache), or open a sheet (it asks).
+// the history while a sheet is on screen (ADR 0028). A sheet exists only while open, so a closed sheet holds no chart. The water heater's sheet leads with its On and Off when the house has
+// its switch: the device layer's `DeviceAsker` asks before turning it off (no hot water until it is back on), turns it on at once, and holds the asked-for state (ADR 0023), which the model reads. The sheets open over any tab: Home's Energy and Water heater tiles ask for the detail and the water heater's card.
+// Must not: draw the page or a tile (the shell and `<hp-energy-item>` do), read an entity itself (`readEnergy` does), hold a string the household reads, call the API (the history controller asks the cache and the asker sends the switch's command), or open a sheet (it asks).
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues, type TemplateResult} from 'lit';
 import './energy-detail.ts'; // defines <hp-energy-detail>
@@ -36,6 +37,12 @@ import '../../ui/ask-about.ts'; // defines <hp-ask-about>
 import {common} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import type {IconName} from '../../ui/icons.ts';
+import {registriesOf} from '../../core/registry.ts';
+import {DeviceAsker} from '../../devices/ask.ts';
+import {deviceKeys, switchCommands} from '../../providers/device-commands.ts';
+import type {SwitchChangeDetail} from '../../ui/switch.ts';
+import '../../ui/switch-row.ts'; // defines <hp-switch-row>
+import type {EnergyInputs} from './inputs.ts';
 
 /** The cards' sheets: the sheet each opens, the icon and the badge's colour (the legacy card sheet's; the rings' is heating's, their outermost ring's). */
 const SECTIONS = {
@@ -83,6 +90,8 @@ export class EnergyPane extends LitElement {
 
   private readonly storeController = new StoreController(this, {ids: store => energyIds(store)});
   private readonly appearance = new AppearanceConsumer(this);
+  // the water heater's switch: Off asks first, and the asked-for state is held until Home Assistant agrees
+  private readonly asker = new DeviceAsker(this, () => this.storeController.store.t, 'water-heater-switch');
   // after the store controller: it reads the store the controller resolved
   private readonly range = new SharedRange(this, () => this.storeController.store);
   private cache: StatisticsCache | undefined;
@@ -164,7 +173,8 @@ export class EnergyPane extends LitElement {
     const {store} = this.storeController;
     const {hass} = store;
     if (!hass) return;
-    const inputs = readEnergy(hass.states, store.config, store.names);
+    const inputs = this.held(readEnergy(hass.states, store.config, store.names, registriesOf(hass)));
+    this.asker.check(() => inputs.water.switch?.available === true);
     const deps = {now: Date.now(), t: store.t, fmt: store.fmt, names: store.names, language: store.language};
     this.view = energyModel(inputs, this.history.data, {...deps, error: this.history.error, range: this.range.value});
     const load = this.load;
@@ -175,7 +185,31 @@ export class EnergyPane extends LitElement {
   protected override render() {
     const view = this.view;
     if (!view || !this.shown) return nothing;
-    return html`${this.renderDetailSheet(view)}${this.renderSheets(view)}${this.renderLoadSheet()}`;
+    return html`${this.renderDetailSheet(view)}${this.renderSheets(view)}${this.renderLoadSheet()}${this.asker.render()}`;
+  }
+
+  // the water heater's switch as the person last asked for it, while Home Assistant has not reported it yet
+  private held(inputs: EnergyInputs): EnergyInputs {
+    const sw = inputs.water.switch;
+    if (!sw) return inputs;
+    const on = this.asker.overlay(deviceKeys.state(sw.id), sw.on ? 'on' : 'off') === 'on';
+    return on === sw.on ? inputs : {...inputs, water: {...inputs.water, switch: {...sw, on}}};
+  }
+
+  // the switch's row at the head of the water heater's sheet: On runs at once, Off asks first
+  private renderWaterSwitch(view: EnergyViewModel) {
+    const sw = view.water.switch;
+    if (!sw) return nothing;
+    return html`<hp-switch-row
+      class="wswitch"
+      data-control="water-switch"
+      .heading=${sw.heading}
+      .line=${sw.line}
+      .checked=${sw.on}
+      .disabled=${!sw.enabled}
+      .label=${sw.label}
+      @change=${this.onWaterSwitch}
+    ></hp-switch-row>`;
   }
 
   // The history's detail in a sheet: it exists only while open, so a closed sheet holds no chart. The tabs are in the sheet's header, and the chart is its first block.
@@ -254,7 +288,7 @@ export class EnergyPane extends LitElement {
                       .kind=${water.ask.kind}
                     ></hp-ask-about>`
                   : nothing
-              }<hp-water-card .view=${water} .framed=${true}></hp-water-card>`,
+              }${this.renderWaterSwitch(view)}<hp-water-card .view=${water} .framed=${true}></hp-water-card>`,
           )
         : nothing
     }${
@@ -308,6 +342,28 @@ export class EnergyPane extends LitElement {
   }
 
   // arrow fields, so the template hands the same functions at every render
+
+  // the water heater's switch: On at once; Off after the dialog, since the water cools until it is back on
+  private readonly onWaterSwitch = (e: CustomEvent<SwitchChangeDetail>): void => {
+    e.stopPropagation();
+    const sw = this.view?.water.switch;
+    if (!sw) return;
+    const {t} = this.storeController.store;
+    if (e.detail.checked) {
+      this.asker.send(switchCommands.turn(sw.id, true));
+      return;
+    }
+    this.asker.ask(
+      sw.id,
+      {
+        heading: t('energy.water.offAsk'),
+        line: t('energy.water.offAskLine'),
+        confirm: t('energy.water.offConfirm'),
+        cancel: t('energy.water.offCancel'),
+      },
+      () => switchCommands.turn(sw.id, false),
+    );
+  };
 
   // the detail sheet's Close button, its backdrop and its swipe: the host closes it, the pane only says so
   private readonly dismissDetail = (e: Event): void => {

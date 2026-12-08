@@ -152,6 +152,7 @@ const ENTITY_ROWS: Record<GroupId, EntityRow[]> = {
     ['water_heater_power', SENSOR, ['power']],
     ['water_heater_temperature', SENSOR, ['temperature']],
     ['water_heater_energy', SENSOR, ['energy']],
+    ['water_heater_switch', ['switch']],
   ],
   charger: [
     ['ev_charger_power', SENSOR, ['power']],
