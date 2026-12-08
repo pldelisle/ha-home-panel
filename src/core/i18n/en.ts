@@ -451,7 +451,8 @@ export const en = {
   'room.section.devices': 'Devices',
   'room.section.scenes': 'Scenes',
   'room.section.sensors': 'Sensors',
-  'room.section.lightsOn': '{on} of {n} on',
+  // a plural with one form, so the French one (allumée, allumées) has its categories to match
+  'room.section.lightsOn': '{on, plural, one {# of {n} on} other {# of {n} on}}',
   'room.section.lightsOff': 'All off',
   // the tablet's Rooms sheet (src/shell/rooms-sheet.ts), opened by the dock's Rooms entry: the line under its title and its Close button
   'rooms.sub': 'Every room of the house',
