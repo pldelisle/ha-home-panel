@@ -129,6 +129,11 @@ describe('the internet', () => {
       ['backup', 38],
     ]);
     expect(inputs.outages).toEqual([]);
+    // the firmware the UniFi integration lists: the test house has one waiting on the gateway and the switch up to date
+    expect(inputs.updates.map(u => [u.id, u.available])).toEqual([
+      ['update.gateway_firmware', true],
+      ['update.switch_firmware', false],
+    ]);
   });
 
   test('a house with neither the bridge nor UniFi gives nothing, and the outages are what the history derived', () => {
@@ -136,12 +141,13 @@ describe('the internet', () => {
     const inputs = read(houseOf([], []), {}, {outages});
     expect(inputs.health).toBeNull();
     expect(inputs.latency).toEqual([]);
+    expect(inputs.updates).toEqual([]);
     expect(inputs.outages).toBe(outages);
   });
 });
 
 describe('stackIds', () => {
-  test('follow what the internet’s state reads: the bridge’s Internet sensors and the line latency, not the speed or the plan', () => {
+  test('follow what the internet’s state reads: the bridge’s Internet sensors and the line latency; the speed and the plan are the speed card’s, the firmware the filler’s', () => {
     const ids = stackIds(storeOf(fullHouse, FULL_CFG));
     for (const id of [
       'sensor.home_health_internet',
@@ -155,8 +161,19 @@ describe('stackIds', () => {
     ])
       expect(ids).toContain(id);
     expect(ids).toEqual(expect.arrayContaining(['sensor.gateway_wan_cloudflare', 'sensor.gateway_wan2_cloudflare']));
-    for (const id of ['sensor.network_download', 'sensor.network_speedtest_download', 'sensor.network_plan_download'])
-      expect(ids).not.toContain(id);
+    for (const id of [
+      'sensor.network_speedtest_download',
+      'sensor.network_speedtest_upload',
+      'sensor.network_speedtest_ping',
+      'sensor.network_speedtest_at',
+      'sensor.network_plan_download',
+      'sensor.network_plan_upload',
+      'update.gateway_firmware',
+      'update.switch_firmware',
+    ])
+      expect(ids).toContain(id);
+    // the line's speed now and the drops are the Network page's alone
+    for (const id of ['sensor.network_download', 'sensor.network_drops_month']) expect(ids).not.toContain(id);
     // another scope of the bridge is the header's and the Network page's, not the stack's
     expect(ids).not.toContain('sensor.home_health_dns');
   });

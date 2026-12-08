@@ -564,6 +564,10 @@ describe.each([
       'stack.internetBack',
       'stack.backAfter',
       'stack.sinceAt',
+      // and Home health 5's two cards (the speed below the plan, the evening's waiting updates)
+      'stack.speedBelowPlan',
+      'stack.speedOfPlan',
+      'stack.firmwareWaiting',
       ...Object.keys(en).filter(key => key.startsWith('stack.upkeep.')),
     ],
   ],

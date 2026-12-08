@@ -3,6 +3,10 @@ dist/
 test-results/
 playwright-report/
 webkit-results.json
+# the webkit job's tabs matrix run (visual-webkit) writes its own, beside the behaviour run's
+test-results-visual-webkit/
+playwright-report-visual-webkit/
+visual-webkit-results.json
 .DS_Store
 .claude/
 graphify-out/

@@ -6,6 +6,8 @@ import {
   unifiDeviceStateIds,
   unifiIds,
   unifiNetwork,
+  unifiUpdateIds,
+  unifiUpdates,
   wanLatency,
   wanLatencyIds,
 } from '../../../src/providers/unifi-network.ts';
@@ -471,6 +473,19 @@ describe('Wi-Fi networks, wired clients, trackers and firmware', () => {
       {id: 'update.ap_firmware', device: 'ap', available: false, installing: false},
       {id: 'update.loose_firmware', device: '', available: false, installing: false},
     ]);
+  });
+
+  test('the firmware alone: the same rows, and the ids a reader of them follows', () => {
+    const {states, registries} = readingOf(house);
+    expect(unifiUpdates(states, registries)).toEqual(read(house)?.updates);
+    expect(unifiUpdateIds(registries)).toEqual([
+      'update.hub_firmware',
+      'update.switch_firmware',
+      'update.ap_firmware',
+      'update.loose_firmware',
+    ]);
+    expect(unifiUpdates({}, {entities: {}})).toEqual([]);
+    expect(unifiUpdateIds({entities: {}})).toEqual([]);
   });
 
   test('the equipment’s own trackers are not clients', () => {

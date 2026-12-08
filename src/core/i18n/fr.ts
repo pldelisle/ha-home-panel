@@ -2218,6 +2218,10 @@ export const fr: Record<MessageKey, string> = {
   'stack.onBackupLine': 'Sur la ligne de secours',
   'stack.internetBack': 'Internet rétabli',
   'stack.backAfter': 'après {d}',
+  'stack.speedBelowPlan': 'Vitesse sous le forfait',
+  'stack.speedOfPlan': 'sur {plan}\u00a0Mb/s',
+  'stack.firmwareWaiting':
+    '{n, plural, one {# mise à jour réseau en attente} other {# mises à jour réseau en attente}}',
   'stack.lights.unit': '{n, plural, one {light} other {lights}}',
   'stack.lights.foot': 'Elles ne répondent plus à Home Assistant',
   'stack.warning.many': '{n} avertissements en vigueur',
