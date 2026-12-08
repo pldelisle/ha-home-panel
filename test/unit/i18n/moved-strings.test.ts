@@ -435,6 +435,14 @@ describe.each([
     ['src/features/climate/'],
     [],
     [
+      // the rooms as one list (the person's list view): written for the panel, never in the layer
+      'climate.rooms.cooling',
+      'climate.rooms.heating',
+      'climate.rooms.humidity',
+      'climate.rooms.name',
+      'climate.rooms.outside',
+      'climate.rooms.setpoint',
+      'climate.rooms.temperature',
       'climate.chart.heating',
       'climate.chart.heatingTime',
       // Climate at a glance (spec 48)

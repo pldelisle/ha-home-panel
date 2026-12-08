@@ -29,6 +29,7 @@ export default defineConfig({
         'src/features/network/map.ts', // the network map's layout and its sentence, pure functions over the equipment (spec 27); <hp-network-map> that draws them is proven by the harness
         'src/features/security/{door-view,door-view-controller}.ts', // the door view's rule (pure) and its controller, tested with a fake store, host and timers (spec 32)
         'src/features/climate/sender.ts', // a controller over the overlay and the runner, tested with fakes and a fake clock; its two elements are proven by the harness
+        'src/features/climate/{trends,room-list}.ts', // the Climate list's trends and rows, pure functions over the inputs and the recorder's means; <hp-climate-rooms> is proven by the harness
         'src/features/climate/notes-loader.ts', // the rooms' anomaly notes over the kit's WindowedHistory, tested with a fake cache, store and host; the elements that mount it are proven by the harness
         'src/devices/calendar-agenda.ts', // a controller over the API client, tested with a fake client, store and host; the sheet that mounts it is proven by the harness
         'src/devices/{locks,covers,switches,fans,vacuums,todos,calendars,leaks,batteries,pins,pin-history,alarms,timers,humidifiers,water-heaters,valves,overview,reads}.ts', // the device layer's pure models (spec 31); its elements are proven by the harness
@@ -97,6 +98,7 @@ export default defineConfig({
         'src/features/security/door-view-controller.ts': {statements: 100},
         'src/features/climate/sender.ts': {statements: 100},
         'src/features/climate/notes-loader.ts': {statements: 100},
+        'src/features/climate/{trends,room-list}.ts': {statements: 100},
         'src/devices/calendar-agenda.ts': {statements: 100},
         'src/devices/{locks,covers,switches,fans,vacuums,humidifiers,water-heaters,valves,alarms,timers,todos,calendars,leaks,batteries,pins,pin-history,overview,reads}.ts':
           {

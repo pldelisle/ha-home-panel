@@ -256,6 +256,12 @@ export interface Dashboard {
    * class's layout away, `shadow` saves an empty one of its own (which resolves to the defaults, the old order no longer read), `none` writes nothing. Absent means the shell's `resetPlan` over the saved layouts.
    */
   resetPlan?(data: PanelSystemData, cls: LayoutClass): 'none' | 'remove' | 'shadow';
+  /**
+   * A second way to see the page's own things, which each person chooses for themselves (their user data's `views`): `tiles`, the layout as it is, or `list`, the items whose key starts with `prefix` drawn as one
+   * full-row item `key` (a kind of this feature's `items`) where the first of them was (`listed`, core/page-view.ts). The bar then carries the choice. The layout saved is never changed by it, and edit mode
+   * arranges the tiles. Absent means the page has only its tiles.
+   */
+  list?: {prefix: string; key: string};
 }
 
 /** One entry of a dock button's menu (spec 50): what it says, its icon and the calls it sends, built by the feature's own command tables (ADR 0023). */

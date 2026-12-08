@@ -14,6 +14,7 @@ import type {
   ReviewSummaryEntry,
 } from './ha.ts';
 import {parseLook} from './look.ts';
+import {parseViews} from './page-view.ts';
 import {isVersion} from './whats-new.ts';
 import {pickSaved, type Item, type LayoutClass, type PageId, type SavedLayout} from './layout.ts';
 
@@ -179,13 +180,15 @@ export function withLookOnly(
 export const USER_DATA_KEY = 'home_panel';
 
 /**
- * The person's value read at the edge, as the house's is: the look by `parseLook` (absent when nothing in it is good), the layouts by the house's own rule,
+ * The person's value read at the edge, as the house's is: the look by `parseLook` (absent when nothing in it is good), the layouts by the house's own rule, the views by `parseViews`,
  * and a key this panel does not know kept as it is.
  */
 export function parseUserData(raw: unknown): PanelUserData {
   if (!isRecord(raw)) return {};
-  const {look, layouts, seen_version: seen, tour, ...rest} = raw;
+  const {look, layouts, seen_version: seen, tour, views, ...rest} = raw;
   const data: PanelUserData = {...rest};
+  const parsedViews = parseViews(views);
+  if (parsedViews) data.views = parsedViews;
   if (isVersion(seen)) data.seen_version = seen.trim();
   if (tour === 'done') data.tour = 'done';
   const parsedLook = parseLook(look);

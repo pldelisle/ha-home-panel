@@ -1916,3 +1916,106 @@ function describe_opening() {
     });
   });
 }
+
+// The rooms as one list (a person's view of the page, `dashboard.list`): the toggle at the bar's end draws the thermostat tiles as one card of rows where the first tile was, saves the choice in the person's own user data,
+// and a row opens the same detail sheet a tile does. The layout the house saved is never written by it.
+test.describe('the rooms as a list', () => {
+  const toggle = (house: House) => bar(house).locator('hp-view-toggle button');
+  const list = (house: House) => page(house).locator('hp-climate-rooms');
+  const rows = (house: House) => list(house).locator('button.row');
+  const views = (house: House) =>
+    house.ws
+      .filter(m => m.type === 'frontend/set_user_data')
+      .map(m => (m.value as {views?: Record<string, string>}).views);
+  const gridKeys = (house: House) =>
+    house
+      .root()
+      .locator(`${GRID} > [data-key]`)
+      .evaluateAll(els => els.map(el => el.getAttribute('data-key')));
+
+  test.beforeEach(async ({house}) => {
+    await house.tab('climate');
+  });
+
+  test('the toggle draws the rooms as one list where the tiles were, saved as the person’s own, and back again', async ({
+    house,
+  }) => {
+    await expect(toggle(house)).toHaveAccessibleName('Show as a list');
+    await expect(toggle(house)).toHaveAttribute('aria-pressed', 'false');
+    await toggle(house).click();
+    await expect(toggle(house)).toHaveAttribute('aria-pressed', 'true');
+    expect(await gridKeys(house)).toEqual([
+      'climate:house',
+      'climate:rooms',
+      'climate:all',
+      ...ORDER.filter(key => key.startsWith('climate:figure:')),
+      'climate:history',
+    ]);
+    await expect(list(house)).toHaveAttribute('data-size', 'row');
+    await expect(rows(house)).toHaveCount(4);
+    await expect(list(house).locator('.name')).toHaveText(['Bedroom', 'Garage', 'Living room', 'Office']);
+    await expect.poll(() => views(house).at(-1)).toEqual({climate: 'list'});
+    expect(house.ws.filter(m => m.type === 'frontend/set_system_data')).toEqual([]);
+    await toggle(house).click();
+    await expect(toggle(house)).toHaveAttribute('aria-pressed', 'false');
+    expect(await itemKeys(house)).toEqual(ORDER);
+    await expect.poll(() => views(house).at(-1)).toEqual({});
+  });
+
+  test('a row says the room, its readings and its setpoint, lit while it heats, and opens the room’s detail', async ({
+    house,
+  }) => {
+    await toggle(house).click();
+    const bedroom = rows(house).first();
+    await expect(bedroom).toHaveAccessibleName(
+      /^Bedroom, 20\.8°(, (rising|falling))?, humidity 47%(, (rising|falling))?, set to 21\.0°, heating$/,
+    );
+    await expect(bedroom.locator('.set')).toHaveClass(/\bheat\b/);
+    await expect(rows(house).nth(1).locator('.set')).not.toHaveClass(/\bheat\b/);
+    expect((await bedroom.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await rows(house).nth(3).click();
+    await expect(sheet(house)).toBeVisible();
+    await expect(detail(house).getByRole('heading', {name: 'Office'})).toBeVisible();
+  });
+
+  test('the rows scroll sideways together when they are wider than the card', async ({house}) => {
+    phoneOnly();
+    await toggle(house).click();
+    const sizes = await list(house).evaluate(host => {
+      const scroll = host.shadowRoot!.querySelector<HTMLElement>('.scroll')!;
+      return {scroll: scroll.scrollWidth, client: scroll.clientWidth, swipe: scroll.hasAttribute('data-no-swipe')};
+    });
+    expect(sizes.scroll).toBeGreaterThan(sizes.client);
+    expect(sizes.swipe).toBe(true);
+  });
+
+  test('edit mode arranges the tiles, and the toggle is gone while it does', async ({house}) => {
+    await toggle(house).click();
+    await expect(list(house)).toBeVisible();
+    await house.root().locator('#gear').click();
+    await house.root().locator('[data-edit]').click();
+    await expect(page(house)).toHaveAttribute('editing');
+    await expect(list(house)).toHaveCount(0);
+    await expect(bar(house).locator('hp-view-toggle')).toHaveCount(0);
+    expect(await itemKeys(house)).toEqual(ORDER);
+  });
+
+  test('has no serious or critical accessibility finding with the list shown', async ({house}) => {
+    await toggle(house).click();
+    await expect(rows(house)).toHaveCount(4);
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+  });
+
+  test.describe('in Québec French', () => {
+    test.use({houseOpts: {cfg: FULL_CFG, lang: 'fr'}});
+
+    test('the toggle and a row speak French', async ({house}) => {
+      await expect(toggle(house)).toHaveAccessibleName('Afficher en liste');
+      await toggle(house).click();
+      await expect(rows(house).first()).toHaveAccessibleName(
+        /^.+, 20,8°.*humidité 47.{1,2}%.*réglé à 21,0°, en chauffe$/,
+      );
+    });
+  });
+});
