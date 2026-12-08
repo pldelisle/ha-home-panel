@@ -457,6 +457,14 @@ export const en = {
     '{n, plural, =0 {None with a weak signal} one {# with a weak signal} other {# with a weak signal}}',
   'network.devices.vpn': '{n, plural, =0 {No one on the VPN} one {# on the VPN} other {# on the VPN}}',
   'network.devices.dhcp': '{network} is running out of addresses ({share} used)',
+  // the 24-hour strip's sentence under each health tile (spec 27, Network 14): the worst stretch the area was unwell, and how many others there were
+  'network.strip.problem':
+    '{area}: down {span} at {time}{n, plural, =0 {} one {, and once more} other {, and # more times}}',
+  'network.strip.warning':
+    '{area}: warning for {span} at {time}{n, plural, =0 {} one {, and once more} other {, and # more times}}',
+  'network.strip.good': '{area}: good for the last 24 hours',
+  'network.strip.goodGaps': '{area}: good, with no reading for {span}',
+  'network.strip.none': '{area}: no reading in the last 24 hours',
   'nav.more': 'More',
   // a section's name where the phone bar has room for one short word under its icon (the title stays the tooltip and the name a screen reader reads)
   'auto.short': 'Routines',

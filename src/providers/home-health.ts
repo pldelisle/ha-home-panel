@@ -249,6 +249,23 @@ const SCOPE_SENSOR: Record<ScopeKey, HealthIdKey> = {
 };
 /** The rules' numbers 0 to 4, by their `order`. */
 const STATE_BY_NUMBER: HealthState[] = ['healthy', 'checking', 'warning', 'unknown', 'problem'];
+
+/** The ids of the four scope sensors, where the config puts them: what the 24-hour strip asks the recorder for. */
+export function scopeIds(config: Pick<ResolvedConfig, 'entities'>): Record<ScopeKey, string> {
+  const ids = healthIds(config);
+  return {
+    internet: ids[SCOPE_SENSOR.internet],
+    dns: ids[SCOPE_SENSOR.dns],
+    pihole: ids[SCOPE_SENSOR.pihole],
+    unifi: ids[SCOPE_SENSOR.unifi],
+  };
+}
+
+/** A scope sensor's state as the recorder's history keeps it (the rules' number as text, `"4"`) read as a phase; null for text that is no number of the rules' (`unavailable`, `unknown`, `7`). */
+export function scopeStateOf(raw: string): HealthState | null {
+  const n = parseFloat(raw);
+  return STATE_BY_NUMBER[Number.isFinite(n) ? n : -1] ?? null;
+}
 /** An issue's phase label, and the order the list shows them in. */
 const PHASE_BY_LABEL: Record<string, HealthState> = {
   Healthy: 'healthy',

@@ -17,6 +17,8 @@ import {
   internetStateIds,
   speedPlanIds,
   parseVector,
+  scopeIds,
+  scopeStateOf,
   type HealthInputs,
   type InternetInputs,
   type InternetLine,
@@ -48,6 +50,42 @@ const ALL_OK = [
   scope('home_health_pihole', '0'),
   scope('home_health_unifi', '0'),
 ];
+
+describe('the scope sensors, as the 24-hour strip asks for them', () => {
+  test('scopeIds are the four scope sensors, where the config puts them', () => {
+    expect(scopeIds(storeOf(houseOf([], [])).config)).toEqual({
+      internet: 'sensor.home_health_internet',
+      dns: 'sensor.home_health_dns',
+      pihole: 'sensor.home_health_pihole',
+      unifi: 'sensor.home_health_unifi',
+    });
+    const {config} = storeOf(houseOf([], []), {entities: {home_health_unifi: 'sensor.my_unifi'}});
+    expect(scopeIds(config).unifi).toBe('sensor.my_unifi');
+  });
+
+  test('scopeStateOf reads the rules’ number as the history keeps it (text), through the table homeHealth uses', () => {
+    expect(['0', '1', '2', '3', '4'].map(scopeStateOf)).toEqual([
+      'healthy',
+      'checking',
+      'warning',
+      'unknown',
+      'problem',
+    ]);
+    const hass = houseOf([], [entity('sensor.home_health_dns', '4')]);
+    expect(homeHealth(hass.states, storeOf(hass).config)?.scopes.dns?.state).toBe(scopeStateOf('4'));
+  });
+
+  test('scopeStateOf reads text that is no number of the rules’ as null', () => {
+    expect(['', 'unknown', 'unavailable', '5', '-1', '2.5'].map(scopeStateOf)).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+});
 
 describe('the ids', () => {
   test('are the contract defaults', () => {

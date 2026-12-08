@@ -3,7 +3,7 @@
 // Pattern: interpreter over plain data (Gamma et al., Interpreter, kept to one reading function); a house is data, this is its only reader.
 // Must not: read the real clock (it takes `now`), touch the DOM or the page, or keep state between two readings.
 import {stateOf} from './build.mjs';
-import {dayStart, resolveTimes} from './clock.mjs';
+import {dayStart, nextAtMs, resolveTimes} from './clock.mjs';
 
 /** The names a French-speaking household gives the five areas, as Home Assistant would hold them (the harness's `french_areas=1`). */
 export const FRENCH_AREA_NAMES = {
@@ -180,11 +180,13 @@ function statisticsOf(states, now, ids, period) {
  * the Car's own (spec 44, Dashboards 7): a door lock (`lock.`) was locked, unlocked and locked again, a switch (`switch.`) off then on,
  * a number (`number.`) 16 then 32, and the tire pressure sensor (`sensor.` and `_tirepressure`) four readings in kPa;
  * a light (`light.`) was off, then on for the five hours from seven to two hours ago, then off (so a day's chart of its on-time has a block in it);
- * a media player has two hours of play (the television: on) in the last eight, the second still going; every other id has none.
+ * a media player has two hours of play (the television: on) in the last eight, the second still going;
+ * the four scope sensors of the home health bridge (spec 27, Network 14) were healthy (0) all day but for a twelve-minute Problem (4) of the Internet scope at 3:10 in the morning (the house is healthy now);
+ * every other id has none.
  * A read that asks for attributes (`no_attributes: false`, `m`) answers a light with one point at its `start_time`, on, with the attributes a scene tile's dots read (spec 51):
  * the living room's lamp warm white at 180 of 255, any other light a violet colour at 120; a read without attributes is unchanged (the Lights history and the key depend on it).
  */
-function historyOf(now, ids, m = {}) {
+function historyOf(now, ids, timeZone, m = {}) {
   const withLook = m.no_attributes === false && m.start_time;
   const MIN = 6e4,
     HOUR = 36e5,
@@ -244,7 +246,18 @@ function historyOf(now, ids, m = {}) {
                     : id.startsWith('sensor.') && id.endsWith('_tirepressure')
                       ? tires
                       : null;
-  return Object.fromEntries(ids.flatMap(id => (own(id) ? [[id, own(id)]] : [])));
+  const night = nextAtMs(now, [3, 10], timeZone) - 864e5;
+  const scope = id => [
+    at(30, '0'),
+    ...(id === 'sensor.home_health_internet'
+      ? [
+          {s: '4', lu: night / 1000},
+          {s: '0', lu: (night + 12 * MIN) / 1000},
+        ]
+      : []),
+  ];
+  const rowsOf = id => (/^sensor\.home_health_(internet|dns|pihole|unifi)$/.test(id) ? scope(id) : own(id));
+  return Object.fromEntries(ids.flatMap(id => (rowsOf(id) ? [[id, rowsOf(id)]] : [])));
 }
 
 /** The start of the local day `day` days after `now`'s (a day of a change of offset is 23 or 25 hours, so each day is found anew). */
@@ -312,7 +325,7 @@ export function readHouse(house, {now, timeZone, frenchAreas = false, automation
     'trace/get': m => runs.traces[m.item_id + '/' + m.run_id],
     'automation/config': m => ({config: (automations.find(c => c.entity_id === m.entity_id) || {}).config}),
     'recorder/statistics_during_period': m => statisticsOf(states, now, m.statistic_ids, m.period),
-    'history/history_during_period': m => historyOf(now, m.entity_ids ?? [], m),
+    'history/history_during_period': m => historyOf(now, m.entity_ids ?? [], timeZone, m),
     camera_thumbnail: () => ({}),
     'lovelace/resources': () => [],
     'config/auth/list': () => house.users ?? [],

@@ -443,6 +443,13 @@ export const fr: Record<MessageKey, string> = {
   'network.devices.vpn':
     '{n, plural, =0 {Personne sur le VPN} one {# personne sur le VPN} other {# personnes sur le VPN}}',
   'network.devices.dhcp': '{network} est presque à court d’adresses ({share} utilisées)',
+  'network.strip.problem':
+    '{area}\u00a0: en panne {span} à {time}{n, plural, =0 {} one {, et une autre fois} other {, et # autres fois}}',
+  'network.strip.warning':
+    '{area}\u00a0: en alerte pendant {span} à {time}{n, plural, =0 {} one {, et une autre fois} other {, et # autres fois}}',
+  'network.strip.good': '{area}\u00a0: bon depuis 24 heures',
+  'network.strip.goodGaps': '{area}\u00a0: bon, sans lecture pendant {span}',
+  'network.strip.none': '{area}\u00a0: aucune lecture depuis 24 heures',
   'nav.more': 'Plus',
   'dock.holdHint': 'Maintenez, ou appuyez sur Maj+F10, pour les actions rapides',
   'dock.menu': 'Actions rapides\u00a0: {name}',
