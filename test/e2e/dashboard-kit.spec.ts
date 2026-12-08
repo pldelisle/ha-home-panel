@@ -3,15 +3,12 @@
 // what it gives up as it shrinks, the glass and Material, Reduce Motion, and axe in both designs and both themes. The pure layout is test/unit/ui/curve-layout.test.ts.
 import AxeBuilder from '@axe-core/playwright';
 import type {Locator} from '@playwright/test';
-import {test, expect, chromiumOnly, type House} from './fixtures';
+import {test, expect, chromiumOnly, gotoKit, type House} from './fixtures';
 
 type KitEvent = {type: string; id?: string; index?: number; range?: string; level?: number};
 
 async function openDashKit(house: House): Promise<Locator> {
-  const url = new URL(house.page.url());
-  url.searchParams.set('house', 'bare');
-  url.searchParams.set('kit', 'dash');
-  await house.page.goto(url.pathname + url.search);
+  await gotoKit(house, 'dash');
   const kit = house.root().locator('#kit');
   await expect(kit).toBeVisible();
   await expect(kit.locator('hp-chart-card .line')).toHaveCount(4);

@@ -1,32 +1,37 @@
+import type {AddressInfo} from 'node:net';
 import {test} from './fixtures';
+// @ts-expect-error plain module
+import {createServer} from './server.mjs';
 
-// DEBUG-a4f2: the second navigation right after the panel's first, with and without waiting for the network to be quiet
-test('DEBUG-a4f2 second goto', async ({house}) => {
+// DEBUG-a4f2: a second navigation made about five seconds after the first, against the static server as it is (A) and with its keep-alive timeout off (B)
+test('DEBUG-a4f2 second goto after five seconds', async ({house}) => {
   test.setTimeout(900_000);
   house.errors.length = 0;
-  const pending = new Map<string, string>();
-  house.page.on('request', r => pending.set(r.url(), r.resourceType()));
-  house.page.on('requestfinished', r => pending.delete(r.url()));
-  house.page.on('requestfailed', r => pending.delete(r.url()));
+  const servers = {A: createServer(), B: createServer()};
+  servers.B.keepAliveTimeout = 0;
+  const ports: Record<string, number> = {};
+  for (const [k, s] of Object.entries(servers)) {
+    await new Promise<void>(r => s.listen(0, r));
+    ports[k] = (s.address() as AddressInfo).port;
+  }
+  const stats: Record<string, {n: number; hang: number}> = {A: {n: 0, hang: 0}, B: {n: 0, hang: 0}};
   const out: string[] = [];
-  const stats = {plain: {n: 0, hang: 0}, quiet: {n: 0, hang: 0}};
-  for (let i = 0; i < 80; i++) {
-    const mode = i % 2 ? 'quiet' : 'plain';
-    const s = stats[mode];
-    await house.page.goto('/?house=full&lang=en&admin=1', {waitUntil: 'commit', timeout: 20_000}).catch(e => out.push(`first goto ${mode}: ${String(e.message).split('\n')[0]}`));
-    await house.root().locator('#rail').first().waitFor({state: 'attached', timeout: 20_000}).catch(e => out.push(`rail ${mode}: ${String(e.message).split('\n')[0]}`));
-    if (mode === 'quiet') await house.page.waitForLoadState('networkidle', {timeout: 20_000}).catch(() => out.push('never idle'));
-    pending.clear();
-    const t0 = Date.now();
-    s.n++;
-    try {
-      await house.page.goto(`/?house=bare&lang=en&admin=1&kit=${i % 4 < 2 ? '1' : 'form'}`, {timeout: 12_000});
-    } catch (e) {
-      s.hang++;
-      out.push(`#${i} ${mode} hang after ${Date.now() - t0}ms: ${String((e as Error).message).split('\n')[0]} pending=${JSON.stringify([...pending])}`);
-      // the page is unusable now: take a fresh navigation to see whether it recovers
-      await house.page.goto('about:blank', {timeout: 5000}).catch(() => out.push('   about:blank also hung'));
+  for (let i = 0; i < 30; i++) {
+    for (const k of ['A', 'B']) {
+      const base = `http://localhost:${ports[k]}`;
+      await house.page.goto(`${base}/?house=full&lang=en&admin=1`, {timeout: 20_000}).catch(e => out.push(`first ${k}: ${String(e).split('\n')[0]}`));
+      await house.page.waitForTimeout(4600 + Math.random() * 800);
+      stats[k].n++;
+      const t0 = Date.now();
+      try {
+        await house.page.goto(`${base}/?house=bare&lang=en&admin=1&kit=${i % 2 ? '1' : 'form'}`, {timeout: 12_000});
+      } catch (e) {
+        stats[k].hang++;
+        out.push(`#${i} ${k} hang after ${Date.now() - t0}ms: ${String(e).split('\n')[0]}`);
+        await house.page.goto('about:blank', {timeout: 5000}).catch(() => out.push('   about:blank also hung'));
+      }
     }
   }
+  for (const s of Object.values(servers)) s.close();
   console.log(`DEBUG-a4f2 ${JSON.stringify(stats)}\n${out.join('\n')}`);
 });
