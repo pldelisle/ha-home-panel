@@ -12,6 +12,7 @@ import {isAvailable} from '../../core/states.ts';
 import type {Overlay} from '../../ui/overlay-store.ts';
 import {houseSceneIds, sceneIcon, type SceneIcon} from '../../providers/scenes.ts';
 import {K} from './commands.ts';
+import {usedLast, type Swatch} from './scene-look.ts';
 
 export interface SceneTilesDeps {
   t: Messages['t'];
@@ -19,6 +20,8 @@ export interface SceneTilesDeps {
   names: Names;
   /** The instant the lines are read at, in milliseconds: passed in, never read. */
   now: number;
+  /** What each scene's lights did when it last ran, by scene id (`SceneLooks`); a scene with none draws no dots. */
+  looks?: Readonly<Record<string, Swatch[]>>;
 }
 
 export interface SceneTileView {
@@ -34,6 +37,10 @@ export interface SceneTileView {
   pressed: 'true' | 'false' | undefined;
   /** A mode that is unavailable; a scene can always be tapped. */
   disabled: boolean;
+  /** One dot per light of the scene, as it was when the scene last ran (five at most); none for a mode, or a scene with no look. */
+  swatches: Swatch[];
+  /** The scene used last (spec 51): the latest of two or more that have run. */
+  last: boolean;
 }
 
 /** Whether the house has a scene or a mode to show: whether the Media page places the Scenes row. */
@@ -70,22 +77,30 @@ export function sceneTiles(
   registries: Registries,
   config: Pick<ResolvedConfig, 'scenes' | 'modes'>,
   overlay: Overlay,
-  {t, fmt, names, now}: SceneTilesDeps,
+  {t, fmt, names, now, looks = {}}: SceneTilesDeps,
 ): SceneTileView[] {
+  const lastId = usedLast(states, registries);
   const scenes = houseSceneIds(states, registries, config.scenes).map((id): SceneTileView => {
     const ran = overlay<boolean>(K.ran(id), false);
     const state = states[id].state;
     const date = Date.parse(state);
     const ago = isAvailable(states[id]) && !isNaN(date) ? fmt.ago(date, now) : null;
+    const last = id === lastId;
     return {
       id,
       kind: 'scene',
       name: names.name(id),
       icon: sceneIcon(id),
-      subLine: ran ? t('media.done') : ago === null ? t('media.tapToRun') : t('media.last', ago),
+      subLine: ran
+        ? t('media.done')
+        : ago === null
+          ? t('media.tapToRun')
+          : t(last ? 'media.usedLast' : 'media.last', ago),
       active: ran,
       pressed: undefined,
       disabled: false,
+      swatches: looks[id] ?? [],
+      last,
     };
   });
   const modes = config.modes
@@ -101,6 +116,8 @@ export function sceneTiles(
         active: on,
         pressed: on ? 'true' : 'false',
         disabled: !isAvailable(states[id]),
+        swatches: [],
+        last: false,
       };
     });
   return [...scenes, ...modes];

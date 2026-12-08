@@ -4,7 +4,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import {test, expect, expectCall, phoneOnly, tabletOnly, type House} from './fixtures';
 import {FULL_CFG} from './houses';
-import {callsMessage, itemKeys} from './lights';
+import {callData, callsMessage, itemKeys} from './lights';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: '2026-11-07T12:00:00-05:00'}});
 
@@ -13,6 +13,20 @@ const bar = (house: House) => page(house).locator('hp-header-bar');
 const pane = (house: House) => house.root().locator('hp-lights-pane');
 const sheet = (house: House) => pane(house).locator('hp-sheet');
 const item = (house: House, key: string) => page(house).locator(`#hdash-lights > [data-key="${key}"]`);
+
+const EVERY_LIGHT = [
+  'light.office_1',
+  'light.kitchen_island_1',
+  'light.kitchen_island_2',
+  'light.kitchen_island',
+  'light.living_room_1',
+];
+const key = (house: House) => bar(house).locator('hp-lights-key button');
+const turnEveryLightOff = async (house: House) => {
+  for (const id of EVERY_LIGHT) await house.setState(id, {state: 'off'});
+};
+/** The service calls the key sent, as `[service, data]`. */
+const sent = (house: House) => house.calls.map(c => [c.split(' ')[0], callData(c)] as const);
 
 const ORDER = [
   'light:kitchen',
@@ -28,7 +42,7 @@ const barChecks = async (house: House) => {
   await expect(house.root().getByRole('heading', {level: 1})).toHaveCount(1);
   await expect(bar(house).locator('.chip').filter({hasText: ' on'})).toHaveText('4 on');
   await expect(bar(house).locator('.chip').filter({hasText: 'Adaptive'})).toHaveText('Adaptive everywhere');
-  await expect(bar(house).locator('hp-lights-all-off button')).toHaveText('All off');
+  await expect(bar(house).locator('hp-lights-key button')).toHaveText('All off');
   // no Arrange or Reset order, and no range: the history has its own tabs
   await expect(bar(house).locator('hp-range-tabs')).toHaveCount(0);
   expect(await itemKeys(house)).toEqual(ORDER);
@@ -106,7 +120,7 @@ test.describe('on a tablet', () => {
       house.calls.some(c => /island/.test(c)),
       callsMessage(house, 'only the Sink'),
     ).toBe(false);
-    await bar(house).locator('hp-lights-all-off button').click();
+    await bar(house).locator('hp-lights-key button').click();
     await expectCall(house, /^light\.turn_off /);
   });
 
@@ -166,6 +180,91 @@ test.describe('on a phone', () => {
   });
 });
 
+test.describe('the lights key (spec 51)', () => {
+  test.beforeEach(async ({house}) => {
+    await house.tab('lights');
+  });
+
+  const neverFights = (house: House) => {
+    expect(
+      house.calls.filter(c => /^(adaptive_lighting|switch)\./.test(c)),
+      callsMessage(house, 'no Adaptive Lighting or switch call'),
+    ).toEqual([]);
+    expect(
+      house.calls.filter(c => /brightness|color|kelvin|transition/.test(c)),
+      callsMessage(house, 'no level, colour or transition'),
+    ).toEqual([]);
+  };
+
+  test('it is All off while a light is on, and Back on once every light is off', async ({house}) => {
+    await expect(key(house)).toHaveText('All off');
+    await turnEveryLightOff(house);
+    await expect(key(house)).toHaveText('Back on');
+    await expect(key(house)).toHaveAttribute('aria-label', /^Turn \d+ lights back on$/);
+  });
+
+  test('Back on turns the lights on bare, one call per Adaptive Lighting switch', async ({house}) => {
+    await turnEveryLightOff(house);
+    await expect(key(house)).toHaveText('Back on');
+    await key(house).click();
+    await expectCall(house, /^light\.turn_on \{"entity_id":\["light\.office_1"\]\}$/);
+    await expect.poll(() => sent(house).filter(([s]) => s === 'light.turn_on').length).toBe(2);
+    const [, rest] = sent(house).filter(([s]) => s === 'light.turn_on')[1];
+    expect(Object.keys(rest)).toEqual(['entity_id']);
+    expect(rest.entity_id).toContain('light.living_room_1');
+    neverFights(house);
+  });
+
+  test.describe('with bring_back: set', () => {
+    test.use({
+      houseOpts: {
+        cfg: {...FULL_CFG, lights_key: {bring_back: 'set', lights: ['light.living_room_1']}},
+        time: '2026-11-07T12:00:00-05:00',
+      },
+    });
+    test('Back on turns on the set', async ({house}) => {
+      await turnEveryLightOff(house);
+      await expect(key(house)).toHaveText('Back on');
+      await key(house).click();
+      await expectCall(house, /^light\.turn_on \{"entity_id":\["light\.living_room_1"\]\}$/);
+      expect(house.calls.filter(c => /^light\.turn_on/.test(c))).toHaveLength(1);
+      neverFights(house);
+    });
+  });
+
+  test.describe('with a scene by time of day', () => {
+    test.use({
+      houseOpts: {
+        cfg: {...FULL_CFG, lights_key: {scenes: [{at: '00:00', scene: 'scene.dinner'}]}},
+        time: '2026-11-07T12:00:00-05:00',
+      },
+    });
+
+    test('a scene for a room without Adaptive Lighting runs, the Office still comes back bare', async ({house}) => {
+      await house.setState('scene.dinner', {attributes: {friendly_name: 'Dinner', entity_id: ['light.living_room_1']}});
+      await turnEveryLightOff(house);
+      await expect(key(house)).toHaveText('Back on');
+      await key(house).click();
+      await expectCall(house, /^scene\.turn_on \{"entity_id":"scene\.dinner"\}$/);
+      await expectCall(house, /^light\.turn_on \{"entity_id":\["light\.office_1"\]\}$/);
+      expect(house.calls.filter(c => c.startsWith('light.turn_on')).join(' ')).not.toContain('living_room_1');
+      neverFights(house);
+    });
+
+    test('a scene that names an adaptive light is skipped', async ({house}) => {
+      await house.setState('scene.dinner', {
+        attributes: {friendly_name: 'Dinner', entity_id: ['light.office_1', 'light.living_room_1']},
+      });
+      await turnEveryLightOff(house);
+      await expect(key(house)).toHaveText('Back on');
+      await key(house).click();
+      await expectCall(house, /^light\.turn_on \{"entity_id":\["light\.office_1"\]\}$/);
+      expect(house.calls.filter(c => c.startsWith('scene.turn_on'))).toEqual([]);
+      neverFights(house);
+    });
+  });
+});
+
 test.describe('in French', () => {
   test.use({houseOpts: {cfg: FULL_CFG, lang: 'fr', time: '2026-11-07T12:00:00-05:00'}});
 
@@ -173,6 +272,8 @@ test.describe('in French', () => {
     await house.tab('lights');
     await expect(bar(house).getByRole('heading', {level: 1})).toHaveText('Lumières');
     await expect(bar(house).locator('.chip').filter({hasText: 'Adaptatif'})).toHaveText('Adaptatif partout');
-    await expect(bar(house).locator('hp-lights-all-off button')).toHaveText('Tout éteindre');
+    await expect(bar(house).locator('hp-lights-key button')).toHaveText('Tout éteindre');
+    for (const id of EVERY_LIGHT) await house.setState(id, {state: 'off'});
+    await expect(bar(house).locator('hp-lights-key button')).toHaveText('Rallumer');
   });
 });
