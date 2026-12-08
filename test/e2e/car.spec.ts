@@ -794,7 +794,7 @@ test.describe('the controls, in the sheets', () => {
     }
   });
 
-  test('a press dips an action and the departure row to 0.97', async ({house}) => {
+  test('a press dips an action and the departure list’s Add row to 0.97', async ({house}) => {
     await house.page.emulateMedia({reducedMotion: 'no-preference'});
     await addComfort(house);
     const dip = async (target: Locator) => {
@@ -824,7 +824,7 @@ test.describe('the controls, in the sheets', () => {
     // with motion on, the closing sheet's backdrop takes a tap until it has gone
     await expect(detail(house).locator('.sheet')).toBeHidden();
     await open(house, 'departure');
-    await dip(departure(house).locator('.open'));
+    await dip(departure(house).locator('button.add'));
   });
 
   test('Material keeps its tonal 56 px action blocks', async ({house}) => {
@@ -991,7 +991,7 @@ test.describe('the controls, in the sheets', () => {
     await openTab(house, 'departure');
     const sheet = detail(house).locator('.sheet');
     await expect(sheet).toBeVisible();
-    await departure(house).locator('button.open').click();
+    await departure(house).locator('button.add').click();
     await expect(editor(house)).toBeVisible();
     await house.page.keyboard.press('Escape');
     await expect(editor(house)).toBeHidden();
@@ -1009,191 +1009,167 @@ test.describe('the controls, in the sheets', () => {
     expect(sent(house, 'lock.'), 'a failed call is not recorded').toEqual([]);
   });
 
-  test('the departure row is one button, with no switch; the switch is the editor’s first row, sends switch.turn_on at once and flips', async ({
+  const savedTimes = {
+    state: 'ok',
+    attributes: {
+      schedule: {
+        thursday: {timeOfDay: {hours: 12, minutes: 0}},
+        monday: {timeOfDay: {hours: 7, minutes: 15}},
+        friday: {timeOfDay: {hours: 7, minutes: 15}},
+      },
+    },
+  };
+  const wheel = (house: House) => editor(house).locator('hp-time-wheel');
+  const column = (house: House, name: string) => wheel(house).getByRole('spinbutton', {name});
+
+  // owner, 2026-12-08: the departure sheet is set the way Ford's app sets it, a list of times, not a chart of the switch
+  test('the departure sheet is a list: the switch for all departure times, a row for each saved time, and Add; no history, no range tabs', async ({
     house,
   }) => {
     await addComfort(house);
+    await house.setState(SCHEDULE, savedTimes);
     await openTab(house, 'departure');
-    const row = departure(house).locator('button.open');
-    await expect(departure(house).locator('button:not(dialog button)')).toHaveCount(1);
-    await expect(departure(house).locator('hp-switch:not(dialog hp-switch)')).toHaveCount(0);
-    await expect(row.locator('small')).toHaveText('No times saved · Off');
-    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await row.click();
-    const toggle = editor(house).getByRole('switch', {name: 'Departure times'});
-    await expect(editor(house).locator('.lrow').first()).toContainText('Departure times');
+    await expect(detail(house).locator('hp-car-trend')).toHaveCount(0);
+    await expect(detail(house).locator('hp-range-tabs')).toHaveCount(0);
+    const rows = departure(house).locator('button.lrow.time');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first().locator('b')).toHaveText('7:15 am');
+    await expect(rows.first().locator('small')).toHaveText('Mon, Fri');
+    await expect(rows.last().locator('b')).toHaveText('12:00 pm');
+    await expect(rows.last().locator('small')).toHaveText('Thursday');
+    await expect(rows.last()).toHaveAccessibleName('12:00 pm, Thursday: edit');
+    for (const row of await rows.all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(departure(house).getByRole('button', {name: 'Add departure time'})).toBeVisible();
+    // the switch acts at once
+    const toggle = departure(house).getByRole('switch', {name: 'All departure times'});
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
     await toggle.click();
     await expectCall(house, /^switch\.turn_on \{"entity_id":"switch\.fordpass_test_departuretimes"\}$/);
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
     await expect(toast(house)).toHaveText('Departure times on');
-    // it acted at once: Save was not pressed, and the row behind says On
     expect(sent(house, 'fordpass.')).toEqual([]);
-    await editor(house).getByRole('button', {name: 'Cancel'}).click();
-    await expect(row.locator('small')).toHaveText('No times saved · On');
   });
 
-  test('with departures off the time, the cabin and the days are dimmed and still; on, the time reads in the house’s format and each field fills a 44 pt row', async ({
-    house,
-  }) => {
+  test('with no time saved the list says so, and Add is still there', async ({house}) => {
     await addComfort(house);
     await openTab(house, 'departure');
-    await departure(house).locator('button.open').click();
-    const sheet = editor(house);
-    const days = sheet.getByRole('checkbox');
-    await expect(days).toHaveCount(7);
-    for (const day of await days.all()) await expect(day).toHaveAttribute('aria-disabled', 'true');
-    await expect(sheet.locator('.pick [aria-hidden="true"].shown')).toHaveCount(2);
-    await expect(sheet.locator('.dtime')).toBeDisabled();
-    await expect(sheet.locator('.cabin')).toBeDisabled();
-    await sheet.getByRole('checkbox', {name: 'Every Monday'}).click({force: true});
-    await expect(sheet.getByRole('checkbox', {name: 'Every Monday'})).toHaveAttribute('aria-checked', 'false');
-    await sheet.getByRole('switch', {name: 'Departure times'}).click();
-    for (const day of await days.all()) await expect(day).toHaveAttribute('aria-disabled', 'false');
-    await expect(sheet.locator('.dtime')).toBeEnabled();
-    await expect(sheet.locator('.cabin')).toBeEnabled();
-    await expect(sheet.locator('.pick .shown').first()).toHaveText('8:00 am');
-    await sheet.locator('.dtime').fill('13:05');
-    await expect(sheet.locator('.pick .shown').first()).toHaveText('1:05 pm');
-    await expect(sheet.locator('.pick .shown').last()).toHaveText('Choose');
-    await sheet.getByRole('combobox').selectOption('high');
-    await expect(sheet.locator('.pick .shown').last()).toHaveText('Warm');
-    // the field is the row: as wide as it, and at least 44 pt tall
-    for (const field of ['.dtime', '.cabin']) {
-      const box = (await sheet.locator(field).boundingBox())!;
-      const row = (await sheet.locator(`.lrow:has(${field})`).boundingBox())!;
-      expect(box.height).toBeGreaterThanOrEqual(44);
-      expect(box.width).toBeCloseTo(row.width, 0);
-    }
+    await expect(departure(house).locator('.empty')).toHaveText('No times saved');
+    await expect(departure(house).locator('button.lrow.time')).toHaveCount(0);
+    await expect(departure(house).locator('button.add')).toBeVisible();
   });
 
-  // #1025 (audit 2026-12-06, the Nov 7 and Nov 17 checks for item 10): a chosen day is told from the others by more than its colour
-  test('the days of the editor are told apart by a check mark, not by colour alone, and by their state for a screen reader', async ({
-    house,
-  }) => {
-    await house.setState(DEPARTURE, {state: 'on'});
+  test('a row opens its editor at its time and days; Cancel sends nothing', async ({house}) => {
+    await house.setState(SCHEDULE, savedTimes);
     await openTab(house, 'departure');
-    await departure(house).locator('button.open').click();
-    const monday = editor(house).getByRole('checkbox', {name: 'Every Monday'});
-    const tuesday = editor(house).getByRole('checkbox', {name: 'Every Tuesday'});
-    for (const day of [monday, tuesday]) await expect(day).toHaveAttribute('aria-checked', 'false');
-    await expect(monday.locator('.chk svg')).toHaveCount(0);
-    await monday.click();
-    await expect(monday).toHaveAttribute('aria-checked', 'true');
-    await expect(monday.locator('.chk svg')).toBeVisible();
-    // the next day is still plain: only the chosen one carries the mark
-    await expect(tuesday.locator('.chk svg')).toHaveCount(0);
-    await expect(tuesday).toHaveAttribute('aria-checked', 'false');
-    await monday.click();
-    await expect(monday.locator('.chk svg')).toHaveCount(0);
+    await departure(house).locator('button.lrow.time').last().click();
+    await expect(editor(house)).toBeVisible();
+    await expect(editor(house).locator('h4')).toHaveText('Edit departure time');
+    await expect(column(house, 'Hour')).toHaveAttribute('aria-valuetext', '12');
+    await expect(column(house, 'Minute')).toHaveAttribute('aria-valuetext', '00');
+    await expect(column(house, 'AM or PM')).toHaveAttribute('aria-valuetext', 'PM');
+    const chips = editor(house).locator('.days button');
+    await expect(chips.locator('[aria-hidden="true"]')).toHaveText(['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']);
+    await expect(editor(house).getByRole('button', {name: 'Thursday'})).toHaveAttribute('aria-pressed', 'true');
+    await expect(editor(house).getByRole('button', {name: 'Monday'})).toHaveAttribute('aria-pressed', 'false');
+    await editor(house).getByRole('button', {name: 'Monday'}).click();
+    await editor(house).getByRole('button', {name: 'Cancel'}).click();
+    await expect(editor(house)).toBeHidden();
+    expect(sent(house, 'fordpass.')).toEqual([]);
+    // opened again, it begins again from what Ford saved
+    await departure(house).locator('button.lrow.time').last().click();
+    await expect(editor(house).getByRole('button', {name: 'Monday'})).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('the editor saves only on Save: it waits for a cabin and a day and says why, then sends one call in five-minute steps', async ({
+  test('a chosen day chip is filled and bold, not told by a hue alone, and says so to a screen reader', async ({
     house,
   }) => {
-    await house.setState(DEPARTURE, {state: 'on'});
+    await house.setState(DEPARTURE, {state: 'off'});
     await openTab(house, 'departure');
-    await departure(house).locator('button.open').click();
+    await departure(house).locator('button.add').click();
+    const monday = editor(house).getByRole('button', {name: 'Monday'});
+    const tuesday = editor(house).getByRole('button', {name: 'Tuesday'});
+    await monday.click();
+    await expect(monday).toHaveAttribute('aria-pressed', 'true');
+    await expect(tuesday).toHaveAttribute('aria-pressed', 'false');
+    const look = (chip: Locator) =>
+      chip.evaluate(el => [getComputedStyle(el).fontWeight, getComputedStyle(el).backgroundColor].join(' '));
+    expect(await look(monday)).not.toBe(await look(tuesday));
+    expect(Number(await monday.evaluate(el => getComputedStyle(el).fontWeight))).toBeGreaterThan(
+      Number(await tuesday.evaluate(el => getComputedStyle(el).fontWeight)),
+    );
+    expect((await monday.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  });
+
+  test('Add: Save waits for a temperature and a day and says why, the wheel moves by key, and one call goes in five-minute steps', async ({
+    house,
+  }) => {
+    await house.setState(DEPARTURE, {state: 'off'});
+    await openTab(house, 'departure');
+    await departure(house).locator('button.add').click();
     const sheet = editor(house);
+    await expect(sheet.locator('h4')).toHaveText('New departure time');
+    await expect(sheet.getByRole('button', {name: 'Delete'})).toHaveCount(0);
     const save = sheet.getByRole('button', {name: 'Save'});
     await expect(save).toBeDisabled();
     await expect(sheet.locator('.foot b')).toHaveText('Pick a cabin temperature first.');
-    await sheet.getByRole('combobox').selectOption('medium');
+    await sheet.getByRole('combobox').selectOption('high');
+    await expect(sheet.locator('.pick b')).toHaveText('Warm');
     await expect(sheet.locator('.foot b')).toHaveText('Pick at least one day.');
-    await sheet.getByRole('checkbox', {name: 'Every Monday'}).click();
-    await expect(sheet.getByRole('checkbox', {name: 'Every Monday'})).toHaveAttribute('aria-checked', 'true');
-    await sheet.locator('input[type="time"]').fill('08:03');
+    await sheet.getByRole('button', {name: 'Wednesday'}).click();
+    // 8:00 am to 9:05 am: the hour column down one, the minutes down one
+    await column(house, 'Hour').focus();
+    await house.page.keyboard.press('ArrowDown');
+    await column(house, 'Minute').focus();
+    await house.page.keyboard.press('ArrowDown');
+    await expect(column(house, 'Hour')).toHaveAttribute('aria-valuetext', '9');
+    await expect(column(house, 'Minute')).toHaveAttribute('aria-valuetext', '05');
     await expect(save).toBeEnabled();
     await house.page.waitForTimeout(300);
     expect(sent(house, 'fordpass.'), 'nothing is sent before Save').toEqual([]);
     await save.click();
     await expectCall(
       house,
-      /^fordpass\.update_departure_schedule \{"hour":8,"minute":5,"schedule_days":\["monday"\],"precondition_temperature":"medium"\}$/,
+      /^fordpass\.update_departure_schedule \{"hour":9,"minute":5,"schedule_days":\["wednesday"\],"precondition_temperature":"high"\}$/,
     );
-    await expect(toast(house)).toHaveText('Departure schedule saved: Mon at 8:05 am');
+    await expect(toast(house)).toHaveText('Departure schedule saved: Wed at 9:05 am');
     await expect(sheet).toBeHidden();
     expect(sent(house, 'fordpass.')).toHaveLength(1);
   });
 
-  test('Cancel sends nothing and starts the draft again from what Ford saved', async ({house}) => {
-    await house.setState(SCHEDULE, {
-      state: 'ok',
-      attributes: {schedule: {tuesday: {timeOfDay: {hours: 7, minutes: 15}}}},
-    });
-    await house.setState(DEPARTURE, {state: 'on'});
+  test('a tap on a row of the wheel chooses it', async ({house}) => {
+    await house.setState(DEPARTURE, {state: 'off'});
     await openTab(house, 'departure');
-    await expect(departure(house).locator('.open small')).toHaveText('Tue at 7:15 am · On');
-    await departure(house).locator('button.open').click();
-    const day = (name: string) => editor(house).getByRole('checkbox', {name});
-    await expect(day('Every Tuesday')).toHaveAttribute('aria-checked', 'true');
-    await expect(editor(house).locator('input[type="time"]')).toHaveValue('07:15');
-    await day('Every Monday').click();
-    await expect(day('Every Monday')).toHaveAttribute('aria-checked', 'true');
-    await editor(house).getByRole('button', {name: 'Cancel'}).click();
-    await expect(editor(house)).toBeHidden();
-    await departure(house).locator('button.open').click();
-    await expect(day('Every Monday')).toHaveAttribute('aria-checked', 'false');
-    expect(sent(house, 'fordpass.')).toEqual([]);
+    await departure(house).locator('button.add').click();
+    await column(house, 'AM or PM').locator('.it', {hasText: 'PM'}).click();
+    await expect(column(house, 'AM or PM')).toHaveAttribute('aria-valuetext', 'PM');
+    await expect(column(house, 'Hour')).toHaveAttribute('aria-valuetext', '8');
   });
 
-  test('the draft keeps an edit through other changes, and starts again when Ford’s saved schedule changes', async ({
+  test('Delete saves the times left without the one deleted, once a temperature is picked; the only time has no Delete', async ({
     house,
   }) => {
-    const saved = (days: Record<string, object>) => ({state: 'ok', attributes: {schedule: days}});
-    await house.setState(SCHEDULE, saved({tuesday: {timeOfDay: {hours: 7, minutes: 15}}}));
-    await house.setState(DEPARTURE, {state: 'on'});
+    await house.setState(SCHEDULE, savedTimes);
     await openTab(house, 'departure');
-    await departure(house).locator('button.open').click();
-    const day = (name: string) => editor(house).getByRole('checkbox', {name});
-    await day('Every Monday').click();
-    // an entity that is none of the schedule's changes: the edit stays
-    await house.setState('sensor.fordpass_test_odometer', {state: '12010'});
-    await house.page.waitForTimeout(250);
-    await expect(day('Every Monday')).toHaveAttribute('aria-checked', 'true');
-    // Ford's schedule changes: the draft begins again from it
-    await house.setState(SCHEDULE, saved({friday: {timeOfDay: {hours: 6, minutes: 30}}}));
-    await expect(day('Every Friday')).toHaveAttribute('aria-checked', 'true');
-    await expect(day('Every Monday')).toHaveAttribute('aria-checked', 'false');
-    await expect(editor(house).locator('input[type="time"]')).toHaveValue('06:30');
-  });
-
-  test('a save followed by Ford’s own schedule update keeps the cabin choice, which Ford does not report', async ({
-    house,
-  }) => {
-    await house.setState(DEPARTURE, {state: 'on'});
-    await openTab(house, 'departure');
-    await departure(house).locator('button.open').click();
-    await editor(house).getByRole('combobox').selectOption('high');
-    await editor(house).getByRole('checkbox', {name: 'Every Monday'}).click();
-    await editor(house).getByRole('button', {name: 'Save'}).click();
-    await expectCall(house, /^fordpass\.update_departure_schedule .*"precondition_temperature":"high"\}$/);
-    // the house answers the save: the schedule sensor now says what was sent
-    await house.setState(SCHEDULE, {
-      state: 'ok',
-      attributes: {schedule: {monday: {timeOfDay: {hours: 8, minutes: 0}}}},
-    });
-    await expect(departure(house).locator('.open small')).toHaveText('Mon at 8:00 am · On');
-    await departure(house).locator('button.open').click();
-    await expect(editor(house).getByRole('combobox')).toHaveValue('high');
-  });
-
-  test('the sheet closed and opened again begins the draft again, and so does the page left and come back to', async ({
-    house,
-  }) => {
-    await house.setState(DEPARTURE, {state: 'on'});
-    await openTab(house, 'departure');
-    await departure(house).locator('button.open').click();
-    await editor(house).getByRole('checkbox', {name: 'Every Wednesday'}).click();
-    await editor(house).getByRole('button', {name: 'Cancel'}).click();
-    await house.page.keyboard.press('Escape');
-    await house.tab('home');
-    await house.tab('car');
-    await open(house, 'departure');
-    await departure(house).locator('button.open').click();
-    await expect(editor(house).getByRole('checkbox', {name: 'Every Wednesday'})).toHaveAttribute(
-      'aria-checked',
-      'false',
+    await departure(house).locator('button.lrow.time').last().click();
+    const del = editor(house).getByRole('button', {name: 'Delete'});
+    await expect(del).toBeDisabled();
+    await editor(house).getByRole('combobox').selectOption('off');
+    await del.click();
+    await expectCall(
+      house,
+      /^fordpass\.update_departure_schedule \{"hour":7,"minute":15,"schedule_days":\["monday","friday"\],"precondition_temperature":"off"\}$/,
     );
+    await expect(toast(house)).toHaveText('Departure time deleted');
+    await expect(editor(house)).toBeHidden();
+    await house.setState(SCHEDULE, {
+      state: 'ok',
+      attributes: {schedule: {monday: {timeOfDay: {hours: 7, minutes: 15}}}},
+    });
+    await expect(departure(house).locator('button.lrow.time')).toHaveCount(1);
+    await departure(house).locator('button.lrow.time').click();
+    await expect(editor(house).getByRole('button', {name: 'Delete'})).toHaveCount(0);
+    // the cabin picked last is where the next editor starts, since Ford does not report it
+    await expect(editor(house).getByRole('combobox')).toHaveValue('off');
   });
 
   test('the controls and their sheets have no serious or critical accessibility finding', async ({house}) => {
@@ -1212,7 +1188,8 @@ test.describe('the controls, in the sheets', () => {
     expect(await scan(), 'the charger’s sheet').toEqual([]);
     await house.page.keyboard.press('Escape');
     await open(house, 'departure');
-    await departure(house).locator('button.open').click();
+    expect(await scan(), 'the departure list').toEqual([]);
+    await departure(house).locator('button.add').click();
     expect(await scan(), 'the departure editor').toEqual([]);
   });
 });
@@ -1270,7 +1247,9 @@ test.describe('the quick actions, on the tiles', () => {
     await expect(itemOf(house, 'departure')).toContainText('On');
     await noSheet(house);
     await open(house, 'departure');
-    await expect(trend(house).getByRole('region', {name: 'Departure times'})).toBeVisible();
+    await expect(
+      detail(house).locator('hp-car-departure').getByRole('switch', {name: 'All departure times'}),
+    ).toBeVisible();
   });
 
   test('the charger’s amps are on its tile, send their call and open no sheet', async ({house}) => {
@@ -1356,18 +1335,21 @@ test.describe('in French', () => {
     );
     await open(house, 'departure');
     const departure = detail(house).locator('hp-car-departure');
-    await departure.locator('button.open').click();
+    await expect(departure.getByRole('switch', {name: 'Toutes les heures de départ'})).toBeVisible();
+    await departure.getByRole('button', {name: 'Ajouter une heure de départ'}).click();
     const sheet = departure.locator('dialog');
-    await expect(sheet.locator('h4')).toHaveText('Départ');
-    await expect(sheet.getByRole('checkbox')).toHaveText([
-      'Chaque lundi',
-      'Chaque mardi',
-      'Chaque mercredi',
-      'Chaque jeudi',
-      'Chaque vendredi',
-      'Chaque samedi',
-      'Chaque dimanche',
+    await expect(sheet.locator('h4')).toHaveText('Nouvelle heure de départ');
+    await expect(sheet.locator('.days button [aria-hidden="true"]')).toHaveText([
+      'Lu',
+      'Ma',
+      'Me',
+      'Je',
+      'Ve',
+      'Sa',
+      'Di',
     ]);
+    // a 24-hour wheel: no column for the halves of the day
+    await expect(sheet.getByRole('spinbutton')).toHaveCount(2);
     await expect(sheet.locator('.foot b')).toHaveText("Choisissez d'abord une température d'habitacle.");
     await expect(sheet.getByRole('button', {name: 'Enregistrer'})).toBeDisabled();
   });

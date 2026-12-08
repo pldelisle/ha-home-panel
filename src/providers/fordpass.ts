@@ -127,6 +127,16 @@ export interface Schedule {
   minutes: number;
 }
 
+/** One departure time as Ford's own app lists it: a time of day and the days that leave at it, Monday first. */
+export interface DepartureTime {
+  hours: number;
+  minutes: number;
+  days: string[];
+}
+
+/** The week as Ford names its days, Monday first: the order a departure time lists its days in. */
+const WEEK = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+
 export interface CarInputs {
   /** The config's name, else the picture entity's name without "Vehicle Picture"; `''` when neither says (the model words "Car"). */
   name: string;
@@ -205,6 +215,8 @@ export interface CarInputs {
   /** Null when Ford has reported no plug-in. */
   lastPlug: LastPlug | null;
   schedule: Schedule | null;
+  /** Ford's saved schedule as the times its own app lists, earliest first. */
+  departures: DepartureTime[];
   /** The departure switch is on; null when it reads nothing. */
   departureOn: boolean | null;
   /** The departure switch is in the states with a value, which the schedule's controls need. */
@@ -273,6 +285,29 @@ export function departureSchedule(states: HassEntities, ref: CarRef): Schedule |
   const first = (saved as Record<string, unknown>)[days[0]];
   const timeOfDay = isRecord(first) && isRecord(first.timeOfDay) ? first.timeOfDay : {};
   return {days, hours: partOfTime(timeOfDay.hours), minutes: partOfTime(timeOfDay.minutes)};
+}
+
+/**
+ * Ford's saved schedule as departure times: the days that leave at the same time of day are one time, the times earliest first and each one's days Monday first
+ * (`{monday: 8:00, tuesday: 8:00, thursday: 12:00}` is 8:00 on Monday and Tuesday, and 12:00 on Thursday); none when Ford saved none.
+ */
+export function departureTimes(states: HassEntities, ref: CarRef): DepartureTime[] {
+  const saved = attributeOf(states, ref.id('sensor', 'departureschedules'), 'schedule');
+  if (!isRecord(saved)) return [];
+  const byTime = new Map<number, DepartureTime>();
+  for (const [day, entry] of Object.entries(saved)) {
+    const timeOfDay = isRecord(entry) && isRecord(entry.timeOfDay) ? entry.timeOfDay : {};
+    const hours = partOfTime(timeOfDay.hours);
+    const minutes = partOfTime(timeOfDay.minutes);
+    const key = hours * 60 + minutes;
+    const time = byTime.get(key) ?? {hours, minutes, days: []};
+    time.days.push(day);
+    byTime.set(key, time);
+  }
+  const rank = (day: string) => (WEEK.includes(day) ? WEEK.indexOf(day) : WEEK.length);
+  return [...byTime.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([, time]) => ({...time, days: [...time.days].sort((a, b) => rank(a) - rank(b))}));
 }
 
 /** Ford's messages: the first three; a message whose date is not one has no date, and one that is not an object says nothing. */
@@ -484,6 +519,7 @@ export function readCar(
     messages: messagesOf(states, ref),
     lastPlug: lastPlugOf(states, ref),
     schedule: departureSchedule(states, ref),
+    departures: departureTimes(states, ref),
     departureOn: isAvailable(departure) ? departure.state === 'on' : null,
     departureAvailable: isAvailable(departure),
     comfort: {

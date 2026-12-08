@@ -5,7 +5,7 @@
 import type {Formatters} from '../../core/i18n/format.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
-import type {Schedule} from '../../providers/fordpass.ts';
+import type {DepartureTime, Schedule} from '../../providers/fordpass.ts';
 
 /** The week as Ford names its days, in the order the day buttons run. */
 export const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
@@ -38,6 +38,16 @@ export function scheduleKey(schedule: Schedule | null): string {
 export function draftFromSchedule(schedule: Schedule | null): ScheduleDraft {
   if (!schedule) return {days: [], time: DEFAULT_TIME, temp: null};
   return {days: [...schedule.days], time: `${twoDigits(schedule.hours)}:${twoDigits(schedule.minutes)}`, temp: null};
+}
+
+/** The draft that edits one of Ford's departure times: its days and time, and the cabin the person last picked (Ford does not report it). */
+export function draftFromDeparture(time: DepartureTime, temp: CabinTemperature | null): ScheduleDraft {
+  return {days: [...time.days], time: `${twoDigits(time.hours)}:${twoDigits(time.minutes)}`, temp};
+}
+
+/** A new departure time's draft: 8:00 on no day yet, and the cabin the person last picked. */
+export function newDraft(temp: CabinTemperature | null): ScheduleDraft {
+  return {days: [], time: DEFAULT_TIME, temp};
 }
 
 /**
@@ -100,6 +110,14 @@ const daysWords = (days: readonly string[], t: Translate): string => {
   if (days.length === WEEKDAYS.length && WEEKDAYS.every(day => days.includes(day))) return t('car.weekdays');
   return days.map(day => t('car.dayShort', {day})).join(', ') || t('car.noDays');
 };
+
+/**
+ * A departure time's days as Ford's own list says them: one day by its name (`Thursday`), every day, weekdays, or the days' abbreviations (`Mon, Thu`); capitalised, since it is a line of its own.
+ */
+export function departureDays(days: readonly string[], t: Translate): string {
+  const words = days.length === 1 ? t('car.departure.dayLong', {day: days[0]}) : daysWords(days, t);
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
 
 /** The draft's `HH:MM` as the house writes a time of day (`8:30 am`, `8 h 30`); empty while it is not a time (a cleared field). */
 export function clockWords(time: string, fmt: Pick<Formatters, 'clock'>): string {
