@@ -161,7 +161,7 @@ function playPauseOf(playback: TvInputs['playback'], t: Translate): TvPlayContro
 }
 
 /** The television's view: a held `on` and `mute` replace what the player says until it agrees. */
-function tvView(tv: TvInputs, {t, overlay}: MediaModelDeps): TvView {
+export function tvView(tv: TvInputs, {t, overlay}: MediaModelDeps): TvView {
   const live = tv.state !== 'unavailable';
   // a set that is off the network can still be woken by its wake-on-LAN button, so it is not "not responding" then
   const available = live || tv.wakeButton !== null;
@@ -192,7 +192,7 @@ function tvView(tv: TvInputs, {t, overlay}: MediaModelDeps): TvView {
 }
 
 /** The speaker's view: a held `state` and `volume` replace what the player says until it agrees. */
-function speakerView(speaker: SpeakerInputs, {t, overlay, names}: MediaModelDeps): SpeakerView {
+export function speakerView(speaker: SpeakerInputs, {t, overlay, names}: MediaModelDeps): SpeakerView {
   const live = speaker.available;
   const state = overlay(K.state(speaker.id), speaker.state);
   const playing = state === 'playing';
