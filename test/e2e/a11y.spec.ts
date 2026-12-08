@@ -150,12 +150,6 @@ const settingsPopup = async (house: House) => {
   await scanDialog(house, 'shell.settings', '#setpop');
 };
 
-const roomsSheet = async (house: House) => {
-  tabletOnly();
-  await house.root().locator('#roomstab').click();
-  await scanDialog(house, 'shell.rooms', 'hp-rooms-sheet .sheet');
-};
-
 /** the library of Home, which the edit bar's Add opens: the way into edit mode that needs no hold, then Add (a class, as the button's name is in the language under test) */
 const librarySheet = async (house: House) => {
   await house.tab('home');
@@ -173,9 +167,8 @@ const houseSettingsSheet = async (house: House) => {
   await scanDialog(house, 'shell.houseSettings', 'hp-house-settings .sheet');
 };
 
-/** the phone's More page (ADR 0069): a tab's page, scanned as a tab is, with More the selected tab and no dialog */
+/** the More page of the phone's bar and the tablet's dock (ADR 0069, 0074): a tab's page, scanned as a tab is, with More the selected tab and no dialog */
 const morePage = async (house: House) => {
-  phoneOnly();
   await house.root().locator('#moretab').click();
   await expect(house.root().locator('#pane-more')).toBeVisible();
   await expect(house.root().locator('hp-more-page [role="dialog"]')).toHaveCount(0);
@@ -698,10 +691,6 @@ for (const lang of ['en', 'fr'] as const) {
       await morePage(house);
     });
 
-    test('the Rooms sheet has no serious or critical finding', async ({house}) => {
-      await roomsSheet(house);
-    });
-
     test('the library has no serious or critical finding', async ({house}) => {
       await librarySheet(house);
     });
@@ -1068,7 +1057,7 @@ const wiredToPanes = async (house: House) => {
   expect(pairs.length).toBeGreaterThan(3);
   for (const [tab, pane] of pairs) {
     await expect(house.root().locator(`#${pane}`)).toHaveAttribute('role', 'tabpanel');
-    // the room view is one pane for every room and is named by the room (its aria-label), so the Rooms entry names the pane and the pane keeps its own name
+    // the room view is one pane for every room and is named by the room (its aria-label), so the pane keeps its own name
     if (pane === 'pane-room') await expect(house.root().locator(`#${pane}`)).toHaveAttribute('aria-label', /\S/);
     else await expect(house.root().locator(`#${pane}`)).toHaveAttribute('aria-labelledby', tab!);
   }
@@ -1094,7 +1083,7 @@ test.describe('the section tabs keyboard pattern', () => {
       await walkTabs(house, 'ArrowRight', 'ArrowLeft', 'horizontal');
       await wiredToPanes(house);
       await enterSelects(house, 'lights');
-      // the dock scrolls past eight buttons: a walk to the ninth, and to the Rooms entry, brings each into the pill
+      // the dock scrolls past eight buttons: a walk to the ninth, and to More, brings each into the pill
       await house.root().locator('#rail [data-tab="auto"]').focus();
       const [button, pill] = [
         await house.root().locator('#rail [data-tab="auto"]').boundingBox(),
@@ -1103,21 +1092,24 @@ test.describe('the section tabs keyboard pattern', () => {
       expect(button!.x + button!.width).toBeLessThanOrEqual(pill!.x + pill!.width);
     });
 
-    test('the Rooms entry is a tab that opens a dialog, and is the walk’s last stop', async ({house}) => {
+    test('More is a tab that shows its page, and is the walk’s last stop', async ({house}) => {
       tabletOnly();
-      const entry = house.root().locator('#rail #roomstab');
-      await expect(entry).toHaveAttribute('aria-haspopup', 'dialog');
+      const entry = house.root().locator('#rail #moretab');
+      await expect(entry).not.toHaveAttribute('aria-haspopup');
+      await expect(entry).not.toHaveAttribute('aria-controls', /./);
       await house.root().locator('#rail .rtab[tabindex="0"]').focus();
       await house.page.keyboard.press('End');
       await expect(entry).toBeFocused();
       await house.page.keyboard.press('Enter');
-      await expect(house.root().locator('hp-rooms-sheet .sheet')).toBeVisible();
-      await expect(entry).toHaveAttribute('aria-selected', 'false');
+      await expect(house.root().locator('#pane-more')).toBeVisible();
+      await expect(entry).toHaveAttribute('aria-selected', 'true');
+      await expect(entry).toHaveAttribute('aria-controls', 'pane-more');
+      await wiredToPanes(house);
     });
 
-    test('the Rooms entry names the room pane while a room shows, and no pane when none does', async ({house}) => {
+    test('More names the room pane while a room shows, and no pane when neither shows', async ({house}) => {
       tabletOnly();
-      const entry = house.root().locator('#rail #roomstab');
+      const entry = house.root().locator('#rail #moretab');
       await expect(entry).not.toHaveAttribute('aria-controls', /./);
       await openRoom(house, 'office');
       await expect(entry).toHaveAttribute('aria-selected', 'true');

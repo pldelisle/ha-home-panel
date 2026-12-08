@@ -11,6 +11,7 @@ const key = (over: Partial<CardKey> = {}): CardKey => ({
   outages: [],
   forecast: [],
   generation: 1,
+  admin: true,
   ...over,
 });
 
@@ -35,5 +36,13 @@ describe('CardCache', () => {
     ])
       cache.get(key({forecast, outages, ...over}), compute);
     expect(compute).toHaveBeenCalledTimes(7);
+  });
+
+  test('a change of admin alone computes the cards again', () => {
+    const cache = new CardCache<string[]>();
+    const compute = vi.fn(() => ['card']);
+    cache.get(key(), compute);
+    cache.get(key({admin: false}), compute);
+    expect(compute).toHaveBeenCalledTimes(2);
   });
 });

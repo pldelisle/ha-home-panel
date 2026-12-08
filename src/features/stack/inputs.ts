@@ -1,7 +1,7 @@
 // readStack: what the smart stack's rules read of the house, composed from the providers at one instant.
 // Pattern: a composition of readers at one place (ADR 0025), as `readLive` is for the header: the door sensors, the light areas, the
 // weather alerts and forecast, the car, who's home and the frozen trackers, the sun, the peaks, the power, the speakers, today's events,
-// Away, the rooms' air, the internet's state (the bridge and the UniFi line latency), the last speed test and the plan (the bridge), the UniFi firmware and the stack's own history. This is the one file that knows which providers the stack reads.
+// Away, the rooms' air, the internet's state (the bridge and the UniFi line latency), the last speed test and the plan (the bridge), the UniFi firmware, Home Assistant's backup and the stack's own history. This is the one file that knows which providers the stack reads.
 // Must not: import another feature, word anything a person reads, read the clock (`now` is passed in), or touch the DOM or `hass`.
 import type {ResolvedConfig} from '../../core/config.ts';
 import type {HassEntities, PanelHass, Registries} from '../../core/hass.ts';
@@ -24,6 +24,7 @@ import {readNowPlaying, type NowPlaying as ProvidedNowPlaying} from '../../provi
 import {frozenPresence, presence, type FrozenTracker, type Person} from '../../providers/people.ts';
 import {powerNow, type PowerNow} from '../../providers/power.ts';
 import type {FlowRow, MeterTotals} from '../../providers/power-history.ts';
+import {upkeepBackup, type UpkeepBackup} from '../../providers/upkeep.ts';
 import {unifiUpdates, wanLatency, type UnifiInputs} from '../../providers/unifi-network.ts';
 import {forecastTime, type ForecastDay, type ForecastEntry, type WeatherAlert} from '../../providers/weather-source.ts';
 
@@ -90,6 +91,8 @@ export interface StackInputs {
   updates: UnifiInputs['updates'];
   /** The spans the Internet scope sat at Problem in the last 24 hours, in order (the "Internet back" card's rows); `[]` before the history loads. */
   outages: readonly Outage[];
+  /** The automatic backup and the days it is overdue after, for an admin with `upkeep` on; null otherwise (spec 49). */
+  upkeep: {backup: UpkeepBackup | null; overdueDays: number} | null;
 }
 
 /** What `readStack` takes besides the states: the instant, the formatters' days, the house's place, the forecast and the history. */
@@ -99,6 +102,8 @@ export interface StackReading {
   location: Pick<PanelHass['config'], 'latitude' | 'longitude'>;
   forecast: ForecastEntry[];
   history: StackHistoryData | null;
+  /** The signed-in person is an admin: Home Assistant's own health is theirs alone (spec 49). */
+  admin: boolean;
   /** What the outage history derived (`OutageHistory`); `[]` before it loads. */
   outages: readonly Outage[];
 }
@@ -140,7 +145,7 @@ export function readStack(
   names: Names,
   reading: StackReading,
 ): StackInputs {
-  const {now, fmt, location, forecast, history, outages} = reading;
+  const {now, fmt, location, forecast, history, outages, admin} = reading;
   const car = findCar(states);
   const today = fmt.isoDay(now);
   const {latitude = 0, longitude = 0} = location;
@@ -181,5 +186,9 @@ export function readStack(
     latency: wanLatency(states, registries),
     updates: unifiUpdates(states, registries),
     outages,
+    upkeep:
+      admin && config.upkeep.enabled
+        ? {backup: upkeepBackup(states, registries), overdueDays: config.upkeep.backupOverdueDays}
+        : null,
   };
 }

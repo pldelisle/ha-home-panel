@@ -281,7 +281,12 @@ describe.each([
       'media.history.playedFor',
       // a room's Scenes row (spec 44, Dashboards 13)
       'media.roomScenes',
+      // the scene used last (spec 51)
+      'media.usedLast',
       'media.history.onFor',
+      // a hold on the dock's Media button (spec 50) is new words, not moved ones
+      'media.dock.pause',
+      'media.dock.play',
     ],
   ],
   // the page's bar chip, the Last motion card, the quick actions and the history's words for a leak sensor, a lock, a garage door and an alarm (spec 44, Dashboards 11) are new words of the redesign, not moved ones; so are the door view's (spec 32)
@@ -492,6 +497,8 @@ describe.each([
       'live.leakWetLine',
       // the network in the Status checks (spec 28) is new words, not moved ones: the catalogs' own test covers their French
       ...Object.keys(en).filter(key => key.startsWith('live.check.')),
+      // Home Assistant's own health in the Status checks (spec 49) is new words too
+      ...Object.keys(en).filter(key => key.startsWith('live.upkeep.')),
     ],
   ],
   // the bar's Next chip (spec 44, Dashboards 12) is a new word of the redesign, not a moved one: the catalogs' own test covers its French
@@ -537,6 +544,10 @@ describe.each([
       'lights.history.title',
       'lights.history.series',
       'lights.history.failed',
+      // the lights key: Back on, its name and its toast (spec 51)
+      'lights.key.backOn',
+      'lights.key.backOnLabel',
+      'lights.key.backOn.done',
       // the gear's Type menu and its toast (a light's type: suspended, recessed, lamp or wall lamp)
       'lights.type',
       'lights.type.lamp',
@@ -566,6 +577,7 @@ describe.each([
       'stack.speedBelowPlan',
       'stack.speedOfPlan',
       'stack.firmwareWaiting',
+      ...Object.keys(en).filter(key => key.startsWith('stack.upkeep.')),
     ],
   ],
   // the room card's capsules (spec 30, A6) and the Home sentence (spec 33, said by src/features/live/sentence.ts) are new words, not moved ones: the catalogs' own test covers their French

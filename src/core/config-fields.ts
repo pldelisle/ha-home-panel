@@ -6,7 +6,7 @@
 // (spec 42 records the cost: a descriptor per option).
 // Must not: touch the DOM or a global, read the clock, mutate the draft it is given, check a value (`checkConfig` does, and its problems come in), or hold a word
 // of English or French (a label and a help are message keys, worded by the `t` the caller passes).
-import {isRecord, FIGURE_HOWS, WALLPAPERS, ENTITY_ALIAS, type ConfigProblem} from './config.ts';
+import {isRecord, BRING_BACKS, FIGURE_HOWS, WALLPAPERS, ENTITY_ALIAS, type ConfigProblem} from './config.ts';
 import type {MessageKey} from './i18n/en.ts';
 import type {Translate} from './i18n/messages.ts';
 
@@ -26,6 +26,7 @@ export const SECTION_IDS = [
   'ask',
   'climate_station',
   'review',
+  'upkeep',
 ] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 
@@ -272,6 +273,21 @@ export const FIELDS: readonly Field[] = [
   descriptor('adaptive_lighting_areas', 'lights', {kind: 'custom', element: 'hp-adaptive-lighting-field'}),
   descriptor('split_light_areas', 'lights', {kind: 'custom', element: 'hp-split-areas-field'}),
   descriptor('light_links', 'lights', {kind: 'custom', element: 'hp-light-links-field'}),
+  // the Lights key (spec 51): which lights Back on brings back, how far back the memory looks, and a scene by time of day
+  descriptor('lights_key.bring_back', 'lights', {
+    kind: 'choice',
+    options: BRING_BACKS,
+    words: {
+      last: 'houseSettings.lights_key.bring_back.option.last',
+      set: 'houseSettings.lights_key.bring_back.option.set',
+    },
+  }),
+  entities('lights_key.lights', 'lights', ['light']),
+  descriptor('lights_key.remember_hours', 'lights', {kind: 'number', unit: 'h', min: 1, max: 168, step: 1}),
+  listOf('lights_key.scenes', 'lights', [
+    descriptor('lights_key.scenes[].at', 'lights', {kind: 'time'}),
+    entity('lights_key.scenes[].scene', 'lights', ['scene']),
+  ]),
   descriptor('devices.hide', 'devices', {kind: 'custom', element: 'hp-device-list-field'}),
   descriptor('devices.show', 'devices', {kind: 'custom', element: 'hp-device-list-field'}),
   descriptor('devices.battery_low', 'devices', {kind: 'number', unit: '%', min: 1, max: 99, step: 1}),
@@ -344,6 +360,10 @@ export const FIELDS: readonly Field[] = [
   ]),
   entity('review.summary.entity', 'review', ['ai_task']),
   text('review.summary.instructions', 'review'),
+  // Home Assistant's own health (spec 49): whether it shows, the days a backup may go without a success, and the integrations whose updates are Home Assistant's own
+  yesno('upkeep.enabled', 'upkeep'),
+  descriptor('upkeep.backup_overdue_days', 'upkeep', {kind: 'number', min: 1, max: 60, step: 1}),
+  listOf('upkeep.update_platforms', 'upkeep', text('upkeep.update_platforms[]', 'upkeep')),
 ];
 
 /** The descriptors of a list's element: the one of a value, or those of a block's keys. */

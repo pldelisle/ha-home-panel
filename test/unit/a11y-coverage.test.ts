@@ -5,13 +5,7 @@
 import {readFileSync} from 'node:fs';
 import {describe, expect, test} from 'vitest';
 import {FEATURES, UNDER_MORE} from '../../src/shell/features.ts';
-import {
-  HOUSE_SETTINGS_SHEET,
-  LIBRARY_SHEET,
-  ROOMS_SHEET,
-  SETTINGS_POPUP,
-  SHELL_POPUPS,
-} from '../../src/shell/sheets.ts';
+import {HOUSE_SETTINGS_SHEET, LIBRARY_SHEET, SETTINGS_POPUP, SHELL_POPUPS} from '../../src/shell/sheets.ts';
 import {PHONE_TABS, TABLET_TABS} from '../e2e/houses.ts';
 
 const spec = readFileSync(new URL('../e2e/a11y.spec.ts', import.meta.url), 'utf8');
@@ -50,16 +44,13 @@ describe('the accessibility spec covers the registry', () => {
   });
 
   test('the shell has the sheet and the popups the spec expects', () => {
-    expect(ROOMS_SHEET).toBe('shell.rooms');
     expect(LIBRARY_SHEET).toBe('shell.library');
     expect(HOUSE_SETTINGS_SHEET).toBe('shell.houseSettings');
     expect(SHELL_POPUPS).toEqual([SETTINGS_POPUP]);
   });
 
   test('every sheet and popup is scanned, and the spec scans nothing the panel does not have', () => {
-    const expected = [
-      ...new Set([...featureSheets, ROOMS_SHEET, LIBRARY_SHEET, HOUSE_SETTINGS_SHEET, ...SHELL_POPUPS]),
-    ].sort();
+    const expected = [...new Set([...featureSheets, LIBRARY_SHEET, HOUSE_SETTINGS_SHEET, ...SHELL_POPUPS])].sort();
     expect([...new Set(scanned)].sort()).toEqual(expected);
   });
 

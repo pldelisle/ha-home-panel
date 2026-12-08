@@ -85,24 +85,27 @@ export class SmartStack extends LitElement {
   }
 
   protected override willUpdate(): void {
-    const {hass, config, names, fmt, t, generation} = this.storeController.store;
+    const {hass, config, names, fmt, t, generation, isAdmin} = this.storeController.store;
     if (!hass) return;
     const now = Date.now();
     const history = this.history.data;
     const forecast = this.forecast;
     const outages = this.outages.outages;
-    const cards = this.cards.get({changes: this.changes, now, history, outages, forecast, generation}, () =>
-      stackCards(
-        readStack(hass.states, registriesOf(hass), config, names, {
-          now,
-          fmt,
-          location: hass.config,
-          forecast: [...forecast],
-          history,
-          outages,
-        }),
-        {t, fmt},
-      ),
+    const cards = this.cards.get(
+      {changes: this.changes, now, history, outages, forecast, generation, admin: isAdmin},
+      () =>
+        stackCards(
+          readStack(hass.states, registriesOf(hass), config, names, {
+            now,
+            fmt,
+            location: hass.config,
+            forecast: [...forecast],
+            history,
+            outages,
+            admin: isAdmin,
+          }),
+          {t, fmt},
+        ),
     );
     this.view = stackModel(cards, now, this.mode, this.only);
   }

@@ -6,8 +6,9 @@
 import {ContextConsumer} from '@lit/context';
 import type {ReactiveControllerHost} from 'lit';
 import {registriesOf} from '../../core/registry.ts';
+import type {RepairIssue} from '../../core/api.ts';
 import type {StatisticsCache} from '../../core/statistics-cache.ts';
-import {statisticsCacheContext} from '../../ui/contexts.ts';
+import {repairsContext, statisticsCacheContext} from '../../ui/contexts.ts';
 import {OptimisticController} from '../../ui/controllers/optimistic.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {TickController} from '../../ui/controllers/tick.ts';
@@ -31,6 +32,8 @@ export class LiveReading {
   private readonly optimistic: OptimisticController;
   private readonly history: LiveHistory;
   private cache: StatisticsCache | undefined;
+  /** The repairs the shell's one subscription last heard (spec 49); null when not read. */
+  private repairs: readonly RepairIssue[] | null = null;
   private readonly overlay: Overlay = (key, current) => this.optimistic.read(key, current);
 
   constructor(host: ReactiveControllerHost & HTMLElement, options: LiveReadingOptions) {
@@ -43,6 +46,14 @@ export class LiveReading {
       subscribe: false,
       callback: cache => {
         this.cache = cache;
+      },
+    });
+    // a new list redraws the pill: the repairs are not states, so the store's subscription does not carry them
+    new ContextConsumer(host, {
+      context: repairsContext,
+      subscribe: true,
+      callback: issues => {
+        this.repairs = issues;
       },
     });
     const settled = (): Promise<boolean> => host.updateComplete;
@@ -71,7 +82,10 @@ export class LiveReading {
     const {store} = this.storeController;
     const {hass} = store;
     if (!hass) return null;
-    const inputs = readLive(hass.states, registriesOf(hass), store.config, store.names, Date.now());
+    const inputs = readLive(hass.states, registriesOf(hass), store.config, store.names, Date.now(), {
+      repairs: this.repairs,
+      admin: store.isAdmin,
+    });
     return liveModel(inputs, this.history.data, state, {
       t: store.t,
       fmt: store.fmt,

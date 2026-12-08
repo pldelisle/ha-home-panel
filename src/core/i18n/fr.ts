@@ -276,6 +276,8 @@ export const fr: Record<MessageKey, string> = {
   'media.tvTurnedOff': 'Télé éteinte',
   'media.speakerPlaying': '{name}\u00a0: en lecture',
   'media.speakerPaused': '{name}\u00a0: en pause',
+  'media.dock.pause': 'Pause\u00a0: {name}',
+  'media.dock.play': 'Lecture\u00a0: {name}',
   'media.sceneOn': '{name}\u00a0: activé',
   'media.modeOn': '{name}\u00a0: activé',
   'media.modeOff': '{name}\u00a0: désactivé',
@@ -284,6 +286,8 @@ export const fr: Record<MessageKey, string> = {
   'media.last':
     "{kind, select, now {À l'instant} minutes {Il y a {n} min} hours {Il y a {n} h} other {Lancée le {date}}}",
   // the legacy panel wrote this French itself for a routine that is off (it never went through the layer, which says Éteint)
+  'media.usedLast':
+    "{kind, select, now {Utilisée à l'instant} minutes {Utilisée en dernier il y a {n} min} hours {Utilisée en dernier il y a {n} h} other {Utilisée en dernier le {date}}}",
   'media.modeIsOff': 'Désactivé',
   'media.chip.playing': '{count} en lecture',
   'media.roomScenes': 'Scènes, {name}',
@@ -416,14 +420,14 @@ export const fr: Record<MessageKey, string> = {
     '{n, plural, =0 {Personne sur le VPN} one {# personne sur le VPN} other {# personnes sur le VPN}}',
   'network.devices.dhcp': '{network} est presque à court d’adresses ({share} utilisées)',
   'nav.more': 'Plus',
+  'dock.holdHint': 'Maintenez, ou appuyez sur Maj+F10, pour les actions rapides',
+  'dock.menu': 'Actions rapides\u00a0: {name}',
   'auto.short': 'Routines',
   'nav.sections': 'Sections',
   'nav.rooms': 'Pièces',
   'room.back': 'Accueil',
   'room.reading.temperature': 'Température {n}',
   'room.reading.humidity': 'Humidité {n}',
-  'rooms.sub': 'Toutes les pièces de la maison',
-  'rooms.close': 'Fermer',
   'more.title': 'Plus',
   'more.sub': 'Toutes les sections',
   'settings.title': 'Réglages',
@@ -1769,6 +1773,21 @@ export const fr: Record<MessageKey, string> = {
   'live.securityAct': 'Bilan de sécurité : à traiter',
   'live.securityLine': "L'analyse des journaux de la nuit a relevé quelque chose.",
   'live.securityClear': 'Bilan de sécurité sans anomalie',
+  // la santé de Home Assistant dans les vérifications (spec 49, Entretien) : réparations, mises à jour à installer et sauvegarde automatique, pour un administrateur
+  'live.upkeep.repairs': '{n, plural, one {# réparation} other {# réparations}} en attente',
+  'live.upkeep.repairsLine':
+    '{kind, select, now {Signalée à l’instant} minutes {En attente depuis {n} min} hours {En attente depuis {n} h} other {En attente depuis le {date}}}',
+  'live.upkeep.repairsUndated': 'Dans Paramètres, Réparations',
+  'live.upkeep.updates': '{n, plural, one {# mise à jour} other {# mises à jour}} à installer',
+  'live.upkeep.updateLine': '{title} {version}',
+  'live.upkeep.more': '{n} de plus',
+  'live.upkeep.updatesClear': 'Home Assistant à jour',
+  'live.upkeep.backupOverdue': 'Sauvegarde en retard',
+  'live.upkeep.backupFailed': 'Dernière sauvegarde échouée',
+  'live.upkeep.backupLast':
+    '{kind, select, now {Dernière sauvegarde réussie à l’instant} minutes {Dernière sauvegarde réussie il y a {n} min} hours {Dernière sauvegarde réussie il y a {n} h} other {Dernière sauvegarde réussie le {date}}}',
+  'live.upkeep.backupNever': 'Aucune sauvegarde automatique réussie pour l’instant',
+  'live.upkeep.backupClear': 'Sauvegardes à jour',
   'live.check.health.internet': 'Internet',
   'live.check.health.dns': 'DNS',
   'live.check.health.network': 'Réseau',
@@ -2057,6 +2076,9 @@ export const fr: Record<MessageKey, string> = {
   // the Lights tab (#259); the strip's Adaptive Lighting lines and "now with", which the layer left in English, are new French
   'lights.lightsOn': '{n, plural, one {# lumière allumée} other {# lumières allumées}}',
   'lights.allOff': 'Tout éteindre',
+  'lights.key.backOn': 'Rallumer',
+  'lights.key.backOnLabel': '{n, plural, one {Rallumer # lumière} other {Rallumer # lumières}}',
+  'lights.key.backOn.done': '{n, plural, one {# lumière rallumée} other {# lumières rallumées}}',
   'lights.done': 'Fait',
   'lights.otherLights': 'Autres lumières',
   'lights.glance.on': '{n, plural, one {# allumée} other {# allumées}}',
@@ -2272,6 +2294,9 @@ export const fr: Record<MessageKey, string> = {
   'stack.days.every': 'Tous les jours',
   'stack.days.weekdays': 'En semaine',
   'stack.days.at': '{days} à {time}',
+  'stack.upkeep.label': 'Sauvegarde',
+  'stack.upkeep.overdue': 'En retard',
+  'stack.upkeep.failed': 'La dernière a échoué',
   'stack.energy.label': "Énergie aujourd'hui",
   'stack.energy.soFar': "jusqu'ici",
   'stack.energy.split': 'Chauffage {heat}\u202f% · eau {water}\u202f% · voiture {car}\u202f%',
@@ -2715,6 +2740,7 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.section.ask': 'Interroger',
   'houseSettings.section.climate_station': 'Station climatologique',
   'houseSettings.section.review': 'Bilan',
+  'houseSettings.section.upkeep': 'Home Assistant',
   'houseSettings.group.weather': 'Météo',
   'houseSettings.group.sun': 'Soleil',
   'houseSettings.group.energy': 'Énergie',
@@ -2840,6 +2866,26 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.light_links.label': 'Lumières liées',
   'houseSettings.light_links.help':
     'Des paires de cartes de lumières qui bougent ensemble : un interrupteur ou une glissière agit sur les deux. Sans valeur, chaque carte bouge seule.',
+  'houseSettings.lights_key.bring_back.label': 'Rallumer ramène',
+  'houseSettings.lights_key.bring_back.help':
+    "Les lumières allumées quand la maison s'est éteinte la dernière fois, ou toujours celles ci-dessous.",
+  'houseSettings.lights_key.bring_back.option.last': "Les lumières d'avant",
+  'houseSettings.lights_key.bring_back.option.set': 'Toujours ces lumières',
+  'houseSettings.lights_key.lights.label': 'Lumières à rallumer',
+  'houseSettings.lights_key.lights.help':
+    "Utilisées quand la maison n'a pas de souvenir de la dernière soirée, ou toujours si choisi plus haut. Un groupe compte pour ses lumières.",
+  'houseSettings.lights_key.remember_hours.label': 'Se souvenir pendant',
+  'houseSettings.lights_key.remember_hours.help':
+    "Combien de temps après l'extinction Rallumer ramène encore les mêmes lumières.",
+  'houseSettings.lights_key.scenes.label': "Scène selon l'heure",
+  'houseSettings.lights_key.scenes.help':
+    "Facultatif. Pour les pièces sans Adaptive Lighting seulement : une scène avec une lumière gérée par Adaptive Lighting est ignorée. Choisissez une scène qu'aucune automatisation ne lance aussi.",
+  'houseSettings.lights_key.scenes.item.at.label': 'À partir de',
+  'houseSettings.lights_key.scenes.item.at.help':
+    "L'heure à laquelle la scène commence à servir, jusqu'à celle de la suivante. Après minuit, la dernière scène de la liste sert encore.",
+  'houseSettings.lights_key.scenes.item.scene.label': 'Scène',
+  'houseSettings.lights_key.scenes.item.scene.help':
+    'La scène que Rallumer lance pour les pièces sans Adaptive Lighting.',
   'houseSettings.devices.hide.label': 'Masquer',
   'houseSettings.devices.hide.help':
     "Des identifiants d'entités ou des motifs, comme fan.*, retirés de chaque pièce, d'Accueil, de Sécurité et de l'onglet Appareils. Sans valeur, rien n'est masqué.",
@@ -2945,6 +2991,18 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.review.tariff.fixed_per_month.label': 'Fixe par mois',
   'houseSettings.review.tariff.fixed_per_month.help':
     'Un montant facturé une fois par mois; un mois en cours en compte sa part. Sans valeur, aucun.',
+  'houseSettings.upkeep.enabled.label': 'Santé de Home Assistant',
+  'houseSettings.upkeep.enabled.help':
+    'Pour les administrateurs\u00a0: réparations en attente, mises à jour à installer et sauvegarde en retard dans les vérifications. Activé par défaut.',
+  'houseSettings.upkeep.backup_overdue_days.label': 'Sauvegarde en retard après',
+  'houseSettings.upkeep.backup_overdue_days.help':
+    'Jours sans sauvegarde automatique réussie. Un nombre entier de 1 à 60\u00a0; 7 par défaut.',
+  'houseSettings.upkeep.update_platforms.label': 'Logiciels de Home Assistant',
+  'houseSettings.upkeep.update_platforms.help':
+    'Les intégrations dont les mises à jour comptent\u00a0: hassio (Home Assistant, ses applications), marketplace et hacs. Le micrologiciel d’un appareil ne compte jamais.',
+  'houseSettings.upkeep.update_platforms.item.label': 'Intégration',
+  'houseSettings.upkeep.update_platforms.item.help':
+    'L’intégration dont les mises à jour sont celles de Home Assistant, comme hassio.',
   'houseSettings.pins.label': 'Capteurs épinglés',
   'houseSettings.pins.help':
     "Des capteurs épinglés comme tuiles de chiffres sur Accueil ou dans une pièce. Sans valeur, aucun n'est épinglé.",

@@ -242,7 +242,7 @@ const KINDS: readonly HomeKind[] = [
     sizes: ['w', 'l', 'row'],
     default: 'w',
     keys: env => env.rooms.map(r => roomKey(r.areaId)),
-    // the room cards are the Glass tablet's (no dock Rooms entry on a phone or Material, whose Rooms row is `card:rooms`): the other designs share the tablet's saved layout and must not draw them
+    // the room cards are the Glass tablet's (a phone and Material have none; their Rooms row is `card:rooms`): the other designs share the tablet's saved layout and must not draw them
     known: (key, env, cls) => env.roomCards && cls !== 'phone' && env.rooms.some(r => roomKey(r.areaId) === key),
     name: (key, env) => env.rooms.find(r => roomKey(r.areaId) === key)?.name ?? key,
     template: (key, size, _env, ctx) => {

@@ -28,6 +28,17 @@ export const menuEntries = (menu: HTMLElement | null): HTMLButtonElement[] => [
   ...(menu?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]') ?? []),
 ];
 
+/**
+ * Hangs `menu` beside `anchor`, to its right, its top at the button's (kept `gap` pixels inside the viewport for a menu `height` pixels high): where a column of buttons on the side has room only beside a button
+ * (the dock's page menu and dock menu). Call it after the controller's `onBeforeToggle`, which puts the menu under or above the button.
+ */
+export function placeBeside(menu: HTMLElement, anchor: HTMLElement, height: number, gap = GAP_PX): void {
+  const box = anchor.getBoundingClientRect();
+  menu.style.right = 'auto';
+  menu.style.left = `${box.right + gap}px`;
+  menu.style.top = `${Math.max(gap, Math.min(box.top, document.documentElement.clientHeight - gap - height))}px`;
+}
+
 export class PopoverMenuController implements ReactiveController {
   private readonly open = new Set<HTMLElement>();
 

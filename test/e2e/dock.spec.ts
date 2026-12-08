@@ -2,7 +2,7 @@
 // phone's screen. It is the rail's `<nav>` and tablist, so the tabs' roles and keys are a11y.spec.ts's; this spec drives what the dock adds, as a person does (the buttons, the
 // keyboard, the scroll) and reads back boxes, roles and colours: its sizes, its names and tooltips, the open one's fill, blue and glow, every button at once where the screen has room (it scrolls on a narrower one),
 // the scroll edge that fades the page out under it,
-// the room above it and the sheet over it, the Rooms entry, the retired sidebar setting, the one blur, and what is not the dock (Material's rail and bar).
+// the room above it and the sheet over it, the tablet dock's More, the retired sidebar setting, the one blur, and what is not the dock (Material's rail and bar).
 import {test, expect, tabletOnly, phoneOnly, fontsLoaded, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG, TABLET_TABS} from './houses';
 import {openRoom, openRoomFromDock} from './rooms-nav';
@@ -176,15 +176,15 @@ test.describe('the dock on the tablet', () => {
     tabletOnly();
     expect(await buttons(house).evaluateAll(els => els.map(e => (e as HTMLElement).dataset.tab ?? e.id))).toEqual([
       ...TABLET_TABS,
-      'roomstab',
+      'moretab',
     ]);
-    // the strip still scrolls on a screen too narrow for every button, but a tablet's has room: nothing is cut, the last one (Rooms) is whole
+    // the strip still scrolls on a screen too narrow for every button, but a tablet's has room: nothing is cut, the last one (More) is whole
     const strip = rail(house).locator('.rtabs');
     expect(await strip.evaluate(e => getComputedStyle(e).overflowX)).toBe('auto');
     const [scroll, client] = await strip.evaluate(e => [e.scrollWidth, e.clientWidth]);
     expect(scroll).toBe(client);
     const rect = (await rail(house).boundingBox())!;
-    const box = (await house.root().locator('#rail #roomstab').boundingBox())!;
+    const box = (await house.root().locator('#rail #moretab').boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(rect.x + rect.width);
     // and the pill keeps its margin from the screen's edges
     const p = await pill(house);
@@ -204,7 +204,7 @@ test.describe('the dock on the tablet', () => {
     await house.page.reload();
     const strip = rail(house).locator('.rtabs');
     await expect.poll(() => strip.evaluate(e => e.scrollWidth > e.clientWidth)).toBe(true);
-    const last = house.root().locator('#rail #roomstab');
+    const last = house.root().locator('#rail #moretab');
     await last.scrollIntoViewIfNeeded();
     const [box, rect] = [(await last.boundingBox())!, (await rail(house).boundingBox())!];
     expect(box.x + box.width).toBeLessThanOrEqual(rect.x + rect.width);
@@ -274,8 +274,11 @@ test.describe('the dock on the tablet', () => {
     const p = await pill(house);
     const centre = [(p.left + p.right) / 2, (p.top + p.bottom) / 2] as const;
     expect((await topAt(house, ...centre)).inDock).toBe(true);
-    await house.root().locator('#rail #roomstab').click();
-    await expect(house.root().locator('hp-rooms-sheet .sheet')).toBeVisible();
+    // the library: from the gear, edit mode, then the edit bar's Add
+    await house.root().locator('#gear').click();
+    await house.root().locator('[data-edit]').click();
+    await house.root().locator('.editadd').click();
+    await expect(house.root().locator('hp-library-sheet .sheet')).toBeVisible();
     expect((await topAt(house, ...centre)).inDock).toBe(false);
   });
 
@@ -339,53 +342,81 @@ test.describe('the dock on the tablet', () => {
   });
 });
 
-test.describe('the dock’s Rooms entry', () => {
+test.describe('the tablet dock’s More (ADR 0074)', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 
-  test('opens the Rooms sheet, a row for each room sorted by name, and a row opens the room', async ({house}) => {
+  test('shows the More page in place of the view, every section after Home and the rooms, and a row opens the room', async ({
+    house,
+  }) => {
     tabletOnly();
-    const entry = house.root().locator('#rail #roomstab');
-    await expect(entry).toHaveAccessibleName('Rooms');
+    const entry = house.root().locator('#rail #moretab');
+    await expect(entry).toHaveAccessibleName('More');
     await expect(entry).toHaveAttribute('role', 'tab');
-    await expect(entry).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(entry).not.toHaveAttribute('aria-haspopup');
     await expect(entry).toHaveAttribute('aria-selected', 'false');
     await entry.click();
-    const sheet = house.root().locator('hp-rooms-sheet');
-    await expect(sheet.getByRole('dialog', {name: 'Rooms'})).toBeVisible();
-    await expect(sheet.locator('.arow b')).toHaveText(['Bedroom', 'Garage', 'Kitchen', 'Living room', 'Office']);
-    await sheet.locator('.arow[data-room="office"]').click();
+    const page = house.root().locator('#pane-more');
+    await expect(page).toBeVisible();
+    await expect(page).toHaveAccessibleName('More');
+    await expect(entry).toHaveAttribute('aria-selected', 'true');
+    await expect(house.root().locator('#rail .rtab[aria-selected="true"]')).toHaveCount(1);
+    // no sheet: nothing over the page, the dock still drawn
+    await expect(house.root().locator('hp-sheet[open]')).toHaveCount(0);
+    const tiles = page.locator('#morelist hp-stat-tile');
+    await expect(tiles.first().locator('button')).toBeVisible();
+    const keys = await tiles.evaluateAll(els => els.map(e => e.getAttribute('key')));
+    expect(keys).not.toContain('home');
+    expect(keys).toContain('lights');
+    await expect(page.locator('hp-more-page .arow b')).toHaveText([
+      'Bedroom',
+      'Garage',
+      'Kitchen',
+      'Living room',
+      'Office',
+    ]);
+    // the page is no remembered tab (ADR 0069): the setting never names it
+    expect(await house.page.evaluate(() => localStorage.getItem('home-panel-tab'))).not.toBe('more');
+    await page.locator('hp-more-page .arow[data-room="office"]').click();
     await expect(house.root().locator('#pane-room')).toBeVisible();
-    await expect(house.root().locator('#pane-room')).toHaveAccessibleName('Office');
     await expect(house.root().locator('#pane-room hp-header-bar h1')).toHaveText('Office');
-    await expect(sheet.locator('.sheet')).toBeHidden();
-    // the Rooms entry is the selected one while a room shows, and no section is
+    await expect(page).toBeHidden();
+    // the dock has no button for a room: More, the way to the rooms, stays the selected one, and no section is
     await expect(entry).toHaveAttribute('aria-selected', 'true');
     await expect(house.root().locator('#rail .rtab[aria-selected="true"]')).toHaveCount(1);
     expect(await house.page.evaluate(() => localStorage.getItem('home-panel-tab'))).toBe('room:office');
   });
 
-  test('closes with Escape and gives the focus back to the entry; the open room’s row says so', async ({house}) => {
+  test('a section’s tile shows the section, and its own dock button is the selected one', async ({house}) => {
+    tabletOnly();
+    await house.root().locator('#rail #moretab').click();
+    await house.root().locator('#morelist hp-stat-tile[key="energy"] button').click();
+    await expect(house.root().locator('#pane-energy')).toBeVisible();
+    await expect(house.root().locator('#pane-more')).toBeHidden();
+    await expect(house.root().locator('#rail [data-tab="energy"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(house.root().locator('#rail #moretab')).toHaveAttribute('aria-selected', 'false');
+    // no Back on a tablet: the section has its own button in the dock
+    await expect(house.root().locator('#moreback')).toHaveCount(0);
+  });
+
+  test('from a room it opened, More again shows the page, and a dock button leaves it', async ({house}) => {
     tabletOnly();
     await openRoomFromDock(house, 'kitchen');
-    const entry = house.root().locator('#rail #roomstab');
-    await entry.focus();
-    await house.page.keyboard.press('Enter');
-    const row = house.root().locator('hp-rooms-sheet .arow[data-room="kitchen"]');
-    await expect(row).toHaveAttribute('aria-current', 'true');
-    await expect(house.root().locator('hp-rooms-sheet .arow[data-room="office"]')).toHaveAttribute(
-      'aria-current',
-      'false',
-    );
-    await house.page.keyboard.press('Escape');
-    await expect(house.root().locator('hp-rooms-sheet .sheet')).toBeHidden();
-    await expect(entry).toBeFocused();
+    const entry = house.root().locator('#rail #moretab');
+    await expect(entry).toHaveAttribute('aria-selected', 'true');
+    await entry.click();
+    await expect(house.root().locator('#pane-more')).toBeVisible();
+    await expect(house.root().locator('#pane-room')).toBeHidden();
+    await house.root().locator('#rail [data-tab="lights"]').click();
+    await expect(house.root().locator('#pane-lights')).toBeVisible();
+    await expect(house.root().locator('#pane-more')).toBeHidden();
+    await expect(entry).toHaveAttribute('aria-selected', 'false');
   });
 
   test('is one tab stop of the dock: the keyboard walks to it after the sections', async ({house}) => {
     tabletOnly();
     await house.root().locator('#rail [data-tab="auto"]').focus();
     await house.page.keyboard.press('ArrowRight');
-    await expect(house.root().locator('#rail #roomstab')).toBeFocused();
+    await expect(house.root().locator('#rail #moretab')).toBeFocused();
     await house.page.keyboard.press('ArrowRight');
     await expect(house.root().locator('#rail [data-tab="home"]')).toBeFocused();
   });
@@ -397,9 +428,8 @@ test.describe('the dock’s Rooms entry', () => {
     await expect(house.root().locator('#pane-room hp-header-bar h1')).toHaveText('Living room');
   });
 
-  test('is not on the phone, whose More page lists the rooms', async ({house}) => {
+  test('the phone’s More page lists the rooms too', async ({house}) => {
     phoneOnly();
-    await expect(house.root().locator('#rail #roomstab')).toBeHidden();
     await house.root().locator('#moretab').click();
     await expect(house.root().locator('hp-more-page .arow[data-room="office"]')).toBeVisible();
   });
@@ -534,20 +564,14 @@ test.describe('a section whose name is long on the phone bar', () => {
 test.describe('the dock in French', () => {
   test.use({houseOpts: {cfg: FULL_CFG, lang: 'fr', time: AFTERNOON, frozen: true}});
 
-  test('names and tooltips every button in French, with Pièces for the Rooms entry on a tablet', async ({house}) => {
+  test('names and tooltips every button in French, and Plus, the More page, in French too', async ({house}) => {
     for (const name of ['Maison', 'Lumières', 'Climat']) {
       await expect(house.root().getByRole('tab', {name, exact: true})).toHaveAttribute('title', name);
     }
-    if (test.info().project.name.startsWith('phone')) {
-      await expect(house.root().getByRole('tab', {name: 'Plus', exact: true})).toHaveAttribute('title', 'Plus');
-      return;
-    }
-    await expect(house.root().getByRole('tab', {name: 'Pièces', exact: true})).toHaveAttribute('title', 'Pièces');
-    await house.root().locator('#rail #roomstab').click();
-    await expect(house.root().locator('hp-rooms-sheet').getByRole('dialog', {name: 'Pièces'})).toBeVisible();
-    await expect(
-      house.root().locator('hp-rooms-sheet').getByText('Toutes les pièces de la maison').first(),
-    ).toBeVisible();
+    await expect(house.root().getByRole('tab', {name: 'Plus', exact: true})).toHaveAttribute('title', 'Plus');
+    await house.root().locator('#rail #moretab').click();
+    await expect(house.root().locator('hp-more-page').getByText('Toutes les sections')).toBeVisible();
+    await expect(house.root().locator('hp-more-page').getByText('Pièces', {exact: true})).toBeVisible();
   });
 });
 
@@ -600,9 +624,10 @@ test.describe('the dock with large text', () => {
 test.describe('what is not the dock', () => {
   test.use({houseOpts: {cfg: FULL_CFG, design: 'material', time: AFTERNOON, frozen: true}});
 
-  test('Material keeps its rail and its bar: labels showing, no Rooms entry, no dock', async ({house}) => {
+  test('Material keeps its rail and its bar: labels showing, no More on the tablet, no dock', async ({house}) => {
     await expect(house.root().locator('#app')).not.toHaveClass(/\bdk\b/);
-    await expect(house.root().locator('#rail #roomstab')).toHaveCount(0);
+    if (!test.info().project.name.startsWith('phone'))
+      await expect(house.root().locator('#rail #moretab')).toBeHidden();
     const label = house.root().locator('#rail [data-tab="lights"] span');
     expect((await label.boundingBox())!.width).toBeGreaterThan(10);
     if (test.info().project.name.startsWith('phone')) {

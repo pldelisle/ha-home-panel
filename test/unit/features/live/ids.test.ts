@@ -38,6 +38,26 @@ describe('liveIds', () => {
     );
   });
 
+  test('follow Home Assistant’s own updates and the backup’s four sensors, and not a device’s firmware (spec 49)', () => {
+    const store = storeOf(fullHouse, FULL_CFG);
+    const ids = liveIds(store);
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        'sensor.backup_backup_manager_state',
+        'sensor.backup_last_successful_automatic_backup',
+        'sensor.backup_last_attempted_automatic_backup',
+        'sensor.backup_next_scheduled_automatic_backup',
+        'update.home_assistant_core_update',
+        'update.studio_code_server_update',
+        'update.home_panel_update',
+      ]),
+    );
+    expect(ids).not.toContain('update.gateway_firmware');
+    const off = liveIds(storeOf(fullHouse, {...FULL_CFG, upkeep: {enabled: false}}));
+    expect(off).not.toContain('update.home_panel_update');
+    expect(off).not.toContain('sensor.backup_backup_manager_state');
+  });
+
   test('follow every light, which the Home sentence counts (spec 33), groups and members alike', () => {
     const ids = liveIds(storeOf(fullHouse, FULL_CFG));
     expect(ids).toEqual(

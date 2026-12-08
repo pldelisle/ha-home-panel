@@ -1,0 +1,86 @@
+/*
+ * <hp-dock-menu>'s look (spec 50): the page menu's surface for a dock button's quick actions, a popover in the top layer with 44px rows (48px under Material), an icon and a label in each.
+ * The place under, above or beside the button is set by the element when it opens. It fades and scales from 0.96 on --motion-state-ms; nothing under Reduce Motion.
+ */
+:host {
+  display: contents;
+}
+.dockmenu-pop {
+  inset: auto;
+  margin: 0;
+  padding: 6px;
+  border: 0;
+  min-width: 200px;
+  max-width: calc(100vw - 16px);
+  overflow: hidden;
+  background: var(--card);
+  color: var(--fg);
+  border-radius: var(--shape-menu);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--pop-shadow);
+  transform-origin: center top;
+}
+.dockmenu-pop[data-origin='bottom'] {
+  transform-origin: center bottom;
+}
+.dockmenu-pop[data-origin='start'] {
+  transform-origin: left center;
+}
+.dockmenu-pop:popover-open {
+  display: flex;
+  flex-direction: column;
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--motion-state-ms) var(--motion-standard),
+    transform var(--motion-state-ms) var(--motion-standard);
+  @starting-style {
+    opacity: 0;
+    transform: scale(var(--dialog-grow-from));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dockmenu-pop:popover-open {
+    transition: none;
+  }
+}
+.dockmenu-pop button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--shape-menu);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: calc(15px * var(--tx));
+  text-align: start;
+  cursor: pointer;
+}
+.dockmenu-pop button svg {
+  flex: none;
+  color: var(--fg2);
+}
+.dockmenu-pop button b {
+  font-weight: 600;
+  font-size: inherit;
+  white-space: nowrap;
+}
+.dockmenu-pop button:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: -2px;
+}
+.dockmenu-pop button:hover {
+  background: var(--card2);
+}
+:host([design='material']) .dockmenu-pop {
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
+  box-shadow: var(--elevation-2);
+}
+:host([design='material']) .dockmenu-pop button {
+  min-height: 48px;
+}

@@ -91,7 +91,7 @@ The by-hand install and the [updater](#update-from-home-assistant) take the late
        sidebar_title: Home panel
        sidebar_icon: mdi:home-analytics
        url_path: home-panel
-       module_url: /local/home-panel/home-panel.js?v=3.3.0
+       module_url: /local/home-panel/home-panel.js?v=3.4.0
    ```
 
 4. Restart Home Assistant. The panel shows up in the sidebar.
@@ -190,6 +190,18 @@ Two rooms can be linked so that one switch, brightness slider or colour slider m
         - lights: [light.living_room_lamps, light.tv_lamps]
           switch: input_boolean.living_room_lights_linked
         - [office, hallway]
+```
+
+The **Lights key** in the Lights bar is **All off** while a light is on and **Back on** while every light is off. Back on turns on the lights that were on when the house last went dark (read from Home Assistant's recorder, so every screen gives the same answer and nothing is stored), and it turns them on bare: a `light.turn_on` with the lights and nothing else, one call per Adaptive Lighting switch, so Adaptive Lighting picks the brightness and colour for the hour and no light is marked as set by hand. It never calls an `adaptive_lighting` or `switch` service. Every option is optional:
+
+```yaml
+      lights_key:
+        bring_back: last        # last (default): the lights on when the house went dark; set: always the lights below
+        lights: [light.living_room_lamps, light.kitchen_island]   # a group counts as its lights
+        remember_hours: 24      # 1 to 168: how far back the memory looks
+        scenes:                 # optional, for rooms without Adaptive Lighting only; none by default
+          - {at: '06:00', scene: scene.morning}
+          - {at: '18:00', scene: scene.evening}
 ```
 
 ### Which devices the panel shows
@@ -354,6 +366,19 @@ The **Devices** card says how many devices are connected and lists the devices t
           - binary_sensor.energy_gateway_ping
 ```
 
+### Home Assistant's own health
+
+For an admin, the Status checks (behind the attention pill) also say when Home Assistant itself needs a look, and nothing else: **repairs waiting** (red when one is critical; one you ignored in Settings, Repairs does not count), **updates to install** (naming up to three) and **Backup overdue** or **Last backup failed**. When all is well, they say "Home Assistant up to date" and "Backups up to date". Only Home Assistant's own software counts: Home Assistant Core, Operating System, Supervisor, the apps and the Marketplace's projects; a device's firmware never does. A house with no automatic backup set up is told nothing about backups. Nobody who is not an admin sees any of it, and the panel never asks Home Assistant for the repairs for them. The panel switches nothing: it never installs, fixes or backs up.
+
+The panel finds the updates by the integration that made them and the backup by the backup integration's own sensors, so there is nothing to configure; the block below only changes the defaults, and House settings has the same three fields under Home Assistant.
+
+```yaml
+      upkeep:
+        enabled: true # false: no repairs, updates or backup in the Status checks
+        backup_overdue_days: 7 # a backup older than this is overdue (1 to 60)
+        update_platforms: [hassio, marketplace, hacs] # the integrations whose updates are Home Assistant's own
+```
+
 ## Optional: the home health bridge
 
 If you run a [Prometheus](https://prometheus.io) monitoring stack with health rules (`home:scope_state` for each area and `home:attention_age_seconds` for each issue), a Home Assistant package can bring them to the panel as sensors: one for each of Internet, DNS, Pi-hole and UniFi, and one for the issues being watched. It also brings what the panel needs to tell whether the internet works: whether real websites answer over IPv4 and IPv6, the response time to two public targets, the speed now, which internet lines are up and their failover priority (from UnPoller), the last speed test, your plan's speed and the drops of the month. The Network page draws them as the Internet card, and the DNS card shows how many lookups the ad blocker stopped in the last 24 hours and how fast DNS answers (the package reads them from your ad blocker's exporter, whose job it calls `pihole`; change that in the package if yours differs). The package also brings the Wi-Fi's health from UnPoller: how busy each access point's airtime is (the panel draws it as a ring on the access point's tile), how many packets each access point resends, how many devices have a weak signal, how many people are on the VPN and how full each network's DHCP pool is. The Devices card says the weak signals and the VPN users, and names a network whose pool is 80 percent full or more. The panel joins an access point to the package's rows by its MAC address, else by the name your UniFi controller gives the device (not a name you gave it in Home Assistant).
@@ -412,6 +437,7 @@ Anyone can arrange the panel: what each page shows, in which order, and how big.
 | -------------------------------------------------- | ---------------------------------------------- |
 | ![Home in edit mode](docs/arrange-edit-tablet.png) | ![The library](docs/arrange-library-phone.png) |
 
+- **Hold a dock icon for quick actions.** Hold a dock icon for half a second (or right-click it, or press the menu key or Shift+F10 on it) and a small menu opens at the icon: on Lights, **All off** and your scenes (up to four, in the order of your `scenes:` option); on Media, **Pause** for what is playing and **Play** for what is paused. A tap still opens the page, and the other icons have no menu. It is off in edit mode, on a look-only screen and on the idle clock.
 - **Hold to edit.** Hold a finger on a tile, a card or the ground of a page for about a second. The tiles wobble (they take a dashed outline instead when your device asks for Reduce Motion) and a bar appears above the dock with **Add**, **Undo**, **Reset this page** and **Done**. There is a way in with no hold too: **Edit this page** in the Settings popup (the gear), a right click, or the menu key. Edit mode ends with Done, with Escape, when you go to another section, when the panel goes to its idle clock, or after three minutes without a touch. Nothing is lost by leaving: every change was saved as you made it.
 - **What can be arranged.** Home, each room's page, the Lights, Climate, Automations and Devices tabs and the pages you make yourself (below). The other tabs (Energy, Car and so on) stay as the panel composes them; you can only take their button out of the dock.
 - **Order.** Drag a tile where you want it and the others make room. Without a drag, a tile has a menu (the round button at its top right) with **Move earlier** and **Move later**, and a tile you have focused with the keyboard moves with the arrow keys.

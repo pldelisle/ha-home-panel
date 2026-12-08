@@ -175,13 +175,13 @@ test.describe('the dock on the side, icons only', () => {
     await expect(tab(house, order[2])).toBeFocused();
     await house.page.keyboard.press('ArrowLeft');
     await expect(tab(house, order[1])).toBeFocused();
-    // the Rooms entry ends the column
+    // More ends the column
     await house.page.keyboard.press('End');
-    await expect(rail(house).locator('#roomstab')).toBeFocused();
+    await expect(rail(house).locator('#moretab')).toBeFocused();
     await house.page.keyboard.press('Home');
     await expect(tab(house, 'home')).toBeFocused();
     await house.page.keyboard.press('ArrowUp');
-    await expect(rail(house).locator('#roomstab')).toBeFocused();
+    await expect(rail(house).locator('#moretab')).toBeFocused();
     await house.page.keyboard.press('Home');
     await house.page.keyboard.press('ArrowDown');
     await house.page.keyboard.press('Enter');
@@ -213,8 +213,8 @@ test.describe('the dock on the side, icons only', () => {
     // the last section is reached by the keyboard and scrolled to
     await tab(house, 'home').focus();
     await house.page.keyboard.press('End');
-    await expect(rail(house).locator('#roomstab')).toBeFocused();
-    const b = await box(house, '#roomstab');
+    await expect(rail(house).locator('#moretab')).toBeFocused();
+    const b = await box(house, '#moretab');
     expect(b.bottom).toBeLessThanOrEqual(p.bottom);
     expect(b.top).toBeGreaterThanOrEqual(p.top);
   });
@@ -225,8 +225,11 @@ test.describe('the dock on the side, icons only', () => {
     // a point of the pill near its top, which is a button
     const top = [(p.left + p.right) / 2, p.top + 30] as const;
     expect((await topAt(house, ...top)).inDock).toBe(true);
-    await house.root().locator('#rail #roomstab').click();
-    await expect(house.root().locator('hp-rooms-sheet .sheet')).toBeVisible();
+    // the library: from the gear, edit mode, then the edit bar's Add
+    await house.root().locator('#gear').click();
+    await house.root().locator('[data-edit]').click();
+    await house.root().locator('.editadd').click();
+    await expect(house.root().locator('hp-library-sheet .sheet')).toBeVisible();
     expect((await topAt(house, ...top)).inDock).toBe(false);
   });
 
