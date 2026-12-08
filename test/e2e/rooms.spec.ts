@@ -75,8 +75,8 @@ test.describe('the rooms of the full house', () => {
     expect(await itemKeys(house)).toEqual([
       'light:office',
       'thermostat:office',
-      'device:vacuum.office_vacuum',
       'climate:room-chart:office',
+      'device:vacuum.office_vacuum',
       'card:part.air',
       'card:part.cams',
     ]);
@@ -240,42 +240,6 @@ test.describe('the Air part of a room', () => {
     await expect(house.root().locator('hp-air-history')).toHaveCount(0);
     await expect(pane(house)).toBeVisible();
   });
-
-  test('the detail opens as a sheet over the room on a tablet, and the room stays', async ({house}) => {
-    tabletOnly();
-    await openRoom(house, 'office');
-    await air(house).getByRole('button', {name: 'Every room and the outside air'}).click();
-    const sheet = house.root().locator('#pane-air hp-air-pane hp-sheet');
-    await expect(sheet).toHaveAttribute('open', '');
-    await expect(sheet.locator('h2[slot="title"]')).toHaveText('Air quality');
-    await expect(sheet.locator('hp-air-detail hp-air-room')).toHaveCount(1);
-    await expect(roomsEntry(house)).toHaveAttribute('aria-selected', 'true');
-    await expect(house.root().locator('#rail [data-tab="air"]')).toHaveAttribute('aria-selected', 'false');
-    await expect(house.root().locator('#pane-air')).toHaveClass(/behind/);
-    await house.page.keyboard.press('Escape');
-    await expect(sheet).toHaveCount(0); // the pane draws a sheet only while it is open
-    await expect(pane(house)).toBeVisible();
-    await expect(house.root().locator('#pane-air')).not.toHaveClass(/behind/);
-  });
-
-  test('a room that goes away while the detail is open over it takes the sheet with it, and Home shows', async ({
-    house,
-  }) => {
-    tabletOnly();
-    await openRoom(house, 'office');
-    await air(house).getByRole('button', {name: 'Every room and the outside air'}).click();
-    await expect(house.root().locator('#pane-air hp-air-pane hp-sheet')).toHaveAttribute('open', '');
-    // the office's area is deleted in Home Assistant: its light and its purifier are in no room any more
-    await house.removeArea('office');
-    await expect(roomsEntry(house)).toHaveAttribute('aria-selected', 'false');
-    await expect(house.root().locator('hp-sheet[open]')).toHaveCount(0);
-    await expect(house.root().locator('#pane-home')).toBeVisible();
-    await expect(pane(house)).toBeHidden();
-    // nothing is left open in the host either: another room does not find the detail's sheet open over it
-    await openRoom(house, 'kitchen');
-    await expect(house.root().locator('hp-sheet[open]')).toHaveCount(0);
-    await expect(house.root().locator('#pane-air')).not.toHaveClass(/behind/);
-  });
 });
 
 // The Media part (#509): the room's speakers and, when it sits there, the television, as the Media page's cards (a speaker's `l` while it plays, the television's `w`); the controls open over the room.
@@ -376,18 +340,11 @@ test.describe('the Security part of a room', () => {
     await openRoom(house, 'living_room');
     await expect(section(house).locator('hp-camera-card .camlbl b')).toHaveText(['Porch']);
     await expect(section(house).locator('hp-sensor-card hp-device-tile .name')).toHaveText(['Front door']);
-    // the room's alarm comes first (the house's), then its leak sensors (none here), then its locks (its front door's), then its garage doors (none), then the cameras' card, then the sensors'
+    // the room's alarm comes first (the house's), then its leak sensors (none here, so no row), then its locks (its front door's), then its garage doors (none, no row), then the cameras, then the sensors
     const order = await section(house)
       .locator('hp-security-room > *')
       .evaluateAll(cards => cards.map(c => c.localName));
-    expect(order).toEqual([
-      'hp-alarm-tiles',
-      'hp-leak-tiles',
-      'hp-lock-tiles',
-      'hp-cover-tiles',
-      'hp-camera-card',
-      'hp-sensor-card',
-    ]);
+    expect(order).toEqual(['hp-alarm-tiles', 'hp-lock-tiles', 'hp-camera-card', 'hp-sensor-card']);
     // a door that opens is a later state change: the camera keeps its registry row, so it stays in the room
     await house.setState('binary_sensor.front_door', {state: 'on'});
     await expect(section(house).locator('hp-sensor-card hp-device-tile[tone="warn"] .state .now')).toHaveText('Open');

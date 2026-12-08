@@ -1,9 +1,14 @@
 /*
- * <hp-security-room>'s own rules: its place in a room view's section: the cameras' card, then the sensors', one under the other.
- * The cards' own rules are theirs (camera-card.element.css, sensor-card.element.css).
+ * <hp-security-room>'s own rules: its place in a room view: the alarm, leaks, locks and garage rows, the cameras, then the sensors, one under the other, each a category with its heading row (ADR 0075).
+ * The cards' own rules are theirs (camera-card.element.css, sensor-card.element.css, plain); the device rows' headings take the room's heading look through the `--hp-row-heading-*` hooks (devices/tiles.css).
  */
 :host {
   display: grid;
-  gap: 12px;
+  gap: var(--page-gap, 16px);
   min-width: 0;
+  --hp-row-heading-font: var(--f-num);
+  --hp-row-heading-weight: var(--num-w);
+  --hp-row-heading-size: calc(20px * var(--tx));
+  --hp-row-heading-color: var(--fg);
+  --hp-row-heading-margin: 0 4px 12px;
 }

@@ -469,6 +469,16 @@ export const en = {
   'room.back': 'Home',
   'room.reading.temperature': 'Temperature {n}',
   'room.reading.humidity': 'Humidity {n}',
+  // a room view's category headings (src/shell/room-sections.ts, ADR 0075): the title of each category of the room's items, and the Lights summary at the row's end
+  'room.section.lights': 'Lights',
+  'room.section.media': 'Media',
+  'room.section.climate': 'Climate',
+  'room.section.devices': 'Devices',
+  'room.section.scenes': 'Scenes',
+  'room.section.sensors': 'Sensors',
+  // a plural with one form, so the French one (allumée, allumées) has its categories to match
+  'room.section.lightsOn': '{on, plural, one {# of {n} on} other {# of {n} on}}',
+  'room.section.lightsOff': 'All off',
   // the More page (src/shell/more-page.ts), of the phone's bar and the tablet's dock: its title and the line under it
   'more.title': 'More',
   'more.sub': 'All sections',
@@ -1172,7 +1182,6 @@ export const en = {
   'air.rh': '{n}% RH',
   // a room view's part (ADR 0039): the room's humidity in its header, and the button that opens the whole Air detail over it
   'air.humidityChip': '{n} %',
-  'air.roomDetails': 'Every room and the outside air',
   // a room's detail and the purifier's controls
   'air.offlineHint': "The purifier is offline, so it can't be adjusted right now.",
   'air.automagicHint': "Automagic sets the fan from the room's sensors{clauses}.",

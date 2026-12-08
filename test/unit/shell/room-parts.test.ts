@@ -117,17 +117,17 @@ describe('the order of a room', () => {
   );
   const lamps = slotted('lights', ['office'], [{key: 'light:office', size: 'l', slot: 'lights'}]);
 
-  test('is the lights, the media, the thermostat, the blinds and other devices, the scenes, the sensors and the chart, whoever lists them', () => {
+  test('is the lights, the media, the thermostat and its chart, the blinds and other devices, the scenes and the sensors, whoever lists them', () => {
     // the registry's order puts Climate before the others and Devices before Media, which the slots overrule
     expect(roomItemKeys([tstat, devs, media, scenes, lamps], env, 'office', 'tablet')).toEqual([
       'light:office',
       'speaker:a',
       'thermostat:office',
+      'climate:room-chart:office',
       'device:cover.a',
       'device:fan.a',
       'scenes.room:office',
       'sensor:sensor.a',
-      'climate:room-chart:office',
     ]);
   });
 

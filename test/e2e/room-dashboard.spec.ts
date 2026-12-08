@@ -20,17 +20,17 @@ const sizes = (house: House) =>
     .locator('#hroom > [data-key]')
     .evaluateAll(els => els.map(e => e.getAttribute('data-size')));
 
-// what the living room draws, in this order: the lights, the media, the thermostat, the blinds and other devices, the scenes, the sensors (none here), the chart, then the subjects with no tiles of their own
+// what the living room draws, in this order: the lights, the media, the thermostat and the chart, the blinds and other devices, the scenes, the sensors (none here), then the subjects with no tiles of their own
 const LIVING_ROOM = [
   ['light:living_room', 'l'],
   ['speaker:media_player.living_room_speaker', 'l'],
   ['media:tv', 'w'],
   ['thermostat:living_room', 'w'],
+  ['climate:room-chart:living_room', 'w'],
   ['device:cover.living_room_blind', 's'],
   ['device:switch.reading_lamp_plug', 's'],
   ['device:input_boolean.guest_mode', 's'],
   ['scenes.room:living_room', 'row'],
-  ['climate:room-chart:living_room', 'w'],
   ['card:part.cams', 'row'],
 ] as const;
 

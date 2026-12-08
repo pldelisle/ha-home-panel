@@ -20,15 +20,19 @@ const ADD_PROTECT_URL = '/config/integrations/dashboard/add?domain=unifiprotect'
 export class CameraCard extends LitElement {
   static override properties = {
     view: {attribute: false},
+    plain: {type: Boolean, reflect: true},
   };
   /** The model's cameras: the title and count, the empty state's words, and the tiles. */
   declare view: SecurityViewModel['cameras'] | undefined;
+  /** A room view's section rather than a card: no box, the title line a heading row on the background, the snapshots under it (the room's category headings, ADR 0075). */
+  declare plain: boolean;
 
   // The element's own rules, the card's chrome as the host's and what only its tree has, are in camera-card.element.css.
   static override styles = [common, unsafeCSS(forShadow(cardOwn))];
 
   constructor() {
     super();
+    this.plain = false;
     // `glass` and `compact` come from the shell as host attributes the element's rules test
     new AppearanceConsumer(this);
   }
@@ -38,10 +42,15 @@ export class CameraCard extends LitElement {
     if (!view) return nothing;
     // the box is an inner element: the glass's lens is looked up from the root the rule's element is in, and a host is in the pane's
     return html`<div class="camcard">
-        <div class="top"><span class="lbl">${view.title}</span><span class="right">${view.count}</span></div>
+        <div class="top">
+          ${this.plain ? html`<h3 class="lbl">${view.title}</h3>` : html`<span class="lbl">${view.title}</span>`}<span
+            class="right"
+            >${view.count}</span
+          >
+        </div>
         ${view.empty ? this.renderEmpty(view.emptyText) : this.renderGrid(view.tiles)}
       </div>
-      ${lens}`;
+      ${this.plain ? nothing : lens}`;
   }
 
   private renderEmpty({title, hint, link}: SecurityViewModel['cameras']['emptyText']) {
