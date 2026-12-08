@@ -2,7 +2,6 @@
 // Pattern: a pure function at the language seam (ADR 0013), a humble object's other half (Meszaros, Fowler): inputs in, the strings
 // the list and the phone's tiles place out, every word through `deps.t`; the legacy `climItems()`'s rules.
 // Must not: import Lit or the DOM, read state or the clock, or hold a word a person reads (a catalog key says it).
-import {dewPoint} from '../../core/comfort.ts';
 import {withSuffix} from '../../core/figures.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
 import {power, temperatureFigure, type Formatters} from '../../core/i18n/format.ts';
@@ -76,7 +75,7 @@ export interface ClimateItem extends Pick<Reading, 'value' | 'missing'> {
   note?: string;
   /** A room's marks on Climate's page (spec 48): Warmest, Coolest, Most humid, Driest, and a low battery in the warning ink; absent where nothing asks for them, or none applies. */
   marks?: readonly TileMark[];
-  /** A room's humidity and dew point under its figure ("38% · dew point 5.6°"); absent where nothing asks for it, and without a humidity. */
+  /** A room's humidity under its figure ("38%"); absent where nothing asks for it, and without a humidity. */
   line?: string;
 }
 
@@ -171,17 +170,15 @@ const MARK_WORDS: Record<MarkId, MessageKey> = {
   dry: 'climate.mark.dry',
 };
 
-/** A room's humidity and dew point as the tile's small line: "38% · dew point 5.6°", the humidity alone when the dew point cannot be computed; none without a humidity. */
-function airLine(room: RoomPower, humidity: number | null, unit: ClimateInputs['unit'], {t, fmt}: ClimateItemsDeps) {
+/** A room's humidity as the tile's small line: "38%"; none without a humidity. */
+function airLine(humidity: number | null, {t, fmt}: ClimateItemsDeps) {
   if (humidity === null) return undefined;
-  const percent = t('climate.percent', {n: fmt.integer(Math.round(humidity))});
-  const dew = degreesOf(fmt, dewPoint(room.temperature, humidity, unit));
-  return dew === null ? percent : t('climate.tile.air', {humidity: percent, dew});
+  return t('climate.percent', {n: fmt.integer(Math.round(humidity))});
 }
 
 /** The items in list order: the whole house, each room, then the heat pump when the house has one. */
 export function climateItems(inputs: ClimateInputs, deps: ClimateItemsDeps): ClimateItem[] {
-  const {rooms, heatPump, heatPumpOn, readings, unit} = inputs;
+  const {rooms, heatPump, heatPumpOn, readings} = inputs;
   const {t, fmt} = deps;
   const marks = deps.marks ? climateMarks(inputs) : undefined;
   const average = averageTemperature(rooms);
@@ -203,7 +200,7 @@ export function climateItems(inputs: ClimateInputs, deps: ClimateItemsDeps): Cli
         text: t(MARK_WORDS[mark], mark === 'battery' ? {n: fmt.integer(Math.round(reading!.battery!))} : undefined),
         ...(mark === 'battery' ? {tone: 'warn' as const} : {}),
       }));
-      const line = marks ? airLine(room, reading?.humidity ?? null, unit, deps) : undefined;
+      const line = marks ? airLine(reading?.humidity ?? null, deps) : undefined;
       return {
         id: room.key,
         icon: room.icon,

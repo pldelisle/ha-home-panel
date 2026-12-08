@@ -1480,7 +1480,6 @@ export const fr: Record<MessageKey, string> = {
   'climate.mark.humid': 'Le plus humide',
   'climate.mark.dry': 'Le plus sec',
   'climate.mark.battery': 'Pile {n} %',
-  'climate.tile.air': '{humidity} · point de rosée {dew}',
   'climate.opening.open':
     '{name}{others, plural, =0 {} one { et 1 autre} other { et # autres}} : {n} min d’ouverture, chauffage en marche',
   'climate.opening.closed':

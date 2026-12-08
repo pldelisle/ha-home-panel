@@ -25,7 +25,7 @@ export interface ClimateInputs {
   heatPumpOn: boolean;
   /** Each room's humidity and thermostat battery, by room key (spec 48). */
   readings: ReadonlyMap<string, RoomReadings>;
-  /** The house's temperature unit, which the comfort ranges and the dew point are read in. */
+  /** The house's temperature unit, which the comfort ranges are read in. */
   unit: TemperatureUnit;
   /** The comfort ranges in that unit. */
   comfort: ComfortRanges;
