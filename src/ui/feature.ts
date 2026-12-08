@@ -4,6 +4,7 @@
 // Lives in the kit so a feature can type its descriptor without importing the shell (ADR 0017); the registry is the shell's.
 // Must not: hold state, import a feature or the shell's elements, or draw: `pane` only returns a template.
 import type {TemplateResult} from 'lit';
+import type {Command} from '../core/commands.ts';
 import type {HeaterPicture, LightType, PanelSystemData} from '../core/ha.ts';
 import type {MessageKey} from '../core/i18n/en.ts';
 import type {Item as LayoutItem, KindRules, LayoutClass, Size} from '../core/layout.ts';
@@ -249,6 +250,16 @@ export interface Dashboard {
   resetPlan?(data: PanelSystemData, cls: LayoutClass): 'none' | 'remove' | 'shadow';
 }
 
+/** One entry of a dock button's menu (spec 50): what it says, its icon and the calls it sends, built by the feature's own command tables (ADR 0023). */
+export interface DockAction {
+  /** Stable, for tests: `lights.allOff`, `scene.<entity_id>`, `media.pause.<entity_id>`, `media.play.<entity_id>`. */
+  id: string;
+  /** Worded, in the house's language. */
+  label: string;
+  icon: IconName;
+  commands: readonly Command[];
+}
+
 export interface FeatureDescriptor {
   key: FeatureKey;
   /** The rail label, the pane heading and the More list. */
@@ -267,6 +278,8 @@ export interface FeatureDescriptor {
    * reader. Absent means never (spec 31: an alarm going off, a leak).
    */
   alert?: (env: FeatureEnv) => string | null;
+  /** The page's quickest actions, offered by a hold on its dock button (spec 50, ADR 0071), now; an empty list or absent means a hold shows no menu. */
+  dockActions?: (env: FeatureEnv) => readonly DockAction[];
   /** The word under the section in More; absent or null means none. */
   summary?: (env: FeatureEnv) => string | null;
   /**

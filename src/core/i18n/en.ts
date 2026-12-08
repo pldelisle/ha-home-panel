@@ -291,6 +291,8 @@ export const en = {
   'media.tvTurnedOff': 'TV turned off',
   'media.speakerPlaying': '{name} playing',
   'media.speakerPaused': '{name} paused',
+  'media.dock.pause': 'Pause {name}',
+  'media.dock.play': 'Play {name}',
   'media.sceneOn': '{name} on',
   'media.modeOn': '{name} on',
   'media.modeOff': '{name} off',
@@ -434,6 +436,8 @@ export const en = {
   // a section's name where the phone bar has room for one short word under its icon (the title stays the tooltip and the name a screen reader reads)
   'auto.short': 'Routines',
   // the dock and the rail (src/shell/home-panel.ts): the section tabs' name as a list, and the dock's Rooms entry, which is also the Rooms sheet's heading and Home's Rooms section's
+  'dock.holdHint': 'Hold, or press Shift+F10, for quick actions',
+  'dock.menu': '{name} quick actions',
   'nav.sections': 'Sections',
   'nav.rooms': 'Rooms',
   // a room view on the phone: the button that returns to Home (src/shell/room-pane.ts)
