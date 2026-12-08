@@ -15,6 +15,7 @@ import {
   internetOutages,
   internetState,
   internetStateIds,
+  speedPlanIds,
   parseVector,
   type HealthInputs,
   type InternetInputs,
@@ -98,6 +99,25 @@ describe('internetStateIds', () => {
     expect(internetStateIds(config)).toContain('sensor.mine');
     expect(internetStateIds(config)).toContain('sensor.web4');
     expect(internetStateIds(config)).not.toContain('sensor.home_health_internet');
+  });
+});
+
+describe('speedPlanIds', () => {
+  test('are the last speed test’s four sensors and the plan’s two, which the speed card reads', () => {
+    expect(speedPlanIds(storeOf(houseOf([], [])).config)).toEqual([
+      'sensor.network_speedtest_download',
+      'sensor.network_speedtest_upload',
+      'sensor.network_speedtest_ping',
+      'sensor.network_speedtest_at',
+      'sensor.network_plan_download',
+      'sensor.network_plan_upload',
+    ]);
+  });
+
+  test('follow the config’s overrides', () => {
+    const {config} = storeOf(houseOf([], []), {entities: {network_plan_download: 'sensor.plan'}});
+    expect(speedPlanIds(config)).toContain('sensor.plan');
+    expect(speedPlanIds(config)).not.toContain('sensor.network_plan_download');
   });
 });
 

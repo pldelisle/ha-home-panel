@@ -178,7 +178,7 @@ export function healthIds(config: Pick<ResolvedConfig, 'entities'>): Record<Heal
   >;
 }
 
-/** The sensors that decide `internetState`: the Internet scope and the issues (the state is the rules'), the two web checks, the two line vectors and the response times. The header's stack follows these alone, not the speed or the plan. */
+/** The sensors that decide `internetState`: the Internet scope and the issues (the state is the rules'), the two web checks, the two line vectors and the response times. The header's stack follows these for its internet cards; the last speed test and the plan are `speedPlanIds`, the speed card's. */
 const INTERNET_STATE_KEYS = [
   'home_health_internet',
   'home_health_issues',
@@ -194,6 +194,22 @@ const INTERNET_STATE_KEYS = [
 export function internetStateIds(config: Pick<ResolvedConfig, 'entities'>): string[] {
   const ids = healthIds(config);
   return INTERNET_STATE_KEYS.map(key => ids[key]);
+}
+
+/** The last speed test's sensors and the plan's: what the stack's "speed below plan" card reads (the line's speed now and the drops stay the Network page's). */
+const SPEED_PLAN_KEYS = [
+  'network_speedtest_download',
+  'network_speedtest_upload',
+  'network_speedtest_ping',
+  'network_speedtest_at',
+  'network_plan_download',
+  'network_plan_upload',
+] as const satisfies readonly HealthIdKey[];
+
+/** The ids the last speed test and the plan are read from, whatever the config renamed them to. */
+export function speedPlanIds(config: Pick<ResolvedConfig, 'entities'>): string[] {
+  const ids = healthIds(config);
+  return SPEED_PLAN_KEYS.map(key => ids[key]);
 }
 
 /** One row of a Prometheus instant vector: its labels, its value (null when `NaN` or `±Inf`) and its timestamp. */
