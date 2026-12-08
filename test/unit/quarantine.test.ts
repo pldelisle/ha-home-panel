@@ -10,6 +10,7 @@ import {
   type Quarantined,
   type UnstableShot,
 } from '../e2e/quarantine.ts';
+import {KNOWN} from '../e2e/sweep/rules.ts';
 
 const E2E = new URL('../e2e/', import.meta.url);
 
@@ -98,5 +99,18 @@ describe('the unstable shots', () => {
     }
     const shots = UNSTABLE_SHOTS.map(e => e.shot);
     expect(new Set(shots).size).toBe(shots.length);
+  });
+});
+
+describe('the gate of the WebKit run', () => {
+  // The gate of #557 (#585): a ceiling on each list, so a count can only be raised on purpose: an entry is added together with an issue,
+  // and its number here is raised in the same pull request. The ten quarantined are #1006 and stay for good (the owner's decision,
+  // 2026-12-07): Playwright's WebKit draws no `backdrop-filter`, so those live-blur contrast tests cannot pass in it. The other two lists stay empty.
+  const CEILING = {quarantine: 10, unstableShots: 0, known: 0};
+
+  test('none holds more than its ceiling', () => {
+    expect(QUARANTINE.length, 'QUARANTINE').toBeLessThanOrEqual(CEILING.quarantine);
+    expect(UNSTABLE_SHOTS.length, 'UNSTABLE_SHOTS').toBeLessThanOrEqual(CEILING.unstableShots);
+    expect(KNOWN.length, 'KNOWN').toBeLessThanOrEqual(CEILING.known);
   });
 });

@@ -42,7 +42,7 @@ Every section is optional. A section shows only when its entities exist, so a ho
 
 ## Install
 
-**What it needs.** Home Assistant 2025.8 or later. A browser at Safari 26 or iOS 26, or a current Chrome, Edge or Firefox: the JavaScript is built for ES2025 (Safari 26, Chrome 136, Firefox 138), and older browsers are not supported.
+**What it needs.** Home Assistant 2025.8 or later. A browser at Safari 26 or iOS 26, or a current Chrome, Edge or Firefox: the JavaScript is built for ES2025 (Safari 26, Chrome 136, Firefox 138), and older browsers are not supported. CI runs the tests in Chromium and in WebKit (Playwright's build, the engine of Safari and iOS).
 That leaves out many older wall tablets today, an iPad that cannot update to iPadOS 26 among them: the panel does not open there. Try the device's browser on the [latest release](../../releases/latest) before you mount it on the wall.
 
 There are two ways to install it. **With HACS** is the one to pick unless you have a reason: no file to copy, no YAML, and each release is offered as an update. **By hand** is the zip and a `panel_custom:` block. Use one or the other, not both.
