@@ -326,7 +326,7 @@ for (const lang of ['en', 'fr'] as const) {
       phoneOnly(); // the phone's; a tablet's Media tab is the cards, which every shown tab covers
       await openTab(house, 'media');
       await house.root().locator('hp-media-item[data-key="media:tv"] button.tap').click();
-      await expect(house.root().locator('hp-media-pane hp-sheet hp-chart .apexcharts-canvas')).toBeVisible();
+      await expect(house.root().locator('hp-media-pane hp-sheet hp-tv-remote')).toBeVisible();
       await scanDialog(house, 'media.controls', 'hp-media-pane hp-sheet .sheet');
     });
 

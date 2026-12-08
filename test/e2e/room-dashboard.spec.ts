@@ -67,9 +67,7 @@ test.describe('the living room', () => {
     await expect(pane(house)).toBeVisible();
   });
 
-  test('a tap on the speaker’s card opens its sheet with the history first, and the play button opens none', async ({
-    house,
-  }) => {
+  test('a tap on the speaker’s card opens its player, and the play button opens none', async ({house}) => {
     await openRoom(house, 'living_room');
     const speaker = item(house, 'speaker:media_player.living_room_speaker');
     await speaker.getByRole('button', {name: 'Pause', exact: true}).click();
@@ -77,7 +75,7 @@ test.describe('the living room', () => {
     await expect(house.root().getByRole('dialog')).toHaveCount(0);
     await speaker.locator('button.tap').click();
     await expect(house.root().getByRole('dialog', {name: 'Living room'})).toBeVisible();
-    await expect(house.root().locator('#pane-media hp-sheet .inner').first().locator('hp-chart')).toHaveCount(1);
+    await expect(house.root().locator('#pane-media hp-sheet hp-player')).toHaveCount(1);
   });
 
   test('a tap on the television’s card opens its box', async ({house}) => {
