@@ -1,7 +1,7 @@
 // BodyPage: an arranged page that sits under a pane's own header, in the pane's `grid` slot (spec 40, ticket C12): a room view's (`<hp-room-page>`).
 // Pattern: template method (Gamma et al., Design Patterns) on `RegistryPane` (registry-pane.ts): a page says which `page` it is and what it `compose`s (and which `units` of those items are one block), and this base draws the grid of the
 // items of the registry (the layout is `resolveLayout` over the defaults and the item registry, saved under the page's key, ADR 0046). It draws nothing until the house's layout has answered (a page the shell seeds with what it has
-// read is settled from its first frame), so the default items do not flash before what an admin arranged; the room is always this grid, never its subjects under headings (spec 44, Dashboards 13).
+// read is settled from its first frame), so the default items do not flash before what an admin arranged; the room is always this grid (spec 44, Dashboards 13), its category headings titles between its items (`titles`, ADR 0074), never cards around them.
 // What the page composes is worked out from the house once for each state it is given (`lastOf`, one slot for each page and class).
 // Light DOM (ADR 0032): the items are the grid's children, styled by home-pane.css (the grid is `.hdash`).
 // Must not: draw the pane's header (it is not an item and does not move), know a subject, read an entity, or word anything the catalog does not.

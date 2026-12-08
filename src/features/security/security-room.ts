@@ -1,4 +1,5 @@
-// <hp-security-room>: the Security part of a room view: the room's alarm, its leak sensors, its locks, its garage doors, its cameras, then its door and motion sensors.
+// <hp-security-room>: the Security part of a room view: the room's alarm, its leak sensors, its locks, its garage doors, its cameras, then its door and motion sensors, each a category of the room under a plain heading row
+// (title, and the count or the doors' line at the end) on the background, with no card around it (ADR 0074): the part is `headed`, so the room's page draws no Security heading over it.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `securityModel`, run on the inputs cut to one area (ADR 0039): the same
 // `<hp-camera-card>` and `<hp-sensor-card>` the Security tab places, read by `readSecurity`. A tap asks for the camera's sheet or the
 // sensor's history (`CAMERA_SHEET`, `HISTORY_SHEET`), and a lock's button its sheet (`LOCK_SHEET`), which the Security pane draws and stays in the page behind (`overSheets`), so the room stays.
@@ -83,8 +84,8 @@ export class SecurityRoom extends LitElement {
     return html`<hp-alarm-tiles .alarms=${this.alarms}></hp-alarm-tiles
       ><hp-leak-tiles .leaks=${this.leaks}></hp-leak-tiles><hp-lock-tiles .locks=${this.locks}></hp-lock-tiles
       ><hp-cover-tiles .covers=${this.garages} .heading=${t('devices.cover.garageHeading')}></hp-cover-tiles
-      >${view.cameras.empty ? nothing : html`<hp-camera-card .view=${view.cameras}></hp-camera-card>`}${
-        view.sensors.hidden ? nothing : html`<hp-sensor-card .view=${view.sensors}></hp-sensor-card>`
+      >${view.cameras.empty ? nothing : html`<hp-camera-card plain .view=${view.cameras}></hp-camera-card>`}${
+        view.sensors.hidden ? nothing : html`<hp-sensor-card plain .view=${view.sensors}></hp-sensor-card>`
       }`;
   }
 }

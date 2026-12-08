@@ -3,7 +3,7 @@
 // the grid, wide, which holds its items side by side and is the one thing a drag lifts. The page listens to every change while it is the page on screen and to none while it is not (ADR 0012): what it reads is the registry's, whose
 // entities it does not know; a subclass narrows `storeIds` when it does.
 // Must not: draw a header, know a subject, read an entity, or word anything the catalog does not.
-import {html} from 'lit';
+import {html, type TemplateResult} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import type {PanelStore} from '../core/store.ts';
 import {ArrangedPane} from './arranged-pane.ts';
@@ -25,7 +25,19 @@ export abstract class RegistryPane extends ArrangedPane {
     }
   }
 
-  /** The grid's children: each item as its kind draws it, a unit as one wide block of its items. */
+  /**
+   * The titles the page draws between its items, by the key of the item each stands before (a room's category headings, ADR 0074), each with its own key for the grid's `repeat`. A title is a child of the grid
+   * with no `data-key`: no item, so it is never lifted, given a control or counted. None by default.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the arguments are the override's
+  protected titles(
+    _env: FeatureEnv,
+    _keys: readonly string[],
+  ): ReadonlyMap<string, {key: string; tpl: TemplateResult}> {
+    return new Map();
+  }
+
+  /** The grid's children: each item as its kind draws it, a unit as one wide block of its items, and a title before an item where the page has one. */
   protected renderItems(env: FeatureEnv) {
     const ctx = Object.assign(this.context, {
       compact: this.compact,
@@ -36,15 +48,26 @@ export abstract class RegistryPane extends ArrangedPane {
     });
     const {units} = this.layoutOf(env, this.layoutClass);
     const draw = (key: string) => itemKind(key, env)!.template(key, 's', env, ctx);
-    return repeat(
-      this.arranged(env),
-      item => item.key,
-      item => {
-        const unit = units.find(u => u[0] === item.key);
-        return unit
+    const items = this.arranged(env);
+    const titles = this.titles(
+      env,
+      items.map(item => item.key),
+    );
+    const children = items.flatMap(item => {
+      const unit = units.find(u => u[0] === item.key);
+      const child = {
+        key: item.key,
+        tpl: unit
           ? html`<div class="hunit" data-key=${item.key} data-size="w">${unit.map(draw)}</div>`
-          : itemKind(item.key, env)!.template(item.key, item.size, env, ctx);
-      },
+          : itemKind(item.key, env)!.template(item.key, item.size, env, ctx),
+      };
+      const title = titles.get(item.key);
+      return title ? [title, child] : [child];
+    });
+    return repeat(
+      children,
+      child => child.key,
+      child => child.tpl,
     );
   }
 }

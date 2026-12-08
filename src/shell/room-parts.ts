@@ -1,6 +1,6 @@
 // The room view's page rules (spec 40, ticket C12; spec 44, Dashboards 13): which items a room opens with and in what order, what a subject with no items of its own is on the page, and the library's first group.
 // Pattern: pure functions over plain data (Bernhardt, functional core) on the descriptors' `room` parts (ADR 0039): the shell asks each subject, in registry order, for its items in the room (`room.items`, the kinds a feature
-// contributes, ADR 0017), lays them out in the order of the room's slots (`ROOM_SLOTS`: the lights, the media, the thermostat, the devices, the scenes, the sensors, the chart), and a subject that lists none is one block,
+// contributes, ADR 0017), lays them out in the order of the room's slots (`ROOM_SLOTS`: the lights, the media, the thermostat and its chart, the devices, the scenes, the sensors), and a subject that lists none is one block,
 // `card:part.<key>`, after them, so that a saved layout never loses the tiles of a subject that has no item kinds yet. The key is spec 40's `card:` family.
 // Must not: touch the DOM or a global, read an entity, know what a key is drawn as, or mutate its arguments.
 import type {Item, LayoutClass} from '../core/layout.ts';
@@ -26,8 +26,11 @@ export const blocksOf = (
   areaId: string,
 ): FeatureDescriptor[] => subjectsOf(features, env, areaId).filter(f => !f.room?.items);
 
-/** The places of a room's dashboard, in order (spec 44, "A room"): a room opens with its lights, then its media, its thermostat, its blinds and other devices, its Scenes row, its sensors and its temperature chart. */
-export const ROOM_SLOTS: readonly RoomSlot[] = ['lights', 'media', 'climate', 'devices', 'scenes', 'sensors', 'chart'];
+/**
+ * The places of a room's dashboard, in order (spec 44, "A room"): a room opens with its lights, then its media, its thermostat and its temperature chart, its blinds and other devices, its Scenes row and its sensors. The chart
+ * follows the thermostat so that the room's Climate category is one run under one heading (ADR 0074).
+ */
+export const ROOM_SLOTS: readonly RoomSlot[] = ['lights', 'media', 'climate', 'chart', 'devices', 'scenes', 'sensors'];
 
 // an item with no slot (a subject's block) comes after the slots
 const placeOf = (slot: RoomSlot | undefined): number => (slot ? ROOM_SLOTS.indexOf(slot) : ROOM_SLOTS.length);

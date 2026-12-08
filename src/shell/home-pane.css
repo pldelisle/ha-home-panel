@@ -218,6 +218,38 @@ hp-dashboard-pane > hp-header-bar {
   font-size: calc(20px * var(--tx));
   letter-spacing: -0.01em;
 }
+/* A room view's category heading (ADR 0074, room-page.ts): a plain row on the background, no card: the title at the start, in the Rooms title's type, and the summary ("1 of 5 on") at the end in the secondary
+   ink; the category's tiles follow it. It is no item (no `data-key`), so it neither wobbles nor lifts in edit mode. */
+.hdash > .hsec {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  margin: 8px 4px -4px;
+}
+.hdash > .hsec:first-child {
+  margin-top: 0;
+}
+.hsec-t {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--f-num);
+  font-weight: var(--num-w);
+  font-size: calc(20px * var(--tx));
+  letter-spacing: -0.01em;
+  color: var(--fg);
+}
+.hsec-s {
+  flex: none;
+  font-size: calc(15px * var(--tx));
+  font-weight: 500;
+  color: var(--fg2);
+  font-variant-numeric: tabular-nums;
+}
 /* the phone: the weather card shows the Weather tab, the six tiles go two across (the grid's), the Security card follows, the scenes row comes first (the defaults' order) */
 .app.tabsv.cp .hwx {
   cursor: pointer;

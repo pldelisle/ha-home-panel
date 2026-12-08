@@ -444,6 +444,15 @@ export const en = {
   'room.back': 'Home',
   'room.reading.temperature': 'Temperature {n}',
   'room.reading.humidity': 'Humidity {n}',
+  // a room view's category headings (src/shell/room-sections.ts, ADR 0074): the title of each category of the room's items, and the Lights summary at the row's end
+  'room.section.lights': 'Lights',
+  'room.section.media': 'Media',
+  'room.section.climate': 'Climate',
+  'room.section.devices': 'Devices',
+  'room.section.scenes': 'Scenes',
+  'room.section.sensors': 'Sensors',
+  'room.section.lightsOn': '{on} of {n} on',
+  'room.section.lightsOff': 'All off',
   // the tablet's Rooms sheet (src/shell/rooms-sheet.ts), opened by the dock's Rooms entry: the line under its title and its Close button
   'rooms.sub': 'Every room of the house',
   'rooms.close': 'Close',
@@ -1150,7 +1159,6 @@ export const en = {
   'air.rh': '{n}% RH',
   // a room view's part (ADR 0039): the room's humidity in its header, and the button that opens the whole Air detail over it
   'air.humidityChip': '{n} %',
-  'air.roomDetails': 'Every room and the outside air',
   // a room's detail and the purifier's controls
   'air.offlineHint': "The purifier is offline, so it can't be adjusted right now.",
   'air.automagicHint': "Automagic sets the fan from the room's sensors{clauses}.",
