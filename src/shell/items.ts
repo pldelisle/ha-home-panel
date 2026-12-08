@@ -213,7 +213,8 @@ const KINDS: readonly HomeKind[] = [
   },
   {
     // a room view's subject that lists no items of its own is one block of the room (spec 40, C12): its part, drawn as one full-row card at the end of the room; known in a room view only.
-    // The block is named by its subject as a level-2 heading a screen reader hears and no one sees (the room view's subject heading before Dashboards 13), so the part's own headings (level 3) follow the bar's `h1` in order
+    // The room's page heads the block with the subject's title as a visible level-2 heading (ADR 0075); a part that draws its own headings (`headed`, Security) is named by its subject as a level-2 heading a screen reader
+    // hears and no one sees, so the part's own headings (level 3) follow the bar's `h1` in order
     prefix: 'card:part.',
     group: 'cards',
     sizes: ['row'],
@@ -229,8 +230,8 @@ const KINDS: readonly HomeKind[] = [
       return html`<div class="hpart" data-key=${key} data-size=${size} data-fit>
         ${
           feature?.room && env.room !== null
-            ? html`<h2 class="sr">${env.store.t(feature.title)}</h2>
-                ${feature.room.part(env, env.room)}`
+            ? html`${feature.room.headed ? html`<h2 class="sr">${env.store.t(feature.title)}</h2>` : nothing}
+              ${feature.room.part(env, env.room)}`
             : nothing
         }
       </div>`;

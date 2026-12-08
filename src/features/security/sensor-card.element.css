@@ -68,3 +68,24 @@
   font: var(--type-label-medium);
   letter-spacing: var(--track-label-medium);
 }
+/* plain (a room view's section, ADR 0075): no box, the title line is a heading row on the background as the room's other categories have (`.hsec`, home-pane.css), the tiles under it */
+:host([plain]) .sencard {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:host([plain]) .top {
+  margin: 0 4px 12px;
+}
+:host([plain]) .top .lbl {
+  margin: 0;
+  font-family: var(--f-num);
+  font-weight: var(--num-w);
+  font-size: calc(20px * var(--tx));
+  letter-spacing: -0.01em;
+}
+:host([plain]) .top .right {
+  font-size: calc(15px * var(--tx));
+}

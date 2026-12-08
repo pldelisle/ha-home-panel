@@ -732,7 +732,20 @@ describe.each([
     'room.',
     ['src/core/i18n/room-name.ts'],
     [],
-    ['room.back', 'room.reading.temperature', 'room.reading.humidity'],
+    [
+      'room.back',
+      'room.reading.temperature',
+      'room.reading.humidity',
+      // the room view's category headings (ADR 0075), the shell's and Lights', which came after the move
+      'room.section.lights',
+      'room.section.media',
+      'room.section.climate',
+      'room.section.devices',
+      'room.section.scenes',
+      'room.section.sensors',
+      'room.section.lightsOn',
+      'room.section.lightsOff',
+    ],
   ],
 ])('the %s move', (move, prefix, folders, extra, except = []) => {
   const moved = read(move);

@@ -15,7 +15,7 @@ import {adaptiveReading, houseLightTiles, lightRoomItems, lightRoomUnits, readLi
 import {lightsKinds} from './kinds.ts';
 import {lightsResetPlan} from './layout.ts';
 import {lightRoomAreas} from './model.ts';
-import {lightsCapsule} from './room-capsule.ts';
+import {lightsCapsule, lightsSummary} from './room-capsule.ts';
 import {HISTORY_SHEET, ROOM_SHEET, historyOf, roomKeyOf} from './sheets.ts';
 import './lights-pane.ts'; // defines <hp-lights-pane>
 import './lights-room.ts'; // defines <hp-lights-room>
@@ -83,6 +83,18 @@ export const lightsFeature: FeatureDescriptor = {
     items: ({store, systemData}, areaId, cls) => lightRoomItems(store, areaId, systemData, cls),
     units: ({store, systemData}, areaId, cls) => lightRoomUnits(store, areaId, systemData, cls),
     part: (_env, areaId) => html`<hp-lights-room .areaId=${areaId}></hp-lights-room>`,
+    // the end of the room's Lights heading: how many of its lights are on, of how many (ADR 0075)
+    summary: ({store}, areaId) => {
+      const {hass} = store;
+      return hass
+        ? lightsSummary(
+            lightAreas(hass.states, registriesOf(hass), store.names, store.config),
+            hass.states,
+            areaId,
+            store.t,
+          )
+        : null;
+    },
     // the room cards' capsules: how many of each area's lights are on, the Lights tab's tiles read once for all the cards
     capsules: ({store}, areaIds) => {
       const {hass} = store;
