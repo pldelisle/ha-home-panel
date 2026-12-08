@@ -81,12 +81,16 @@ export class SecurityRoom extends LitElement {
     const view = this.view;
     if (!view) return nothing;
     const {t} = this.storeController.store;
-    return html`<hp-alarm-tiles .alarms=${this.alarms}></hp-alarm-tiles
-      ><hp-leak-tiles .leaks=${this.leaks}></hp-leak-tiles><hp-lock-tiles .locks=${this.locks}></hp-lock-tiles
-      ><hp-cover-tiles .covers=${this.garages} .heading=${t('devices.cover.garageHeading')}></hp-cover-tiles
-      >${view.cameras.empty ? nothing : html`<hp-camera-card plain .view=${view.cameras}></hp-camera-card>`}${
-        view.sensors.hidden ? nothing : html`<hp-sensor-card plain .view=${view.sensors}></hp-sensor-card>`
-      }`;
+    // a row the room has nothing for is not drawn at all, so it takes no gap of the column
+    return html`${this.alarms.length ? html`<hp-alarm-tiles .alarms=${this.alarms}></hp-alarm-tiles>` : nothing}${
+      this.leaks.length ? html`<hp-leak-tiles .leaks=${this.leaks}></hp-leak-tiles>` : nothing
+    }${this.locks.length ? html`<hp-lock-tiles .locks=${this.locks}></hp-lock-tiles>` : nothing}${
+      this.garages.length
+        ? html`<hp-cover-tiles .covers=${this.garages} .heading=${t('devices.cover.garageHeading')}></hp-cover-tiles>`
+        : nothing
+    }${view.cameras.empty ? nothing : html`<hp-camera-card .plain=${true} .view=${view.cameras}></hp-camera-card>`}${
+      view.sensors.hidden ? nothing : html`<hp-sensor-card .plain=${true} .view=${view.sensors}></hp-sensor-card>`
+    }`;
   }
 }
 

@@ -29,11 +29,12 @@ export abstract class RegistryPane extends ArrangedPane {
    * The titles the page draws between its items, by the key of the item each stands before (a room's category headings, ADR 0074), each with its own key for the grid's `repeat`. A title is a child of the grid
    * with no `data-key`: no item, so it is never lifted, given a control or counted. None by default.
    */
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the arguments are the override's
+  /* eslint-disable @typescript-eslint/no-unused-vars -- the arguments are the override's */
   protected titles(
     _env: FeatureEnv,
     _keys: readonly string[],
   ): ReadonlyMap<string, {key: string; tpl: TemplateResult}> {
+    /* eslint-enable @typescript-eslint/no-unused-vars */
     return new Map();
   }
 

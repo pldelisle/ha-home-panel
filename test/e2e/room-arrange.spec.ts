@@ -10,17 +10,17 @@ test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 /** the layout class of the project's screen: what the panel saves under */
 const cls = () => (test.info().project.name.startsWith('phone') ? 'phone' : 'tablet');
 
-// the Office has a light, a thermostat, a purifier, a vacuum and a motion sensor, in the room's order: the light, the thermostat, the vacuum and the temperature chart are items of their own (`light:`, `thermostat:`, `device:`,
-// `climate:room-chart:`), the purifier and the sensor one block each, after them
+// the Office has a light, a thermostat, a purifier, a vacuum and a motion sensor, in the room's order: the light, the thermostat, the temperature chart and the vacuum are items of their own (`light:`, `thermostat:`,
+// `climate:room-chart:`, `device:`), the purifier and the sensor one block each, after them
 const OFFICE = [
   'light:office',
   'thermostat:office',
-  'device:vacuum.office_vacuum',
   'climate:room-chart:office',
+  'device:vacuum.office_vacuum',
   'card:part.air',
   'card:part.cams',
 ];
-const OFFICE_SIZES = ['l', 'w', 's', 'w', 'row', 'row'];
+const OFFICE_SIZES = ['l', 'w', 'w', 's', 'row', 'row'];
 
 const room = (house: House) => house.root().locator('#pane-room');
 const page = (house: House) => house.root().locator('hp-room-page');
@@ -36,6 +36,8 @@ const items = (house: House) =>
     .locator('#hroom > [data-key]:not([hidden])')
     .evaluateAll(els => els.map(el => ({key: el.getAttribute('data-key')!, size: el.getAttribute('data-size')!})));
 const keys = async (house: House) => (await items(house)).map(i => i.key);
+/** the category headings of the room's grid, in order (ADR 0074): no items, so `items` never lists them */
+const headings = (house: House) => room(house).locator('#hroom > .hsec h2');
 
 const saves = (house: House) => house.ws.filter(m => m.type === 'frontend/set_system_data');
 type Saved = {items: {key: string; size: string}[]; hidden: string[]};
@@ -53,12 +55,15 @@ const enter = async (house: House, area = 'office') => {
 };
 
 test.describe('with nothing saved', () => {
-  test('the room draws as a dashboard: its items in the room’s order and sizes, no headings, and no edit bar', async ({
+  test('the room draws as a dashboard: its items in the room’s order and sizes, a heading over each category, and no edit bar', async ({
     house,
   }) => {
     await openRoom(house, 'office');
     await expect.poll(() => keys(house)).toEqual(OFFICE);
     expect((await items(house)).map(i => i.size)).toEqual(OFFICE_SIZES);
+    // Security heads its own categories (its sensors' Doors & motion), so the page draws none over its block
+    await expect(headings(house)).toHaveText(['Lights', 'Climate', 'Devices', 'Air']);
+    await expect(room(house).locator('#hroom > .hsec').first()).toContainText(/of 1 on|All off/);
     await expect(room(house).locator('.subject')).toHaveCount(0);
     await expect(bar(house)).toBeHidden();
   });
@@ -81,7 +86,10 @@ test.describe('with nothing saved', () => {
   test('a hold on the room enters edit mode too', async ({house}) => {
     await openRoom(house, 'office');
     await expect.poll(() => keys(house)).toEqual(OFFICE);
-    const box = (await room(house).locator('#hroom > [data-key="device:vacuum.office_vacuum"]').boundingBox())!;
+    const vacuum = room(house).locator('#hroom > [data-key="device:vacuum.office_vacuum"]');
+    // under its Devices heading, after the Climate category, the vacuum may sit below the fold
+    await vacuum.scrollIntoViewIfNeeded();
+    const box = (await vacuum.boundingBox())!;
     await house.page.mouse.move(box.x + box.width / 2, box.y + 4);
     await house.page.mouse.down();
     await house.clock.runFor(800);
@@ -99,7 +107,9 @@ test.describe('arranging a room', () => {
     const order = [OFFICE[1], OFFICE[0], ...OFFICE.slice(2)];
     await expect.poll(() => keys(house)).toEqual(order);
     await expect.poll(() => savedRoom(house)?.items.map(i => i.key)).toEqual(order);
-    expect(savedRoom(house)!.items.map(i => i.size)).toEqual(['w', 'l', 's', 'w', 'row', 'row']);
+    expect(savedRoom(house)!.items.map(i => i.size)).toEqual(['w', 'l', 'w', 's', 'row', 'row']);
+    // a heading follows the item it stands before: Lights is headed again after Climate's thermostat
+    await expect(headings(house)).toHaveText(['Climate', 'Lights', 'Climate', 'Devices', 'Air']);
     // the first change writes the layout of this room and nothing else
     expect(Object.keys((saves(house).at(-1)!.value as object) ?? {})).toEqual(['layouts']);
     await expect(live(house)).toHaveText('Office lights, position 2 of 6');
@@ -121,7 +131,7 @@ test.describe('arranging a room', () => {
     await house.page.keyboard.press('ArrowUp');
     await expect
       .poll(() => keys(house))
-      .toEqual([...OFFICE.slice(0, 3), 'card:part.air', 'climate:room-chart:office', 'card:part.cams']);
+      .toEqual([...OFFICE.slice(0, 3), 'card:part.air', 'device:vacuum.office_vacuum', 'card:part.cams']);
     await expect(controls(house, 'card:part.air').locator('.handle')).toHaveCount(0);
   });
 
@@ -194,7 +204,9 @@ test.describe('after a reload with a layout saved for the room', () => {
   const sysdata = {home_panel: {layouts: {'room:office': {tablet: layout('row'), phone: layout('row')}}}};
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, sysdata}});
 
-  test('the room opens as one grid in the saved order, what it lacks after, and no headings', async ({house}) => {
+  test('the room opens as one grid in the saved order, what it lacks after, its headings following the items', async ({
+    house,
+  }) => {
     await openRoom(house, 'office');
     await expect
       .poll(() => keys(house))
@@ -202,9 +214,10 @@ test.describe('after a reload with a layout saved for the room', () => {
         'card:part.cams',
         'light:office',
         'thermostat:office',
-        'device:vacuum.office_vacuum',
         'climate:room-chart:office',
+        'device:vacuum.office_vacuum',
       ]);
+    await expect(headings(house)).toHaveText(['Lights', 'Climate', 'Devices']);
     await expect(heading(house)).toHaveText('Office');
     // the tiles are drawn in the grid
     await expect(room(house).locator('hp-light-item .name')).toHaveText(['Office']);

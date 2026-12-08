@@ -38,10 +38,8 @@ describe('the categories of a room', () => {
 
   test('are titled by the catalog and summed up by their subjects', () => {
     expect(sections.get('light:living_room')).toEqual({id: 'lights', title: 'Lights', summary: '1 of 1 on'});
-    expect(sections.get('thermostat:living_room')).toMatchObject({
-      title: 'Climate',
-      summary: expect.stringMatching(/^20\.0°/),
-    });
+    expect(sections.get('thermostat:living_room')?.title).toBe('Climate');
+    expect(sections.get('thermostat:living_room')?.summary).toMatch(/^20\.0°/);
     expect(sections.get('media:tv')).toEqual({id: 'media', title: 'Media', summary: null});
   });
 });
