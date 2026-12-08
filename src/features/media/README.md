@@ -1,6 +1,6 @@
 # Media
 
-What the Media page computes and draws ([spec 16](../../../docs/specs/16-media.md), then [spec 44](../../../docs/specs/44-dashboards.md) for the page). This folder holds the pure half, the rules that find the television and the speakers, the model every Media element draws, the bar and the default items of the dashboard, the history of when a player was active, the scenes row and the commands, pinned in Vitest against the test house, and the elements: the page is `<hp-dashboard-pane>`'s (a bar over a grid), whose items are `<hp-media-item>`s, a `<hp-media-card>` for each speaker, the television's card (`<hp-tv-box>`), and the shell's Scenes row (`card:scenes`, the Home tab's `<hp-scene-tiles>`), and `<hp-media-pane>` draws only the sheets a tap opens, the history first and then the controls (`<hp-tv-box>` or `<hp-speaker-pod>`); and the Home tab's scenes row, `<hp-scene-tiles>`, which the Home pane composes (#268). The hidden Home TV card was deleted, not moved (#219).
+What the Media page computes and draws ([spec 16](../../../docs/specs/16-media.md), then [spec 44](../../../docs/specs/44-dashboards.md) for the page). This folder holds the pure half, the rules that find the television and the speakers, the model every Media element draws, the bar and the default items of the dashboard, the player and the remote of its sheet, the scenes row and the commands, pinned in Vitest against the test house, and the elements: the page is `<hp-dashboard-pane>`'s (a bar over a grid), whose items are `<hp-media-item>`s, a `<hp-media-card>` for each speaker, the television's card (`<hp-tv-box>`), and the shell's Scenes row (`card:scenes`, the Home tab's `<hp-scene-tiles>`), and `<hp-media-pane>` draws only the sheet a tap opens, the controls alone (spec 53): a speaker's player (`<hp-player>`) or the television's remote (`<hp-tv-remote>`); and the Home tab's scenes row, `<hp-scene-tiles>`, which the Home pane composes (#268). The hidden Home TV card was deleted, not moved (#219).
 
 ## The folder
 
@@ -17,15 +17,16 @@ src/features/media/
   kinds.ts                 mediaKinds: the speaker, the television and a room's Scenes row as item kinds of the registry (the house's Scenes row is the shell's `card:scenes`)
   media-item.ts            <hp-media-item>: one item of the page (a speaker or the television), a card or, in a small cell, a tile; media-item.element.css
   media-card.ts            <hp-media-card>: a speaker's glass card (the disc, the track, previous, play, next, the volume); media-card.element.css
-  history.ts               activityOf(points, active, start, now), activityOptions: when a player played or was on, as steps and a chart's options; pure
-  loader.ts                MediaHistory: a controller that reads a player's states through the panel's one cache for the sheet's range
   ids.ts                   mediaIds(store): the TV, its wake button, the speakers, the scenes and the modes
   inputs.ts                TV_SOURCES, findTv, readMedia(states, registries, names, sources): MediaInputs
   model.ts                 mediaModel(inputs, {t, names, overlay}): MediaViewModel (summary, tv, speakers, speakersLine, tiles, labels); mediaBrief
   scenes.ts                sceneTiles(states, registries, config, overlay, deps): SceneTileView[]; roomSceneIds, sceneAreas: the scenes of one room, for its dashboard's Scenes row
-  commands.ts              tvPower, tvVolume, tvMute, tvPlayPause, speakerPlayPause, speakerSkip, speakerVolume, runScene, setMode; K, SCENE_RAN_MS
+  commands.ts              tvPower, tvVolume, tvMute, tvPlayPause, speakerPlayPause, speakerSkip, speakerVolume, runScene, setMode; the player's and the remote's (spec 53): speakerShuffle, speakerRepeat, speakerJoin, speakerUnjoin, speakerSource, speakerOff, tvSource, tvApp, tvKey, tvVolumeSet; K, SCENE_RAN_MS
+  player-model.ts          playerView(inputs, id, deps), remoteView(inputs, deps), groupLevel, shiftGroup, isInput: the player and the remote as what they draw, from what each player supports; pure (spec 53)
+  player.ts                <hp-player>: a speaker's player, the body of its sheet (spec 53); player.element.css
+  tv-remote.ts             <hp-tv-remote>: the television's remote, the body of its sheet (spec 53); tv-remote.element.css
   sheets.ts                CONTROLS_SHEET ('media.controls'), the sheet a phone's tile asks for, and controlsKeyOf, the reader of its detail
-  media-pane.ts            <hp-media-pane>: the sheets of a speaker and of the television (history, then controls); media-pane.element.css
+  media-pane.ts            <hp-media-pane>: the sheet of a speaker (the player) and of the television (the remote); media-pane.element.css
   media-room.ts            <hp-media-room>: a room view's part, the area's tiles; media-room.element.css
   media-tile.ts            <hp-media-tile>: a player in a room, and in a small cell of the page, as a device tile, its power or play button in the tile's controls and a speaker's volume as its level; media-tile.element.css
   tile-model.ts            mediaTileModel(tile): TileModel, the tile of the Media list as the kit's device tile model (the media tone, the word, the level a slide sets), pure
@@ -93,7 +94,11 @@ Each element's rules are its own `<element>.element.css`, under selectors of the
 
 `<hp-media-item>` runs `mediaModel` in `willUpdate` and draws the part it is told: a speaker is a `<hp-media-card>`, or the device tile when its cell is `s`; the television is the box in a glass card, or its device tile when `s`. Every card's tap is a button laid over it that asks the sheet host for `media.controls` with the player's key, and the controls above it (play, skip, power, the keys, the volume) are siblings of that button, so a quick action never opens the sheet.
 
-`<hp-media-pane>` is now only the sheets: it draws `<hp-sheet>` while `controlsKey` is set, with the history first (the step chart of `activityOf` over the range, from `MediaHistory`, which asks the panel's statistics cache for the player's states on the hour and again after a minute when the read failed) and the controls under it. The sheet's tabs are Day, Week and Month; the dashboard's range, when it has one, is followed. A player that Home Assistant no longer lists closes its sheet. The descriptor's `overSheets` is unchanged, so a room view opens the same sheet.
+`<hp-media-pane>` is now only the sheet: it draws `<hp-sheet>` while `controlsKey` is set, with the controls alone (spec 53): `playerView` in `<hp-player>` for a speaker, `remoteView` in `<hp-tv-remote>` for the television. The history it led with until spec 53 is gone, with its range tabs, `history.ts` and `loader.ts`. A player that Home Assistant no longer lists closes its sheet.
+
+## The player and the remote (spec 53)
+
+`playerView` and `remoteView` (player-model.ts) say everything the two elements draw, and draw a control only when the player says it supports it (Home Assistant's `MediaPlayerEntityFeature` bits): shuffle, repeat, grouping, the sources and Turn off for a speaker; selecting a source and stepping or setting the volume for the television. A group's slider is the members' average (`groupLevel`) and a move shifts each by the same amount (`shiftGroup`). The switch in the player asks the sheet host for the same sheet with another speaker's key. The television's apps are the `source_list` entries that are not inputs (`isInput`); a Samsung set whose list has none offers four apps by their Tizen ids (`SAMSUNG_APPS`). The remote's arrows, OK, Back and Home are `remote.send_command` on the `remote.*` of the same device (`remoteOf` in tv-source.ts), in the platform's key names the TV source gives (`SAMSUNG_KEYS`, `REMOTE_KEYS` for Android TV Remote and Apple TV); without both, no pad. The descriptor's `overSheets` is unchanged, so a room view opens the same sheet.
 
 ## The new surfaces (spec 30, A12)
 

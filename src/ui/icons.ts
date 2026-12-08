@@ -91,6 +91,17 @@ export const ICONS = {
   cheatsheet: svg`<path d="M6 3h8l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v5h5M8 12h8M8 15.5h8M8 19h5"/>`,
   lflame: svg`<path d="M12 22a7 7 0 0 0 7-7c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-5 5-5 8a7 7 0 0 0 7 7z"/>`,
   // an item's menu button (edit mode): three dots
+  // the player's and the remote's (spec 53)
+  shuffle: svg`<path d="M3 7h3.5c2 0 3.2 1 4.3 2.6l2.4 3.8c1.1 1.6 2.3 2.6 4.3 2.6H21M3 17h3.5c1.4 0 2.4-.5 3.3-1.4M14.2 8.4c.9-.9 1.9-1.4 3.3-1.4H21M18.5 4.5 21 7l-2.5 2.5M18.5 14.5 21 17l-2.5 2.5"/>`,
+  repeat: svg`<path d="M4 11V9.5A2.5 2.5 0 0 1 6.5 7H20M17 4l3 3-3 3M20 13v1.5a2.5 2.5 0 0 1-2.5 2.5H4M7 20l-3-3 3-3"/>`,
+  repeat1: svg`<path d="M4 11V9.5A2.5 2.5 0 0 1 6.5 7H20M17 4l3 3-3 3M20 13v1.5a2.5 2.5 0 0 1-2.5 2.5H4M7 20l-3-3 3-3M11.2 11l1.3-1v5"/>`,
+  prev: svg`<path d="M6 5.5h2.5v13H6zM19 5.7v12.6a.7.7 0 0 1-1.1.6l-8.7-6.3a.7.7 0 0 1 0-1.1l8.7-6.3a.7.7 0 0 1 1.1.5z" fill="currentColor" stroke="none"/>`,
+  next: svg`<path d="M15.5 5.5H18v13h-2.5zM5 5.7v12.6a.7.7 0 0 0 1.1.6l8.7-6.3a.7.7 0 0 0 0-1.1L6.1 5.1A.7.7 0 0 0 5 5.7z" fill="currentColor" stroke="none"/>`,
+  unlink: svg`<path d="M10 13.5a4 4 0 0 0 5.7.3l3-3a4 4 0 0 0-5.7-5.6l-1.2 1.2"/><path d="M14 10.5a4 4 0 0 0-5.7-.3l-3 3a4 4 0 0 0 5.7 5.6l1.2-1.2M4 4l16 16"/>`,
+  chevd: svg`<path d="m6 9 6 6 6-6"/>`,
+  chevu: svg`<path d="m6 15 6-6 6 6"/>`,
+  back: svg`<path d="M19 12H5M11 6l-6 6 6 6"/>`,
+  input: svg`<path d="M10 4h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-8M3 12h11M10 8l4 4-4 4"/>`,
   dots: svg`<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/>`,
   info: svg`<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/>`,
   // an item's size handle (edit mode): two arrows apart along the diagonal

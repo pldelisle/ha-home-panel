@@ -83,6 +83,9 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'media.volumeUpShort',
   'media.volume',
   'media.pause',
+  // the group chip is only its placeholders, and Navigation is the same word in Québec French (spec 53)
+  'media.player.groupChip',
+  'media.remote.navigation',
   // a number and a word that read the same in both: the port's and the SFP port's name, how many, and the screen reader's "Port 3, 1 Gb/s"
   'network.port',
   'network.sfp',
