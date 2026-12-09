@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.8.0
+
+- Air: a purifier's card can be the small square tile. It shows the room and its level, and the purifier picture where there is room for it. Automagic or Manual and the fan speed stay in its sheet, a tap away.
+- Tapping an access point on the Network tab shows its devices, how busy its airtime is, its retries, uptime, CPU, memory and firmware, and tapping a Wi-Fi network shows how many devices were on it over a day, a week, a month or a year.
+- The car's departure times are gone: no departure tile, sheet, editor or calendar on the Car page, and Home's Coming up list and the overnight charging card no longer mention a departure. Setting them from Home Assistant did not work on the owner's car; set them in Ford's own app.
+- Navigation on the side is now a sidebar like Apple Home's on a Mac: a bar of darker glass the screen's height, with small Sections and Rooms headings, every room of the house under its heading, and a button at the top that shows or hides the names (keeping the icons alone). More is no longer needed there, since every section and room is in the sidebar.
+- Car departure times: the editor now offers Delete on the only departure time too. Since Ford's integration cannot save an empty schedule, deleting the last time turns departure times off.
+- Climate and light tiles: while you drag a tile's fill, its large number shows the value you are setting (the setpoint, or the brightness percent), then goes back to the current reading a moment after you let go. Every Climate tile's fill is now on the same 5 to 30° scale, so the heat pump's 18° fills the same share of its wide tile as a room's 18° (it was drawn on the heat pump's own 16 to 30° range).
+
 ## 3.7.0
 
 - Air: the page shows only the purifiers' cards, the outside air and the pollen. A purifier's readings (PM2.5, CO₂, VOC, CO, PM1, PM10, humidity) are no longer tiles on the page: they are in the purifier's sheet, a tap on its card away, as tiles over the chart. A tap on one charts that reading in place, and the controls stay under it. A reading can still be added to the page from the library.
