@@ -62,5 +62,9 @@ export const PARTIAL = {
   }),
 };
 
-/** A variant of the connection house by name. */
-export const variant = (name, house) => PARTIAL[name](house);
+/** A variant of the connection house by name; an unknown name throws, listing the known ones (as an unknown outage does). */
+export function variant(name, house) {
+  if (!Object.hasOwn(PARTIAL, name))
+    throw new Error(`no connection house "${name}": ${Object.keys(PARTIAL).join(', ')}`);
+  return PARTIAL[name](house);
+}
