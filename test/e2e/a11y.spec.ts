@@ -90,6 +90,11 @@ const scan = async (house: House, state: string) => {
 const scanDialog = async (house: House, id: string, dialog: string, variant?: string) => {
   const open = house.root().locator(dialog);
   await expect(open).toBeVisible();
+  // axe reads colours as they are drawn: a sheet still fading or sliding in (a row's colour mid-transition) reads as low contrast,
+  // seen in WebKit on the library (the finite animations and transitions are done; a spinner's endless one is left)
+  await house.page.waitForFunction(() =>
+    document.getAnimations().every(a => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
+  );
   await scan(house, variant ? `${id} (${variant})` : id);
   await house.page.keyboard.press('Escape');
   await expect(open).toBeHidden();

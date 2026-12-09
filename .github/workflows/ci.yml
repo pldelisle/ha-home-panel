@@ -14,7 +14,7 @@ concurrency:
 # arm64 runners inside the Playwright image for the pinned version, the same image and Chromium a maintainer uses
 # locally through Docker or `container` (npm run test:visual:docker). The screenshot baselines are recorded in that
 # image, so they compare there. The webkit job runs the behaviour suites again in the WebKit that image ships (spec 39),
-# beside test and visual; it is not routed to the Macs and `test` does not wait for it until the gate (#585).
+# beside test and visual; it is not routed to the Macs, and `test` waits for its behaviour half (the gate, #585).
 jobs:
   lint:
     runs-on: ubuntu-24.04-arm
@@ -134,10 +134,10 @@ jobs:
           path: |
             test-results/
             playwright-report/
-  # The one check a merge waits on keeps its name: `test` is green only when the unit job and the e2e (on GitHub's shards or
-  # on the Mac, whichever ran; the other is skipped) are.
+  # The one check a merge waits on keeps its name: `test` is green only when the unit job, the e2e (on GitHub's shards or
+  # on the Mac, whichever ran; the other is skipped) and the WebKit behaviour suites (#585) are.
   test:
-    needs: [unit, e2e, e2e-mac]
+    needs: [unit, e2e, e2e-mac, webkit]
     if: always()
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
@@ -146,9 +146,11 @@ jobs:
           UNIT: ${{ needs.unit.result }}
           E2E: ${{ needs.e2e.result }}
           MAC: ${{ needs.e2e-mac.result }}
+          WEBKIT: ${{ needs.webkit.result }}
         run: |
-          echo "unit: $UNIT, e2e: $E2E, e2e (mac): $MAC"
+          echo "unit: $UNIT, e2e: $E2E, e2e (mac): $MAC, webkit: $WEBKIT"
           [ "$UNIT" = success ] || exit 1
+          [ "$WEBKIT" = success ] || exit 1
           { [ "$E2E" = success ] && [ "$MAC" = skipped ]; } || { [ "$MAC" = success ] && [ "$E2E" = skipped ]; }
   # The Home Assistant integration (ADR 0053), in Python and apart from the Node jobs: ruff check, ruff format --check
   # and pytest with Home Assistant's custom-component test plugin, pinned in requirements-test.txt. Its steps run only
@@ -262,7 +264,9 @@ jobs:
   # installed. About 4,300 tests (the tablet-webkit and phone-webkit projects), so six shards of one job each, side by side:
   # with four, three took 25 to 42 minutes on the first run and the fourth, which holds the wallpaper contrast tests, passed
   # the 60 minutes (each of those that fails waits out its 30 seconds three times).
-  # Not a gate yet: `test` does not list it in `needs`, and it is not routed to the Macs, until the quarantine is empty (#585).
+  # A gate since #585 (the owner's choice, 2026-12-08): `test` lists it in `needs`, so a behaviour test that fails in WebKit blocks the
+  # merge. Its screenshot step below does not: like `visual (mac)`, a stale WebKit shot is a warning on the run, not a red check.
+  # It is not routed to the Macs. The quarantine holds at most the ten #1006 blur tests (test/unit/quarantine.test.ts).
   # A test that fails only here is filed and listed in test/e2e/quarantine.ts, not skipped inline. Every shard uploads its
   # report, its test-results and a JSON report (webkit-results.json) whether it passed or not, so the failures of a run
   # can be grouped by cause. No traces (--trace off): they cost CPU and the JSON report carries each error.
@@ -291,6 +295,7 @@ jobs:
       # baseline yet, or that differs, leaves its `*-actual.png` in test-results-visual-webkit/ (the artifact), to copy over its baseline
       # in test/e2e/__screenshots__/webkit/visual/tabs.spec.ts/ as the Mac's are
       - if: always()
+        continue-on-error: true
         run: npx playwright test --project=visual-webkit --trace off --reporter=github,html,json --shard=${{ matrix.shard }}/6 --output=test-results-visual-webkit
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: visual-webkit-results.json
