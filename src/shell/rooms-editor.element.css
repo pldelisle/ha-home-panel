@@ -134,8 +134,8 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  /* greyed by the secondary text colour alone: an opacity over it fails the contrast on a card */
   color: var(--fg2);
-  opacity: 0.7;
 }
 .found li {
   display: flex;

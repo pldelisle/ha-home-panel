@@ -1,7 +1,7 @@
 // <hp-entity-picker>: the kit's entity picker: a text box that filters a list of entities as you type, and a button that empties it.
 // Pattern: controlled component over a humble object (Meszaros, xUnit Test Patterns), after the WAI-ARIA Authoring Practices' "Editable Combobox With List Autocomplete": a `combobox` input with
-// `aria-autocomplete="list"`, a `listbox` of `option`s, the active one named by `aria-activedescendant` (the focus never leaves the box), and Down, Up, Alt+Down, Alt+Up, Enter, Escape (which clears
-// the box when the list is shut), Home and End as the pattern has them;
+// `aria-autocomplete="list"`, a `listbox` of `option`s, the active one named by `aria-activedescendant` (the focus never leaves the box), and Down, Up, Alt+Down, Alt+Up, Enter, Escape (which closes
+// the list, and with the list shut is left to the sheet: only the box's button clears it), Home and End as the pattern has them;
 // `entity-picker-keys.ts` decides what a key does and which options a word leaves, `picker-options.ts` is how the owner prepares them. `options`, `value` and `label` down, one `change` up
 // (`detail.value` is the entity id, `''` for Clear); the owner holds the value and sets it back, and the box shows the chosen entity's name, or its id when the options do not list it.
 // At most fifty rows are drawn, with a line saying how many more match. The row says the display name, then the room and the id, and a search finds any of the three.
@@ -105,7 +105,10 @@ export class HpEntityPicker extends LitElement {
     const described = [this.help ? 'help' : '', invalid ? 'problem' : ''].filter(Boolean).join(' ');
     const count = rows.length + more;
     return html`<div class="field">
-      <label id="label" for="box">${this.label}</label>
+      <div class="tx">
+        <label id="label" for="box">${this.label}</label>
+        ${this.help ? html`<p id="help" class="help">${this.help}</p>` : nothing}
+      </div>
       <div class="combo" @focusout=${this.onFocusOut}>
         <input
           id="box"
@@ -161,7 +164,6 @@ export class HpEntityPicker extends LitElement {
       <span class="sr" role="status" aria-live="polite"
         >${open && this.typing ? (count === 0 ? t('form.picker.none') : t('form.picker.count', {n: count})) : ''}</span
       >
-      ${this.help ? html`<p id="help" class="help">${this.help}</p>` : nothing}
       ${
         invalid ? html`<p id="problem" class="problem">${this.problems.map(p => html`<span>${p}</span>`)}</p>` : nothing
       }
@@ -195,18 +197,13 @@ export class HpEntityPicker extends LitElement {
       this.active = -1;
       return;
     }
-    const empty = this.text === '' && this.value === '';
-    const effect = keyEffect(e.key, e.altKey, {open: this.open, active: this.active, count: rows.length, empty});
+    const effect = keyEffect(e.key, e.altKey, {open: this.open, active: this.active, count: rows.length});
     if (!effect) return;
     if (!effect.native) e.preventDefault();
-    // an Escape that closes the list or clears the box is not the sheet's or the dialog's
+    // an Escape that closes the list is not the sheet's or the dialog's
     if (e.key === 'Escape') e.stopPropagation();
     if (effect.accept) {
       this.accept(rows[this.active]);
-      return;
-    }
-    if (effect.clear) {
-      this.onClear();
       return;
     }
     this.open = effect.open;

@@ -24,8 +24,8 @@ for (const viewport of ['tablet', 'phone'] as const)
         await house.root().locator('#gear').click();
         await house.root().locator('#setpop [data-house-settings]').click();
         const settings = house.root().locator('hp-house-settings');
-        if (viewport === 'phone') await settings.locator('select.secselect').selectOption(section);
-        else await settings.locator(`.sec[data-section="${section}"]`).click();
+        await settings.locator(`.sec[data-section="${section}"]`).click();
+        if (section === 'entities') await settings.locator('.sub[data-group="weather"]').click();
         await expect(settings.locator(ready).first()).toBeVisible();
         await settled(house);
         await expect(house.page).toHaveScreenshot(`house-settings-${section}-${viewport}.png`);

@@ -15,19 +15,23 @@ const writes = (house: House): Saved[] =>
 
 const settings = (house: House) => house.root().locator('hp-house-settings');
 const sheet = (house: House) => settings(house).locator('hp-sheet .sheet');
-const save = (house: House) => settings(house).locator('#hs-save');
 /** the scene tiles of Home's row, by their names */
 const sceneNames = (house: House) =>
   house.root().locator('#hscenes hp-scene-tiles .scenetile b').filter({visible: true});
 
-/** the way in: the gear, House settings, then the section, as the screen offers it (the list on a tablet, the select on a phone) */
+/** another section: a tap in the list, which a phone shows alone (Back first, from another section) */
+const go = async (house: House, id: string) => {
+  const back = settings(house).locator('#hs-back');
+  while (test.info().project.name.startsWith('phone') && (await back.count()) > 0) await back.click();
+  await settings(house).locator(`.sec[data-section="${id}"]`).click();
+};
+
+/** the way in: the gear, House settings, then the section */
 const openSection = async (house: House, id: string) => {
   await house.root().locator('#gear').click();
   await house.root().locator('#setpop [data-house-settings]').click();
   await expect(sheet(house)).toBeVisible();
-  const select = settings(house).locator('select.secselect');
-  if (await select.isVisible()) await select.selectOption(id);
-  else await settings(house).locator(`.sec[data-section="${id}"]`).click();
+  await go(house, id);
 };
 
 /** the saved options without a key, as a house that never set it */
@@ -47,7 +51,6 @@ test.describe('Scenes and modes', () => {
     await scenes.getByRole('button', {name: 'Add', exact: true}).click();
     await scenes.getByRole('combobox').fill('Movie');
     await scenes.getByRole('option', {name: /Movie night/}).click();
-    await save(house).click();
     await expect.poll(() => writes(house).at(-1)?.config.scenes).toEqual(['scene.movie_night']);
     await house.page.keyboard.press('Escape');
     await expect(sheet(house)).toBeHidden();
@@ -85,7 +88,6 @@ test.describe('Lights', () => {
     await expect(links).toContainText("Linked rooms are chosen in a room's light sheet.");
     await expect(links.getByRole('button')).toHaveCount(0);
 
-    await save(house).click();
     await expect.poll(() => writes(house).length).toBe(1);
     const {config} = writes(house)[0];
     expect(config.split_light_areas).toEqual(['kitchen', 'office']);
@@ -111,7 +113,6 @@ test.describe('Devices', () => {
     await expect(hide.locator('#globcount')).toHaveText('Matches 2 devices');
     await hide.getByRole('button', {name: 'Add the glob'}).click();
     await expect(hide.locator('.entry')).toHaveText(['switch.reading_*Matches 2 devices']);
-    await save(house).click();
     await expect.poll(() => writes(house).at(-1)?.config.devices).toEqual({hide: ['switch.reading_*']});
 
     await house.page.keyboard.press('Escape');
@@ -133,7 +134,6 @@ test.describe('Devices', () => {
     await show.getByRole('option', {name: /Reading lamp child lock/}).click();
     await expect(settings(house).getByRole('spinbutton', {name: 'Low battery'})).toBeVisible();
     await expect(settings(house).locator('hp-config-form')).toContainText('Pinned sensors');
-    await save(house).click();
     await expect
       .poll(() => writes(house).at(-1)?.config.devices)
       .toEqual({show: ['switch.reading_lamp_plug_child_lock']});
@@ -150,17 +150,10 @@ test.describe('the three sections, opened', () => {
         .map(v => `${v.id}: ${JSON.stringify(v.nodes.slice(0, 3).map(n => n.target))}`);
     await openSection(house, 'scenes');
     expect(await blocking()).toEqual([]);
-    const select = settings(house).locator('select.secselect');
-    const go = async (id: string) =>
-      (await select.isVisible())
-        ? select.selectOption(id)
-        : settings(house).locator(`.sec[data-section="${id}"]`).click();
-    await go('lights');
+    await go(house, 'lights');
     await settings(house).locator('hp-adaptive-lighting-field').getByRole('button', {name: 'Add an area'}).click();
     expect(await blocking()).toEqual([]);
-    // the added row is a change: Discard it to move on
-    await go('devices');
-    await settings(house).locator('hp-dialog[open]').getByRole('button', {name: 'Discard', exact: true}).click();
+    await go(house, 'devices');
     await settings(house)
       .locator('hp-device-list-field')
       .first()

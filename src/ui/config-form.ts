@@ -1,7 +1,8 @@
 // <hp-config-form>: the kit's form: one section of a settings model drawn with the kit's field elements, saying each change once.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over a view model, events up (Lit docs, Events): `section` down, one `field-change` `{path, value}` up, where `path` is the field's own, as the model gave it.
 // It holds no draft, checks nothing and saves nothing: the owner applies the change (`setAt(draft, path, value)`), checks the draft and hands the section back with the new values and problems. The model's
-// shape is `form-view.ts`, which `formModel(...)`'s output (src/core/config-fields.ts) satisfies; the form does not import the config module. A section's subjects are drawn under their titles. A `readonly` form draws every field
+// shape is `form-view.ts`, which `formModel(...)`'s output (src/core/config-fields.ts) satisfies; the form does not import the config module. A section's subjects are drawn under their titles, each a card of rows
+// (HIG, Lists and tables: an inset grouped list), a field handed what is in force while it holds nothing (`inForce`). A `readonly` form draws every field
 // disabled (the YAML source's House settings). A `custom` field is a slot named by its path (`climate_station` is `slot="climate_station"`), for an element the owner brings. A `list` is the kit's
 // `<hp-reorder-list>`, each element's own fields drawn in its row; a move, a remove or an add says the whole new list at the list's path, and an element's field says its own path (`pins[1].entity`).
 // An entity field asks `entityOptions` for the options its domains and device classes allow (the owner closes over `pickerOptions`). `focusField(path)` puts the focus in the field a problem's place is at
@@ -95,10 +96,10 @@ export class HpConfigForm extends LitElement {
 
   private renderGroup(group: GroupView) {
     const fields = this.renderFields(group.fields);
-    if (!group.title) return html`<div class="fields">${fields}</div>`;
+    if (!group.title) return html`<div class="fields cf-card">${fields}</div>`;
     return html`<section class="group" aria-labelledby="g-${group.id}">
       <h3 id="g-${group.id}" class="title">${group.title}</h3>
-      <div class="fields">${fields}</div>
+      <div class="fields cf-card">${fields}</div>
     </section>`;
   }
 
@@ -123,6 +124,7 @@ export class HpConfigForm extends LitElement {
       .help=${f.help}
       .problems=${f.problems.map(p => p.text)}
       .value=${f.value}
+      .inForce=${f.inForce}
       .unit=${field.kind === 'number' ? field.unit : undefined}
       .min=${field.kind === 'number' ? field.min : undefined}
       .max=${field.kind === 'number' ? field.max : undefined}

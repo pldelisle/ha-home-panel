@@ -1,4 +1,4 @@
-// House settings' Sensors and devices and The house (spec 42, Install 10): a grid power sensor picked on the bare house brings Energy into the dock at Save; the picker offers only the kind a key
+// House settings' Sensors and devices and The house (spec 42, Install 10): a grid power sensor picked on the bare house brings Energy its cards as it is picked; the picker offers only the kind a key
 // takes; a key cleared hides its card; an entity Home Assistant no longer has is marked and kept, and one of the wrong kind typed into the YAML shows its problem; the house picture is one address
 // or a day and night pair. What the panel saved is read from the harness's log of `frontend/set_system_data`; the houses are made up.
 import {test, expect, type House} from './fixtures';
@@ -13,7 +13,6 @@ const writes = (house: House): Saved[] =>
 
 const settings = (house: House) => house.root().locator('hp-house-settings');
 const sheet = (house: House) => settings(house).locator('hp-sheet .sheet');
-const save = (house: House) => settings(house).locator('#hs-save');
 const note = (house: House) => settings(house).locator('.hsnote');
 /** an entity picker's box, by its field's label */
 const picker = (house: House, label: string) =>
@@ -27,14 +26,21 @@ const pickerOf = (house: House, label: string) =>
 const energyItem = (house: House, key: string) =>
   house.root().locator(`#pane-energy hp-energy-item[data-key="${key}"]`);
 
-const openSection = async (house: House, id: string) => {
+/** House settings on a section, and on one of its subjects when it has them (Sensors and devices is a page per subject) */
+const openSection = async (house: House, id: string, subject?: string) => {
   await house.root().locator('#gear').click();
   await house.root().locator('#setpop [data-house-settings]').click();
   await expect(sheet(house)).toBeVisible();
-  const select = settings(house).locator('select.secselect');
-  if (await select.isVisible()) await select.selectOption(id);
-  else await settings(house).locator(`.sec[data-section="${id}"]`).click();
+  await settings(house).locator(`.sec[data-section="${id}"]`).click();
+  if (id === 'entities' && !subject) return;
+  if (subject) await settings(house).locator(`.sub[data-group="${subject}"]`).click();
   await expect(settings(house).locator('hp-config-form')).toBeVisible();
+};
+
+/** from one subject of a section to another */
+const openSubject = async (house: House, subject: string) => {
+  await settings(house).locator('#hs-back').click();
+  await settings(house).locator(`.sub[data-group="${subject}"]`).click();
 };
 
 const closeSheet = async (house: House) => {
@@ -61,8 +67,9 @@ test.describe('the bare house, with a power meter and an energy meter Home Assis
     await house.tab('energy');
     await expect(energyItem(house, 'energy:now')).toHaveCount(0);
     await openSection(house, 'entities');
-    // one group per subject, under its heading
-    await expect(settings(house).locator('hp-config-form h3')).toContainText(['Weather', 'Sun', 'Energy']);
+    // a row per subject, each opening its page
+    await expect(settings(house).locator('.sub .name')).toContainText(['Weather', 'Sun', 'Energy']);
+    await settings(house).locator('.sub[data-group="energy"]').click();
 
     const grid = picker(house, 'Grid power');
     await grid.fill('meter');
@@ -73,7 +80,6 @@ test.describe('the bare house, with a power meter and an energy meter Home Assis
     await options.first().click();
     await expect(grid).toHaveValue('Meter power');
 
-    await save(house).click();
     await expect
       .poll(() => writes(house))
       .toEqual([{version: 1, config: {entities: {grid_power: 'sensor.meter_power'}}}]);
@@ -83,7 +89,7 @@ test.describe('the bare house, with a power meter and an energy meter Home Assis
   });
 
   test('an energy key offers the energy meter and never the power one', async ({house}) => {
-    await openSection(house, 'entities');
+    await openSection(house, 'entities', 'energy');
     await picker(house, 'Energy total').fill('meter');
     const options = pickerOf(house, 'Energy total').getByRole('option');
     await expect(options).toHaveCount(1);
@@ -97,13 +103,12 @@ test.describe('the full house, its options saved', () => {
   test('the water heater’s keys cleared and saved hide its card', async ({house}) => {
     await house.tab('energy');
     await expect(energyItem(house, 'energy:load:wh')).toBeVisible();
-    await openSection(house, 'entities');
+    await openSection(house, 'entities', 'waterHeater');
     for (const label of ['Water heater power', 'Water heater temperature']) {
       await expect(picker(house, label)).not.toHaveValue('');
       await pickerOf(house, label).getByRole('button', {name: 'Clear'}).click();
       await expect(picker(house, label)).toHaveValue('');
     }
-    await save(house).click();
     await expect.poll(() => writes(house).length).toBe(1);
     const {water_heater_power, water_heater_temperature, ...rest} = FULL_CFG.entities;
     expect(water_heater_power && water_heater_temperature).toBeTruthy();
@@ -122,7 +127,6 @@ test.describe('the full house, its options saved', () => {
     await field.getByRole('textbox', {name: 'House picture, night'}).fill('/wallpapers/house-night.svg');
     await expect(field.locator('[data-picture="day"] img.preview')).toBeVisible();
     await expect(field.locator('[data-picture="night"] img.preview')).toBeVisible();
-    await save(house).click();
     await expect.poll(() => writes(house).length).toBe(1);
     expect(writes(house)[0].config.house_image).toEqual({
       day: '/wallpapers/house-day.svg',
@@ -135,10 +139,11 @@ test.describe('the full house, its options saved', () => {
     await expect(one).toHaveValue('/wallpapers/house-day.svg');
     await one.fill('/no-such-picture.webp');
     await expect(field.locator('[data-picture="one"] img.preview')).toBeHidden();
-    await save(house).click();
-    await expect.poll(() => writes(house).length).toBe(2);
-    // Save takes the section's places, day and night, so one picture is saved as the pair it stands for
-    expect(writes(house)[1].config.house_image).toEqual({day: '/no-such-picture.webp', night: '/no-such-picture.webp'});
+    await expect
+      .poll(() => writes(house).at(-1)?.config.house_image)
+      .not.toEqual(expect.objectContaining({night: '/wallpapers/house-night.svg'}));
+    await house.page.waitForTimeout(800);
+    expect(writes(house).at(-1)?.config.house_image).toEqual('/no-such-picture.webp');
   });
 });
 
@@ -153,25 +158,22 @@ test.describe('a house whose options name an entity gone from Home Assistant and
   };
   test.use({houseOpts: {cfg: config}});
 
-  test('imported, both still show, each with its problem, and Save keeps the one not found', async ({house}) => {
+  test('both show, each with its problem, and a change is saved with the one not found kept', async ({house}) => {
     await house.setState('sensor.water_heater_temperature', {attributes: {device_class: 'temperature'}});
-    await openSection(house, 'entities');
-    await settings(house).locator('#hs-import').click();
-    await settings(house).locator('hp-dialog[open]').getByRole('button', {name: 'Import', exact: true}).click();
-    await expect.poll(() => writes(house).length).toBe(1);
+    await openSection(house, 'entities', 'energy');
 
     const grid = picker(house, 'Grid power');
     await expect(grid).toHaveValue('sensor.gone_meter');
     await expect(grid).toHaveAccessibleDescription(/Not found in Home Assistant\. It is kept until you change it\./);
+    await openSubject(house, 'charger');
     const charger = picker(house, 'Charger power');
     await expect(charger).toHaveAccessibleDescription(/Not the kind of entity this field takes \(sensor · power\)\./);
 
-    // the marks do not hold Save: another key changed is saved, and the one not found is kept
+    // the marks do not hold the save: another key changed is saved, and the one not found is kept
     await pickerOf(house, 'Charger power').getByRole('button', {name: 'Clear'}).click();
-    await save(house).click();
-    await expect.poll(() => writes(house).length).toBe(2);
+    await expect.poll(() => writes(house).length).toBe(1);
     const {ev_charger_power, ...rest} = config.entities;
     expect(ev_charger_power).toBeTruthy();
-    expect(writes(house)[1].config.entities).toEqual(rest);
+    expect(writes(house)[0].config.entities).toEqual(rest);
   });
 });

@@ -89,10 +89,9 @@ describe('keyEffect', () => {
     expect(keyEffect('ArrowUp', true, shut)).toBeNull();
   });
 
-  test('Escape closes an open list; with the list shut it clears the box, and an empty box leaves it to the sheet', () => {
+  test('Escape closes an open list; with the list shut it is the sheet’s, and never clears the box', () => {
     expect(keyEffect('Escape', false, open(2))).toEqual({open: false, active: -1, accept: false});
-    expect(keyEffect('Escape', false, shut)).toEqual({open: false, active: -1, accept: false, clear: true});
-    expect(keyEffect('Escape', false, {...shut, empty: true})).toBeNull();
+    expect(keyEffect('Escape', false, shut)).toBeNull();
   });
 
   test('Home, End, Left and Right are the text box’s own, and take the visual focus back from an active option', () => {

@@ -127,7 +127,7 @@ test.describe('the entity picker, by keyboard alone', () => {
     await expect(picker.getByText(/more match/)).toHaveCount(0);
   });
 
-  test('Escape closes the list and, with the list shut, clears the box with one change; Tab leaves with the list shut', async ({
+  test('Escape closes the list and, with the list shut, leaves the choice alone; Tab leaves with the list shut', async ({
     house,
   }) => {
     const kit = await openFormKit(house);
@@ -143,9 +143,8 @@ test.describe('the entity picker, by keyboard alone', () => {
     await expect(box).toHaveValue('Lamp 3x');
     expect(await heard(house)).toEqual([]);
     await house.page.keyboard.press('Escape');
-    await expect(box).toHaveValue('');
-    await expect(box).toBeFocused();
-    expect(await heard(house)).toEqual([{type: 'pick', id: 'picker-open', value: ''}]);
+    await expect(box).toHaveValue('Lamp 3x');
+    expect(await heard(house)).toEqual([]);
     await house.page.keyboard.press('ArrowDown');
     await expect(box).toHaveAttribute('aria-expanded', 'true');
     await house.page.keyboard.press('Tab');
@@ -291,24 +290,23 @@ test.describe('the fields', () => {
       'false',
     );
     await expect(form.getByRole('spinbutton', {name: 'Idle time'})).toHaveAccessibleDescription(/seconds/);
-    // the switch is named with its problem, the choice and the list are groups described the same way
+    // the switch is named with its problem, the choice is a menu described as a box is, and the list a group described the same way
     await expect(form.getByRole('switch', {name: /Show the clock\. Show the clock is not right\./})).toBeVisible();
-    await expect(form.getByRole('group', {name: 'Look'})).toHaveAccessibleDescription(/Look is not right\./);
+    await expect(form.getByRole('combobox', {name: 'Look'})).toHaveAccessibleDescription(/Look is not right\./);
     await expect(form.getByRole('group', {name: 'Lights to dim'})).toHaveAccessibleDescription(
       /Lights to dim is not right\./,
     );
     await expect(form.getByRole('combobox', {name: 'Light'})).toHaveAttribute('aria-invalid', 'true');
   });
 
-  test('a choice is the kit’s segmented control up to four options and a native select beyond', async ({house}) => {
+  test('a choice is a native pop-up menu, of two options or of many', async ({house}) => {
     const kit = await openFormKit(house);
     const form = kit.locator('#form-filled');
-    await expect(form.getByRole('radiogroup', {name: 'Look'})).toBeVisible();
-    await expect(form.getByRole('radio', {name: 'Day'})).toHaveAttribute('aria-checked', 'true');
-    await expect(form.locator('select')).toHaveCount(1);
+    await expect(form.getByRole('combobox', {name: 'Look'})).toHaveValue('day');
+    await expect(form.locator('select')).toHaveCount(2);
     await expect(form.getByRole('combobox', {name: 'Time of day'})).toHaveValue('b');
     await forget(house);
-    await form.getByRole('radio', {name: 'Night'}).click();
+    await form.getByRole('combobox', {name: 'Look'}).selectOption('night');
     await form.getByRole('combobox', {name: 'Time of day'}).selectOption('a');
     expect(await heard(house)).toEqual([
       {type: 'field-change', id: 'form-filled', path: 'kit.choice', value: 'night'},
@@ -481,7 +479,7 @@ test.describe('the fields', () => {
     await expect(form.getByRole('textbox', {name: 'Name'})).toBeDisabled();
     await expect(form.getByRole('spinbutton', {name: 'Idle time'})).toBeDisabled();
     await expect(form.getByRole('switch', {name: 'Show the clock'})).toBeDisabled();
-    await expect(form.getByRole('radio', {name: 'Night'})).toBeDisabled();
+    await expect(form.getByRole('combobox', {name: 'Look'})).toBeDisabled();
     await expect(form.getByRole('combobox', {name: 'Time of day'})).toBeDisabled();
     await expect(form.getByLabel('Wake up')).toBeDisabled();
     await expect(form.getByRole('textbox', {name: 'Web address'})).toBeDisabled();

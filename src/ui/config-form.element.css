@@ -1,6 +1,6 @@
 /*
- * <hp-config-form>'s own rules: the host is a block; the subjects stack 28 px apart under their titles and the fields 20 px apart, the way a settings page reads, and a custom field's slot takes the
- * owner's element at the field's place. A list is drawn as a field is: its label above, the kit's reorderable list (each row holding its element's fields 12 px apart), and its help and problem lines under it.
+ * <hp-config-form>'s own rules: the host is a block; a subject is a card of rows (an inset grouped list), a hairline between two rows, under its title when it has one, and the subjects stack 24 px apart.
+ * A custom field's slot takes the owner's element as a row. A list is a row of its own: its label above, the kit's reorderable list (each row holding its element's fields 12 px apart), and its help and problem lines under it.
  */
 :host {
   display: block;
@@ -8,15 +8,33 @@
 .form {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 24px;
 }
-.fields,
+.cf-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--shape-card-compact);
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:host([glass]) .cf-card {
+  background: var(--g-tile);
+  box-shadow: var(--g-edge-s);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :host([glass]) .cf-card {
+    background: var(--card);
+  }
+}
+.cf-card > * {
+  padding: 12px 16px;
+}
+.cf-card > * + * {
+  border-top: 1px solid var(--line);
+}
 .item {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-}
-.item {
   gap: 12px;
 }
 .group {

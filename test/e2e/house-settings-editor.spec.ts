@@ -1,5 +1,4 @@
-// House settings complete (spec 42, Install 13): the smart stack's reminders added, timed, moved and removed; Names, a table per language; the climate station's three states; the banner's menu
-// under the saved source (Copy as YAML to the clipboard or, with none, a box to select; Return to YAML, which asks and then empties the key); the config card's lines as links to their fields
+// House settings complete (spec 42, Install 13): the smart stack's reminders added, timed, moved and removed; Names, a table per language; the climate station's three states; Advanced (Copy as YAML to the clipboard or, with none, a box to select; Return to YAML, which asks and then empties the key); the config card's lines as links to their fields
 // under the saved source and as they were under the YAML one; and a second pass over every section on the full house, in English and in French, for a raw key, an empty label or a Save that
 // is on with nothing changed. The house is the made-up full house; what the panel saved is read from the harness's log of `frontend/set_system_data`, never from the element.
 import AxeBuilder from '@axe-core/playwright';
@@ -18,9 +17,8 @@ const saved = (config: Record<string, unknown>, cfg: object = {}) => ({cfg, sysd
 
 const settings = (house: House) => house.root().locator('hp-house-settings');
 const sheet = (house: House) => settings(house).locator('hp-sheet .sheet');
-const save = (house: House) => settings(house).locator('#hs-save');
 const note = (house: House) => settings(house).locator('.hsnote');
-const banner = (house: House) => settings(house).locator('.banner');
+const source = (house: House) => settings(house).locator('.source');
 const phone = () => test.info().project.name.startsWith('phone');
 
 const openSettings = async (house: House) => {
@@ -29,10 +27,11 @@ const openSettings = async (house: House) => {
   await expect(sheet(house)).toBeVisible();
 };
 
-/** a section: a tap in the list on a tablet, the select on a phone */
+/** a section: a tap in the list, which a phone shows alone (Back first, from another section) */
 const openSection = async (house: House, id: string) => {
-  if (phone()) await settings(house).locator('select.secselect').selectOption(id);
-  else await settings(house).locator(`.sec[data-section="${id}"]`).click();
+  const back = settings(house).locator('#hs-back');
+  while (phone() && (await back.count()) > 0) await back.click();
+  await settings(house).locator(`.sec[data-section="${id}"]`).click();
 };
 
 /** the chain of elements the focus is in, from the document down through each shadow root, each with its `data-path` or `data-key` */
@@ -59,14 +58,12 @@ test.describe('the smart stack, its options saved', () => {
     const editor = settings(house).locator('hp-reminders-editor');
     await expect(editor.getByText('No reminder yet.')).toBeVisible();
     await editor.getByRole('button', {name: 'Add a reminder'}).click();
-    // a reminder needs a time: the problem shows at once, and Save waits
-    await expect(save(house)).toBeDisabled();
+    // a reminder needs a time: the problem shows at once, and the save waits
+    await expect(note(house)).toHaveText('Not saved: fix what is marked');
     const first = editor.locator('.reminder[data-index="0"]');
     await first.getByLabel('Time').fill('20:00');
     await first.getByRole('textbox', {name: 'Title'}).fill('Bedtime');
     await first.getByRole('spinbutton', {name: 'Minutes before'}).fill('15');
-    await expect(save(house)).toBeEnabled();
-    await save(house).click();
     await expect
       .poll(() => lastConfig(house)?.idle_stack)
       .toEqual({reminders: [{at: '20:00', title: 'Bedtime', lead: 15}]});
@@ -74,12 +71,10 @@ test.describe('the smart stack, its options saved', () => {
     await editor.getByRole('button', {name: 'Add a reminder'}).click();
     await editor.locator('.reminder[data-index="1"]').getByLabel('Time').fill('07:30');
     await editor.getByRole('button', {name: 'Move 07:30 up'}).click();
-    await save(house).click();
     await expect
       .poll(() => lastConfig(house)?.idle_stack)
       .toEqual({reminders: [{at: '07:30'}, {at: '20:00', title: 'Bedtime', lead: 15}]});
     await editor.getByRole('button', {name: 'Remove Bedtime'}).click();
-    await save(house).click();
     await expect.poll(() => lastConfig(house)?.idle_stack).toEqual({reminders: [{at: '07:30'}]});
   });
 });
@@ -106,19 +101,16 @@ test.describe('Names, its options saved', () => {
     await expect(name).toHaveValue('Kitchen Island');
     await expect(row.getByText('In Home Assistant: Kitchen Island')).toBeVisible();
     await name.fill('Island');
-    await save(house).click();
     await expect.poll(() => lastConfig(house)?.names).toEqual({'light.kitchen_island': {en: 'Island'}});
 
     await french.getByRole('button', {name: 'Add a name in French'}).click();
     await french.getByRole('combobox', {name: 'Area, device or entity to rename'}).fill('light.kitchen_island');
     await french.locator('hp-entity-picker.adder').getByRole('option').first().click();
     await french.getByRole('textbox', {name: 'Name in French'}).fill('Îlot');
-    await save(house).click();
     await expect.poll(() => lastConfig(house)?.names).toEqual({'light.kitchen_island': {en: 'Island', fr: 'Îlot'}});
 
     await english.getByRole('button', {name: 'Remove Island'}).click();
     await expect(english.getByText('Nothing is renamed in this language.')).toBeVisible();
-    await save(house).click();
     await expect.poll(() => lastConfig(house)?.names).toEqual({'light.kitchen_island': {fr: 'Îlot'}});
   });
 });
@@ -130,19 +122,18 @@ test.describe('the climate station, its options saved', () => {
     await openSettings(house);
     await openSection(house, 'climate_station');
     const field = settings(house).locator('hp-climate-station-field');
-    await expect(field.getByRole('radio', {name: 'Nearest'})).toBeChecked();
-    await field.getByRole('radio', {name: 'This station'}).click();
+    const mode = field.getByRole('combobox', {name: 'Climate station'});
+    await expect(mode).toHaveValue('nearest');
+    await mode.selectOption('station');
     await field.getByRole('textbox', {name: 'Climate identifier'}).fill('7025251');
-    await save(house).click();
     await expect.poll(() => lastConfig(house)?.climate_station).toBe('7025251');
-    await field.getByRole('radio', {name: 'None'}).click();
+    await mode.selectOption('none');
     await expect(field.getByRole('textbox', {name: 'Climate identifier'})).toHaveCount(0);
-    await save(house).click();
     await expect.poll(() => lastConfig(house)?.climate_station).toBe(false);
   });
 });
 
-test.describe('the banner’s menu, with saved options beside a YAML block', () => {
+test.describe('Advanced, with saved options beside a YAML block', () => {
   test.use({houseOpts: saved({...FULL_CFG, people: ['Sam'], idle_stack: {reminders: [{at: '20:00'}]}}, FULL_CFG)});
 
   test('Copy as YAML puts the saved options on the clipboard and says so', async ({house}) => {
@@ -158,8 +149,8 @@ test.describe('the banner’s menu, with saved options beside a YAML block', () 
       });
     });
     await openSettings(house);
-    await settings(house).getByRole('button', {name: 'More for these options'}).click();
-    await settings(house).getByRole('menuitem', {name: 'Copy as YAML'}).click();
+    await openSection(house, 'advanced');
+    await settings(house).locator('#hs-copy').click();
     await expect(house.root().locator('hp-toast #toast')).toContainText('The options are copied as YAML.');
     const text = await house.page.evaluate(() => (window as unknown as {COPIED: string}).COPIED);
     expect(text).toContain('people:\n  - Sam\n');
@@ -173,8 +164,8 @@ test.describe('the banner’s menu, with saved options beside a YAML block', () 
       Object.defineProperty(navigator, 'clipboard', {configurable: true, value: undefined}),
     );
     await openSettings(house);
-    await settings(house).getByRole('button', {name: 'More for these options'}).click();
-    await settings(house).getByRole('menuitem', {name: 'Copy as YAML'}).click();
+    await openSection(house, 'advanced');
+    await settings(house).locator('#hs-copy').click();
     const box = settings(house).getByRole('textbox', {name: /select the text below/});
     await expect(box).toBeFocused();
     await expect(box).toHaveValue(/people:\n {2}- Sam\n/);
@@ -188,20 +179,19 @@ test.describe('the banner’s menu, with saved options beside a YAML block', () 
     await house.tab('home');
     await expect(whoChips).toHaveCount(1);
     await openSettings(house);
-    await settings(house).getByRole('button', {name: 'More for these options'}).click();
-    await settings(house).getByRole('menuitem', {name: 'Return to YAML'}).click();
+    await openSection(house, 'advanced');
+    await settings(house).locator('#hs-return').click();
     const dialog = settings(house).locator('hp-dialog[open]');
     await expect(dialog).toContainText('Return to the options in configuration.yaml?');
     await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
     expect(writes(house)).toEqual([]);
 
-    await settings(house).getByRole('button', {name: 'More for these options'}).click();
-    await settings(house).getByRole('menuitem', {name: 'Return to YAML'}).click();
+    await settings(house).locator('#hs-return').click();
     await dialog.getByRole('button', {name: 'Delete and return'}).click();
     await expect.poll(() => writes(house)).toEqual([null]);
-    await expect(banner(house)).toContainText('These options come from configuration.yaml');
+    await expect(source(house)).toContainText('These options are read from configuration.yaml');
     await expect(note(house)).toHaveText('The options in configuration.yaml are in force again.');
-    await expect(settings(house).locator('#hs-import')).toBeVisible();
+    await expect(settings(house).locator('#hs-return')).toHaveCount(0);
     await house.page.keyboard.press('Escape');
     await expect(sheet(house)).toBeHidden();
     await expect(whoChips).toHaveCount(2);
@@ -218,7 +208,7 @@ test.describe('the new sections, with a reminder, a name of each language and a 
     }),
   });
 
-  test('have no serious or critical axe finding, nor has the banner’s menu open', async ({house}) => {
+  test('have no serious or critical axe finding, nor has Advanced', async ({house}) => {
     const scan = async () =>
       (await new AxeBuilder({page: house.page}).include('home-panel').analyze()).violations
         .filter(v => v.impact === 'serious' || v.impact === 'critical')
@@ -233,23 +223,20 @@ test.describe('the new sections, with a reminder, a name of each language and a 
     await expect(
       settings(house).locator('hp-climate-station-field').getByRole('textbox', {name: 'Climate identifier'}),
     ).toHaveValue('7025251');
-    await settings(house).getByRole('button', {name: 'More for these options'}).click();
-    await expect(settings(house).getByRole('menuitem', {name: 'Copy as YAML'})).toBeFocused();
-    expect(await scan()).toEqual([]);
-    // Escape closes the menu and gives the focus back to its button, and the sheet stays
-    await house.page.keyboard.press('Escape');
-    await expect(settings(house).getByRole('menu')).toBeHidden();
-    await expect(settings(house).getByRole('button', {name: 'More for these options'})).toBeFocused();
-    await expect(sheet(house)).toBeVisible();
+    await openSection(house, 'advanced');
+    await expect(settings(house).locator('#hs-copy')).toBeVisible();
+    expect(await scan(), 'advanced').toEqual([]);
   });
 });
 
 test.describe('a house with no YAML block and nothing saved', () => {
   test.use({houseOpts: {cfg: {}}});
 
-  test('has no menu in the banner', async ({house}) => {
+  test('has no way back to YAML in Advanced', async ({house}) => {
     await openSettings(house);
-    await expect(settings(house).getByRole('button', {name: 'More for these options'})).toHaveCount(0);
+    await openSection(house, 'advanced');
+    await expect(settings(house).locator('#hs-copy')).toBeVisible();
+    await expect(settings(house).locator('#hs-return')).toHaveCount(0);
   });
 });
 
@@ -275,8 +262,9 @@ test.describe('the config card, the options saved with mistakes', () => {
 
     await card.locator('.cfglink[data-path="car.battery_kwh"]').click();
     await expect(sheet(house)).toBeVisible();
-    if (phone()) await expect(settings(house).locator('select.secselect')).toHaveValue('house');
-    else await expect(settings(house).locator('.sec[data-section="house"]')).toHaveAttribute('aria-current', 'page');
+    await expect(settings(house).locator('.ptitle')).toHaveText('The house');
+    if (!phone())
+      await expect(settings(house).locator('.sec[data-section="house"]')).toHaveAttribute('aria-current', 'page');
     await expect.poll(() => focusChain(house)).toContain('hp-field[car.battery_kwh]');
     await expect.poll(async () => (await focusChain(house)).at(-1)).toBe('input');
 
@@ -327,16 +315,17 @@ for (const lang of ['en', 'fr'] as const)
   test.describe(`every section on the full house, in ${lang === 'en' ? 'English' : 'French'}`, () => {
     test.use({houseOpts: {...saved(EVERYTHING), lang}});
 
-    test('no field shows a raw key or an empty label, and Save is off with nothing changed', async ({house}) => {
+    test('no field shows a raw key or an empty label, and nothing is saved with nothing changed', async ({house}) => {
       await openSettings(house);
-      const ids = await settings(house)
-        .locator('select.secselect option')
-        .evaluateAll(l => l.map(o => (o as HTMLOptionElement).value));
+      const ids = (
+        await settings(house)
+          .locator('.sec')
+          .evaluateAll(l => l.map(o => (o as HTMLElement).dataset.section!))
+      ).filter(id => id !== 'advanced');
       expect(ids).toHaveLength(13);
-      for (const id of ids) {
-        await openSection(house, id);
-        await expect(settings(house).locator('hp-config-form .form')).toBeVisible();
-        const found = await settings(house).evaluate(host => {
+      // one page as drawn: its raw keys, its fields with no label, and how many fields it has
+      const scan = () =>
+        settings(house).evaluate(host => {
           const raw: string[] = [];
           const empty: string[] = [];
           let labelled = 0;
@@ -367,9 +356,25 @@ for (const lang of ['en', 'fr'] as const)
           walk(host.shadowRoot!);
           return {raw, empty, labelled};
         });
-        expect(found, id).toEqual({raw: [], empty: [], labelled: expect.any(Number) as unknown});
-        expect(found.labelled, id).toBeGreaterThan(0);
-        await expect(save(house), id).toBeDisabled();
+      const check = async (what: string) => {
+        await expect(settings(house).locator('hp-config-form .form')).toBeVisible();
+        const found = await scan();
+        expect(found, what).toEqual({raw: [], empty: [], labelled: expect.any(Number) as unknown});
+        expect(found.labelled, what).toBeGreaterThan(0);
+      };
+      for (const id of ids) {
+        await openSection(house, id);
+        // a section of subjects is a page per subject
+        const subjects = await settings(house)
+          .locator('.sub')
+          .evaluateAll(l => l.map(o => (o as HTMLElement).dataset.group!));
+        if (subjects.length === 0) await check(id);
+        for (const subject of subjects) {
+          await settings(house).locator(`.sub[data-group="${subject}"]`).click();
+          await check(`${id} ${subject}`);
+          await settings(house).locator('#hs-back').click();
+        }
       }
+      expect(writes(house)).toEqual([]);
     });
   });
