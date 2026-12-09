@@ -54,10 +54,12 @@ test.describe('on a phone', () => {
     // 5 to 30 by half a degree: 22 is 0.08 of the width further than 20
     await slide(house, tile, 0.08);
     await expect(tile.getByRole('slider')).toHaveAttribute('aria-valuetext', '22°');
-    await expect(tile.locator('.state')).toHaveText('20.8°');
-    await expect(tile.getByRole('slider')).toHaveAccessibleName('Bedroom setpoint');
+    // the large figure is the setpoint being set, for a moment after the hand lets go, then the room's temperature again
+    await expect(tile.locator('.state')).toHaveText('22°');
     expect(setpoints(house), 'nothing is sent while the hand moves').toEqual([]);
+    await expect(tile.getByRole('slider')).toHaveAccessibleName('Bedroom setpoint');
     await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.bedroom","temperature":22\}$/);
+    await expect(tile.locator('.state')).toHaveText('20.8°');
     await expectOneSetpoint(house, 'a slide is one call');
   });
 
@@ -194,8 +196,8 @@ test.describe('the heat pump, on a phone', () => {
     await expect
       .poll(() => modes.evaluate((seg: HTMLElement & {tone?: string}) => seg.tone))
       .toBe('var(--tile-glow-cool)');
-    // 16 to 30: a slide sets its target on its own step
-    await slide(house, tileOf(grid(house), 'hp'), 0.0714);
+    // its fill is on the Climate scale, 5 to 30, like a room's (its own ends are 16 to 30): a degree is a 25th of the tile, and a slide sets its target on its own step
+    await slide(house, tileOf(grid(house), 'hp'), 0.04);
     await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.heat_pump","temperature":23\}$/);
   });
 });

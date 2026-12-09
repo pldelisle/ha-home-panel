@@ -2530,6 +2530,7 @@ export const fr: Record<MessageKey, string> = {
   'ask.about.suggest.yesterday': 'Quand hier\u00a0?',
   'ask.about.suggest.week': 'Quand cette semaine\u00a0?',
   'ask.about.suggest.long': 'Plus de 10 minutes cette semaine\u00a0?',
+  'ui.tile.percent': '{n}\u202f%',
   'ui.tile.unavailable': 'Indisponible',
   'ui.tile.kind.door': 'Porte',
   'ui.tile.kind.lamp': 'Lampe',
