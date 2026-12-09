@@ -81,7 +81,8 @@ for (const viewport of ['tablet', 'phone'] as const) {
             await onBackupLine(house);
             const card = house.root().locator('#hstk .sc');
             // the stack turns by the clock's twenty seconds: moved on a turn at a time, the same turns on every run
-            for (let i = 1; i < 4 && (await card.getAttribute('data-k')) !== 'netbackup'; i++) {
+            // (the Home sentence's tiles take their turns too, ADR 0076)
+            for (let i = 1; i < 9 && (await card.getAttribute('data-k')) !== 'netbackup'; i++) {
               await house.clock.setFixedTime(Date.parse(NIGHT) + i * 20_000);
               await house.clock.runFor(20_000);
             }
@@ -96,7 +97,11 @@ for (const viewport of ['tablet', 'phone'] as const) {
             tabletOnly();
             await slowSpeedTest(house);
             const card = house.root().locator('#hstk .sc');
-            // the amber card goes first in the rotation
+            // the amber cards go first in the rotation; the Status tile, amber too while a check needs attention, may go before it (ADR 0076)
+            for (let i = 1; i < 9 && (await card.getAttribute('data-k')) !== 'netspeed'; i++) {
+              await house.clock.setFixedTime(Date.parse(NIGHT) + i * 20_000);
+              await house.clock.runFor(20_000);
+            }
             await expect(card).toHaveAttribute('data-k', 'netspeed');
             await settled(house);
             await expect(card).toHaveScreenshot(`home-stack-speed-${viewport}-${theme}-en.png`);
