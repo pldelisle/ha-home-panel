@@ -5,8 +5,8 @@ import {FIELDS, formModel, type FieldModel} from '../../src/core/config-fields.t
 import {createMessages} from '../../src/core/i18n/messages.ts';
 
 const STATES = {
-  'weather.montreal_forecast': {attributes: {}},
-  'sensor.montreal_humidity': {attributes: {}},
+  'weather.springfield_forecast': {attributes: {}},
+  'sensor.springfield_humidity': {attributes: {}},
 };
 
 describe('the value in force for an option the config leaves out', () => {
@@ -46,8 +46,8 @@ describe('the value in force for an option the config leaves out', () => {
   });
 
   test('a sensor the panel finds by itself is said, and one it does not find is not', () => {
-    expect(at('entities.weather')).toBe('weather.montreal_forecast');
-    expect(at('entities.humidity')).toBe('sensor.montreal_humidity');
+    expect(at('entities.weather')).toBe('weather.springfield_forecast');
+    expect(at('entities.humidity')).toBe('sensor.springfield_humidity');
     expect(at('entities.uv')).toBeUndefined();
   });
 
@@ -79,6 +79,6 @@ describe('the form model carries what is in force', () => {
   });
 
   test('a sensor found by itself is in force for its field', () => {
-    expect(field('entities.weather').inForce).toBe('weather.montreal_forecast');
+    expect(field('entities.weather').inForce).toBe('weather.springfield_forecast');
   });
 });
