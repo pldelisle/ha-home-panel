@@ -59,10 +59,11 @@ test('a tile is named without the "›" read aloud', async ({house}) => {
     'aria-hidden',
     'true',
   );
+  // the Lights tile's own button: since the status sentence was split (#1102), the smart stack's status card can also read "Lights 4 on"
   await expect(
     house
       .root()
-      .locator('#hhome')
+      .locator('#hhome hp-glance-tile[data-key="lights"]')
       .getByRole('button', {name: /^Lights\W*4 on/}),
   ).toBeVisible();
 });
