@@ -5,6 +5,7 @@
 // the model and the level (a controlled component). The object set is one lazy chunk (ADR 0041, object-set.ts), asked for the first time a tile has an object to draw.
 // It feels like glass (spec 43, Controls 11): a press dips the tile to `--press-scale-tile` (not once a slide has begun, and not in edit mode, where the wobble is spec 40's: a hold that enters it lets the tile up), the slide ticks once when it arms
 // and at each tenth of the level and both ends (`slideDetent`, `haptic`), the fill follows the finger with no transition and eases `--motion-morph-ms` when the level changes from outside.
+// While a hand sets the level, and for `PREVIEW_MS` after it lets go, the large state is the value being set (the view's `preview`: the owner's setpoint words, else the percent), then the state again.
 // On a look-only screen (the appearance's `lookOnly`, ADR 0052) there is no slide and the fill stays as the level is; a tap still says `tile-tap`, so a tile that opens a sheet
 // opens it, and one whose tap acts is refused by the API client, which the command runner says in a toast (the tile cannot tell the two apart, its owner can).
 // Must not: send a command, hold the level past a slide, know what a device is (a subject's provider and model do), or be styled by a feature (it passes a model).
@@ -27,6 +28,9 @@ import {common, glass} from './styles/index.ts';
 import {forShadow} from './styles/host.ts';
 import {levelByKey, move, press, release, slideDetent, snapLevel, type Gesture} from './tile-slide.ts';
 import tileOwn from './device-tile.element.css?inline';
+
+/** How long the large state keeps showing the value a hand set after it lets go, before it is the state again (spec 43, Controls 13: the setpoint, then the room). */
+export const PREVIEW_MS = 1500;
 
 /** What the tile says when its level moves: the level now, 0 to 1. `level-input` is every step of a slide or a key; `level-change` is the one a hand ends on. */
 export interface LevelDetail {
@@ -66,6 +70,8 @@ export class HpDeviceTile extends LitElement {
     target: {type: Boolean},
     glow: {type: Boolean},
     slideStep: {type: Number},
+    slideMin: {type: Number},
+    slideMax: {type: Number},
   };
   /** The small line over the name ("Door", "Lights · 4 bulbs"), already in the panel's language; the object's own word when left out. */
   declare kind: string | undefined;
@@ -118,6 +124,9 @@ export class HpDeviceTile extends LitElement {
   declare glow: boolean;
   /** The level is on a grid of this fraction of the whole: a slide and the keys snap to it, and the slide ticks at each step. */
   declare slideStep: number | undefined;
+  /** The lowest and highest level a slide and the keys may reach (a setpoint drawn on a scale wider than the unit's own ends); 0 and 1 when left out. */
+  declare slideMin: number | undefined;
+  declare slideMax: number | undefined;
 
   // The host is a size container, a square when its layout gives it no height (device-tile.element.css); the shell's appearance reaches it as host attributes.
   static override styles = [common, glass, unsafeCSS(forShadow(tileOwn))];
@@ -138,6 +147,9 @@ export class HpDeviceTile extends LitElement {
   private settling: ReturnType<typeof setTimeout> | undefined;
   // the state a new one replaces, drawn fading out beside it
   private was: string | undefined;
+  // a hand is setting the level, or did a moment ago: the large state is the value being set
+  private previewing = false;
+  private previewEnd: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     super();
@@ -201,6 +213,7 @@ export class HpDeviceTile extends LitElement {
         target: this.target,
         glow: this.glow,
         slideStep: this.slideStep,
+        preview: this.previewing,
       },
       this.words,
     );
@@ -222,7 +235,8 @@ export class HpDeviceTile extends LitElement {
       );
     // the old state fades out beside the new one, unless the household asked for less motion
     const before = changed.get('state');
-    if (this.hasUpdated && before && !this.counting && !this.reduceMotion()) this.was = before;
+    // and the figure a hand moves changes at once, step by step, as the fill does
+    if (this.hasUpdated && before && !this.counting && !this.previewing && !this.reduceMotion()) this.was = before;
   }
 
   // The level a slide showed is let go: the owner's has come, or it never will.
@@ -234,7 +248,34 @@ export class HpDeviceTile extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     clearTimeout(this.settling);
+    clearTimeout(this.previewEnd);
+    this.previewing = false;
     this.lift();
+  }
+
+  // The large state shows the value a hand sets, now and until `PREVIEW_MS` after it lets go (`later`), then the state again.
+  private preview(later: boolean): void {
+    clearTimeout(this.previewEnd);
+    this.previewing = true;
+    if (later)
+      this.previewEnd = setTimeout(() => {
+        this.previewing = false;
+        this.requestUpdate();
+      }, PREVIEW_MS);
+  }
+
+  // the fill stays where the hand left it until the owner's level arrives, or for a second
+  private holdLevel(): void {
+    clearTimeout(this.settling);
+    this.settling = setTimeout(() => {
+      this.settle();
+      this.requestUpdate();
+    }, 1000);
+  }
+
+  // a level kept between the ends a slide may reach
+  private bounded(level: number): number {
+    return Math.min(this.slideMax ?? 1, Math.max(this.slideMin ?? 0, level));
   }
 
   private reduceMotion(): boolean {
@@ -407,8 +448,9 @@ export class HpDeviceTile extends LitElement {
       this.requestUpdate();
     }
     // a level on a grid (a setpoint) is shown and said on the grid: the finger moves between steps, the tile and its owner do not
-    const level = m.level === undefined ? undefined : snapLevel(m.level, this.view().slideStep);
+    const level = m.level === undefined ? undefined : this.bounded(snapLevel(m.level, this.view().slideStep));
     if (level !== undefined && level !== this.dragLevel) {
+      this.preview(false);
       if (slideDetent(this.felt, level, this.view().slideStep)) haptic('selection');
       this.felt = level;
       this.dragLevel = level;
@@ -423,13 +465,9 @@ export class HpDeviceTile extends LitElement {
     this.lift();
     const level = this.dragLevel;
     if (done.change && level !== undefined) {
+      this.preview(true);
       this.emit('level-change', level);
-      // the fill stays where the hand left it until the owner's level arrives, or for a second
-      clearTimeout(this.settling);
-      this.settling = setTimeout(() => {
-        this.settle();
-        this.requestUpdate();
-      }, 1000);
+      this.holdLevel();
     } else this.dragLevel = undefined;
     this.requestUpdate();
   };
@@ -445,9 +483,16 @@ export class HpDeviceTile extends LitElement {
   private readonly onKey = (e: KeyboardEvent): void => {
     const v = this.view();
     if (!v.slidable || e.altKey || e.ctrlKey || e.metaKey) return;
-    const next = levelByKey(v.level ?? 0, e.key, v.slideStep);
-    if (next === null) return;
+    const key = levelByKey(v.level ?? 0, e.key, v.slideStep);
+    if (key === null) return;
+    // Home and End are the ends a slide may reach; an arrow stays between them
+    const next = e.key === 'Home' ? (this.slideMin ?? 0) : e.key === 'End' ? (this.slideMax ?? 1) : this.bounded(key);
     e.preventDefault();
+    // the key's level is drawn, and said in the preview, until the owner's arrives, or for a second, as a slide's is
+    this.preview(true);
+    this.dragLevel = next;
+    this.holdLevel();
+    this.requestUpdate();
     this.emit('level-input', next);
     this.emit('level-change', next);
   };

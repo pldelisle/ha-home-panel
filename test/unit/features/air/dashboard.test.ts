@@ -239,9 +239,9 @@ describe('the kinds', () => {
     expect(pollen.name('air:pollen:nothing', env)).toBe('air:pollen:nothing');
   });
 
-  test('the sizes a card allows: a room card a wide or a large one, a reading a small or a wide one, the outside card any width', () => {
+  test('the sizes a card allows: a room card a small, a wide or a large one, a reading a small or a wide one, the outside card any width', () => {
     expect(airKinds.map(kind => [kind.sizes, kind.default])).toEqual([
-      [['w', 'l'], 'l'],
+      [['s', 'w', 'l'], 'l'],
       [['s', 'w'], 's'],
       [['w', 'l', 'row'], 'w'],
       [['s', 'w'], 's'],

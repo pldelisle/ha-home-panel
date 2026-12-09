@@ -18,7 +18,6 @@ import {
 import type {Translate} from '../../core/i18n/messages.ts';
 import type {Pollutant} from '../../providers/air-quality.ts';
 import {internetState} from '../../providers/home-health.ts';
-import type {Schedule} from '../../providers/fordpass.ts';
 import type {ForecastDay} from '../../providers/weather-source.ts';
 import type {FlowRow} from '../../providers/power-history.ts';
 import type {IconName} from '../../ui/icons.ts';
@@ -136,7 +135,6 @@ const CRIT = 'var(--crit)';
 const EVENT_COLORS = ['var(--c-home)', 'var(--m-purple)'];
 /** The Energy filler's bar: heating, the water heater, the car and the rest, in that order. */
 const ENERGY_COLORS = ['var(--c-heat)', 'var(--c-wh)', 'var(--c-ev)', 'var(--fg3)'];
-const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
 /** Each pollutant's catalog word and its unit, which no language changes. */
 const POLLUTANT: Record<Pollutant, [MessageKey, string]> = {
   pm2_5: ['air.metric.pm25', 'µg/m³'],
@@ -704,17 +702,6 @@ export const tomorrow: StackRule = {
   },
 };
 
-/** The saved departure as the overnight card says it: every day, weekdays, or the days' short names, at the time. */
-function departureWords({days, hours, minutes}: Schedule, {t, fmt}: StackDeps): string {
-  const named =
-    days.length === 7
-      ? t('stack.days.every')
-      : days.length === 5 && WEEKDAYS.every(d => days.includes(d))
-        ? t('stack.days.weekdays')
-        : days.map(day => t('car.dayShort', {day})).join(', ');
-  return t('stack.days.at', {days: named, time: fmt.clock(hours, minutes)});
-}
-
 export const chargingOvernight: StackRule = {
   key: 'car',
   run: ({car, power: live, now}, deps) => {
@@ -726,7 +713,6 @@ export const chargingOvernight: StackRule = {
       ...(car.range !== null ? [{label: t('stack.range'), value: `${fmt.integer(car.range)} km`}] : []),
       ...(car.limit ? [{label: t('stack.limit'), value: t('car.percent', {n: percent(fmt, car.limit)})}] : []),
     ];
-    const departure = car.departureOn && car.schedule ? departureWords(car.schedule, deps) : null;
     return [
       card({
         key: 'car',
@@ -736,11 +722,7 @@ export const chargingOvernight: StackRule = {
         right: t(car.charging ? 'stack.charge.charging' : 'stack.charge.plugged'),
         go: {sheet: 'car.detail'},
         body: [{kind: 'ring', percent: car.soc, limit: car.limit, color: 'var(--ok)', size: 124, rows}],
-        foot: departure
-          ? t('stack.charge.departure', {schedule: departure})
-          : car.charging
-            ? t('stack.charge.to', {n: car.limit || 100})
-            : t('stack.charge.notNow'),
+        foot: car.charging ? t('stack.charge.to', {n: car.limit || 100}) : t('stack.charge.notNow'),
       }),
     ];
   },

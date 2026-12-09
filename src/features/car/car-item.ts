@@ -1,8 +1,8 @@
-// <hp-car-item>: one item of the Car dashboard (spec 44): the car's hero card, the charger, the lock, the charging switch, the map of where it is parked, the tires, the departure, the odometer or the charging history, as the page grid's cell.
-// Pattern: humble object (Meszaros, xUnit Test Patterns) over the model: the words and shapes are `carModel`'s and `carActions`', `chargerControls`' and `departureControls`' (the same pure views the old pane's blocks were drawn from), placed
+// <hp-car-item>: one item of the Car dashboard (spec 44): the car's hero card, the charger, the lock, the charging switch, the map of where it is parked, the tires, the odometer or the charging history, as the page grid's cell.
+// Pattern: humble object (Meszaros, xUnit Test Patterns) over the model: the words and shapes are `carModel`'s, `carActions`' and `chargerControls`' (the same pure views the old pane's blocks were drawn from), placed
 // with the kit's cards and tiles (`<hp-hero-card>`, `<hp-group-tile>` and `<hp-device-tile>`, `<hp-chart-card>`) and spec 43's controls (`<hp-seg>`). A store controller on `carIds` (ADR 0012), only while the page is on screen;
 // the history card loads the Car's two windows through the panel's cache (`CarHistory`, ADR 0028). A tap on a tile or card asks the sheet host for its sheet (ADR 0021), which `<hp-car-pane>` draws: the part's trend first, then its controls
-// (`sheets.ts`); a tile's quick action (the lock's, the charging switch's and the departure's badge, the charger's amps) stays on the tile and runs a `Command` through the kit's `CommandRunner` (ADR 0023).
+// (`sheets.ts`); a tile's quick action (the lock's and the charging switch's badge, the charger's amps) stays on the tile and runs a `Command` through the kit's `CommandRunner` (ADR 0023).
 // Must not: read an entity but through `inputs.ts` (`carOf`), build a command by hand (commands.ts does), open a sheet itself (it asks), word a string the model does not, send an unlock or a start before its question, or keep a range.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
@@ -34,8 +34,8 @@ import {forShadow} from '../../ui/styles/host.ts';
 import {carArt, carTop} from './car-art.ts';
 import itemOwn from './car-item.element.css?inline';
 import './car-map.ts'; // defines <hp-car-map>
-import {lockCar, setAmps, toggleDeparture, togglePause, unlockCar} from './commands.ts';
-import {carActions, chargerControls, departureControls, type ActionsView, type ChargerView} from './controls.ts';
+import {lockCar, setAmps, togglePause, unlockCar} from './commands.ts';
+import {carActions, chargerControls, type ActionsView, type ChargerView} from './controls.ts';
 import {partOf, type CarPart} from './dashboard.ts';
 import {carIds} from './ids.ts';
 import {carOf, type CarFeatureInputs} from './inputs.ts';
@@ -208,8 +208,6 @@ export class CarItemElement extends LitElement {
         return this.renderMap(inputs);
       case 'tires':
         return this.renderTires(view);
-      case 'departure':
-        return this.renderDeparture(inputs);
       case 'odometer':
         return this.renderOdometer(view);
       case 'history':
@@ -491,32 +489,6 @@ export class CarItemElement extends LitElement {
         active: car.charging && !pause?.paused,
       },
       pause ? {label: pause.label, run: () => this.ask(togglePause({id: pause.id}, pause.paused), pause.paused)} : null,
-    );
-  }
-
-  // the departure times: whether they are on, the schedule Ford saved under it, and the badge switches them
-  private renderDeparture(inputs: CarFeatureInputs) {
-    const {car, ref} = inputs;
-    const {t, fmt} = this.storeController.store;
-    if (!car || !ref) return nothing;
-    const view = departureControls(inputs, {t, fmt, overlay: this.overlay});
-    if (!view) return nothing;
-    const {on, disabled} = view.all;
-    return this.tile(
-      {
-        name: view.row.title,
-        state: t(on ? 'car.departure.on' : 'car.departure.off'),
-        line: view.row.line.split(' · ')[0],
-        icon: 'cal',
-        tone: 'car',
-        active: on,
-      },
-      disabled
-        ? null
-        : {
-            label: t(on ? 'car.departure.turnOff' : 'car.departure.turnOn'),
-            run: () => this.ask(toggleDeparture(ref, !on), !on),
-          },
     );
   }
 

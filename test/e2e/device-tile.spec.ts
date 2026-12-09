@@ -399,27 +399,40 @@ test.describe('the slide', () => {
     expect((await heard(house)).map(e => e.type)).toEqual(['tile-tap']);
   });
 
+  // a state that changes from outside (the store); one a hand sets is the preview, which changes at once (below)
   test('a new state fades in over the old one, and Reduce Motion swaps it', async ({house}) => {
     const kit = await openKit(house);
-    const slider = tile(kit, '#slide-tile').getByRole('slider');
     const was = tile(kit, '#slide-tile').locator('.state .was');
-    await slider.focus();
-    await slider.press('ArrowRight');
+    const setState = (state: string) =>
+      tile(kit, '#slide-tile').evaluate(async (el, s) => {
+        (el as unknown as {state: string}).state = s;
+        await (el as unknown as {updateComplete: Promise<boolean>}).updateComplete;
+        return {
+          was: el.shadowRoot!.querySelector('.state .was')?.textContent,
+          now: el.shadowRoot!.querySelector('.state .now:not(.was)')?.textContent,
+        };
+      }, state);
+    await setState('45 %');
     await expect(was, 'Reduce Motion is on in this run: no second layer').toHaveCount(0);
     await house.page.emulateMedia({reducedMotion: 'no-preference'});
-    // the key, and the tile's next draw: the old state is still there beside the new one
-    const beside = await tile(kit, '#slide-tile').evaluate(async el => {
-      el.shadowRoot!.querySelector('[role=slider]')!.dispatchEvent(
-        new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}),
-      );
-      await (el as unknown as {updateComplete: Promise<boolean>}).updateComplete;
-      return {
-        was: el.shadowRoot!.querySelector('.state .was')?.textContent,
-        now: el.shadowRoot!.querySelector('.state .now:not(.was)')?.textContent,
-      };
-    });
+    // the tile's next draw: the old state is still there beside the new one
+    const beside = await setState('50 %');
     expect(beside).toEqual({was: '45 %', now: '50 %'});
     await expect(was, 'the old state leaves when its fade ends').toHaveCount(0);
+  });
+
+  test('while a hand sets the level, the large state is the level it sets, then the state again', async ({house}) => {
+    const kit = await openKit(house);
+    const slideTile = tile(kit, '#slide-tile');
+    const state = slideTile.locator('.state .now:not(.was)');
+    const slider = slideTile.getByRole('slider');
+    const level = Number(await slider.getAttribute('aria-valuenow'));
+    await slider.focus();
+    await slider.press('ArrowRight');
+    // the kit's own words for the level (`45%`), not yet the owner's state (`45 %`, this page's)
+    await expect(state).toHaveText(`${level + 5}%`);
+    // after a moment the tile says the owner's state again
+    await expect(state).toHaveText(`${level + 5} %`);
   });
 });
 

@@ -1,6 +1,6 @@
 // carModel: the car, its charger and its history in, every text, figure and shape the Car card, the phone's line and the detail's read-only blocks place out.
-// Pattern: a pure view-model function, a humble object's other half (Meszaros, Fowler): it reads no clock, no `hass` and no store, words every message through `deps.t` and every number through `deps.fmt`,
-// and delegates the schedule's words to schedule.ts. Each rule was the legacy panel's (`renderCarCard`, `carSheet`, `renderSessions`, `renderCarSheetLive`, which #251 and #252 deleted, and `schedText`, deleted in #269).
+// Pattern: a pure view-model function, a humble object's other half (Meszaros, Fowler): it reads no clock, no `hass` and no store, words every message through `deps.t` and every number through `deps.fmt`.
+// Each rule was the legacy panel's (`renderCarCard`, `carSheet`, `renderSessions`, `renderCarSheetLive`, which #251 and #252 deleted, and `schedText`, deleted in #269).
 // The pane's header and the card draw it since #251, the detail's blocks since #252; the controls' view is controls.ts (#253).
 // Must not: import the DOM, Lit or the shell, read the clock (the sessions' "today" is the history's), hold text the household reads (a catalog key says it), or build the controls' view (controls.ts does).
 import {capitalise, DASH, DAY_MS, HOUR_MS, joined} from '../../core/figures.ts';
@@ -481,7 +481,7 @@ function messageRow(message: FordMessage, {t, fmt}: CarModelDeps): FordRow {
   };
 }
 
-/** Ford's own messages; null when it sent none (the departure schedule is its own row, controls.ts). */
+/** Ford's own messages; null when it sent none . */
 function fordOf(car: CarInputs, deps: CarModelDeps): FordBlock | null {
   if (!car.messages.length) return null;
   const {t} = deps;

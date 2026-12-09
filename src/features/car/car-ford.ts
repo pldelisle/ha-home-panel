@@ -35,7 +35,7 @@ export class CarFord extends LitElement {
       ${lens}`;
   }
 
-  // a message is flagged with a bang in the warning colour (the departure schedule is its own row since 2026-11)
+  // a message is flagged with a bang in the warning colour
   private renderRow({title, body}: FordRow) {
     return html`<div class="arow">
       <span class="ic acc warn" style="--acc:var(--warn)">!</span>

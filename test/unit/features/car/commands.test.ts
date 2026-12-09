@@ -1,33 +1,20 @@
-// The Car commands as data: the expected objects are literals, so a renamed service, entity, key or toast is a failing test; the save's words in both languages.
+// The Car commands as data: the expected objects are literals, so a renamed service, entity, key or toast is a failing test.
 import {describe, expect, test} from 'vitest';
 import {
   HEATER_SWITCHES,
   honk,
   lockCar,
   remoteStart,
-  deleteDeparture,
-  saveSchedule,
   setAmps,
   toggleChargerLock,
-  toggleDeparture,
   toggleHeater,
   togglePause,
   unlockCar,
 } from '../../../../src/features/car/commands.ts';
 import {K} from '../../../../src/features/car/keys.ts';
-import type {ScheduleDraft} from '../../../../src/features/car/schedule.ts';
 import {wallboxCommands} from '../../../../src/providers/wallbox.ts';
-import {depsOf, fullHouse} from '../media/support.ts';
 
 const car = {prefix: 'fordpass_t', id: (domain: string, key: string) => `${domain}.fordpass_t_${key}`};
-const en = depsOf(fullHouse, 'en');
-const fr = depsOf(fullHouse, 'fr');
-const draft = (over: Partial<ScheduleDraft> = {}): ScheduleDraft => ({
-  days: ['monday', 'wednesday'],
-  time: '08:30',
-  temp: 'medium',
-  ...over,
-});
 
 describe('the charger', () => {
   test('setAmps sets the Wallbox’s current and holds it under the number’s key', () => {
@@ -121,69 +108,9 @@ describe('the car', () => {
     });
   });
 
-  test.each([
-    [true, 'turn_on', 'car.departureSwitchedOn'],
-    [false, 'turn_off', 'car.departureSwitchedOff'],
-  ] as const)('toggleDeparture(%s) is switch.%s on the departure times', (on, service, key) => {
-    expect(toggleDeparture(car, on)).toEqual({
-      domain: 'switch',
-      service,
-      data: {entity_id: 'switch.fordpass_t_departuretimes'},
-      holds: ['switch.fordpass_t_departuretimes:dep'],
-      done: {key},
-    });
-  });
-
   test('every command holds under the key the model reads it by', () => {
-    expect(toggleDeparture(car, true).holds).toEqual([K.departure('switch.fordpass_t_departuretimes')]);
     expect(lockCar(car).holds).toEqual([K.doorLock('lock.fordpass_t_doorlock')]);
     expect(remoteStart(car, true).holds).toEqual([K.ignition('switch.fordpass_t_ignition')]);
     expect(setAmps({id: 'number.a'}, 16).holds).toEqual([K.amps('number.a')]);
-  });
-});
-
-describe('saveSchedule', () => {
-  test('is the Ford service with the days, the time in five-minute steps and the cabin setting, and says what was sent', () => {
-    expect(saveSchedule(draft({time: '08:33'}), en)).toEqual({
-      domain: 'fordpass',
-      service: 'update_departure_schedule',
-      data: {hour: 8, minute: 35, schedule_days: ['monday', 'wednesday'], precondition_temperature: 'medium'},
-      done: {key: 'car.scheduleSaved', values: {when: 'Mon, Wed at 8:35 am'}},
-    });
-  });
-
-  test('rounds past midnight, sends the days as a copy, and says the time as French writes it', () => {
-    const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
-    const command = saveSchedule(draft({days, time: '23:58'}), fr);
-    expect(command.data).toEqual({hour: 0, minute: 0, schedule_days: days, precondition_temperature: 'medium'});
-    expect(command.data?.schedule_days).not.toBe(days);
-    expect(command.done?.values).toEqual({when: 'en semaine à 0 h'});
-  });
-
-  test('throws for a draft with no time: validate refuses it before, and `NaN` is never sent', () => {
-    expect(() => saveSchedule(draft({time: ''}), en)).toThrow('validate refuses it');
-  });
-});
-
-describe('deleteDeparture', () => {
-  test('saves the times left as one: their days, at the first one’s time, with the cabin picked', () => {
-    expect(
-      deleteDeparture(
-        [
-          {hours: 7, minutes: 15, days: ['monday', 'friday']},
-          {hours: 12, minutes: 0, days: ['thursday']},
-        ],
-        'off',
-      ),
-    ).toEqual({
-      domain: 'fordpass',
-      service: 'update_departure_schedule',
-      data: {hour: 7, minute: 15, schedule_days: ['monday', 'friday', 'thursday'], precondition_temperature: 'off'},
-      done: {key: 'car.departureDeleted'},
-    });
-  });
-
-  test('refuses to delete the last time, which the editor never offers', () => {
-    expect(() => deleteDeparture([], 'off')).toThrow(/no departure time is left/);
   });
 });

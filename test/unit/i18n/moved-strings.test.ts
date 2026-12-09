@@ -503,8 +503,6 @@ describe.each([
       'car.hint.details',
       'car.trend.power',
       'car.trend.failed',
-      'car.departure.turnOn',
-      'car.departure.turnOff',
       // the ideas from Reddit's car dashboards (docs/car-dashboard-ideas-reddit-2026-12-03.md): the car's line, this charge, the car's numbers and the merged chips
       'car.limit',
       'car.line.paused',

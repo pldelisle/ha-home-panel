@@ -839,9 +839,12 @@
   --dock-side-w: var(--dock-h);
   --dock-side-w-labels-min: calc(188px * var(--dock-scale));
   --dock-side-w-labels-max: calc(264px * var(--dock-scale));
-  --dock-side-edge: 20px;
+  --dock-side-edge: 12px;
   --dock-side-air: 24px;
   --dock-label-gap: calc(12px * var(--dock-scale));
+  /* the sidebar (ADR 0077): a row of the side layouts is 44 px (the touch target), shorter than the dock's 50 px buttons so the sections and the rooms fit a tablet's height; `--sb-tint` darkens its glass */
+  --sb-row: calc(44px * var(--dock-scale));
+  --sb-tint: rgba(10, 12, 20, 0.12);
   --dock-clear-l: 0px;
   /* the panel's distance from the window's left edge, when Home Assistant's own sidebar is beside it: the shell measures it for the side layouts only (the dock is fixed to the window) */
   --panel-left: 0px;
