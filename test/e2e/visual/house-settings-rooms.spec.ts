@@ -29,9 +29,7 @@ for (const viewport of ['tablet', 'phone'] as const)
         await fontsLoaded(house);
         await house.root().locator('#gear').click();
         await house.root().locator('#setpop [data-house-settings]').click();
-        if (viewport === 'phone')
-          await house.root().locator('hp-house-settings select.secselect').selectOption('rooms');
-        else await house.root().locator('hp-house-settings .sec[data-section="rooms"]').click();
+        await house.root().locator('hp-house-settings .sec[data-section="rooms"]').click();
         await expect(house.root().locator('hp-house-settings hp-rooms-editor .room').first()).toBeVisible();
         await settled(house);
         await expect(house.page).toHaveScreenshot(`house-settings-rooms-${viewport}-${theme}.png`);

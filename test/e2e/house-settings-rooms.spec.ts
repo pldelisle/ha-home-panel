@@ -17,17 +17,15 @@ const saved = (config: Record<string, unknown>) => ({cfg: {}, sysdata: {[KEY]: {
 const settings = (house: House) => house.root().locator('hp-house-settings');
 const editor = (house: House) => settings(house).locator('hp-rooms-editor');
 const room = (house: House, climate: string) => editor(house).locator(`.room[data-room="${climate}"]`);
-const save = (house: House) => settings(house).locator('#hs-save');
 
 const phone = () => test.info().project.name.startsWith('phone');
 
-/** the gear, House settings, then the Rooms section (a select on a phone) */
+/** the gear, House settings, then the Rooms section */
 const openRooms = async (house: House) => {
   await house.root().locator('#gear').click();
   await house.root().locator('#setpop [data-house-settings]').click();
   await expect(settings(house).locator('hp-sheet .sheet')).toBeVisible();
-  if (phone()) await settings(house).locator('select.secselect').selectOption('rooms');
-  else await settings(house).locator('.sec[data-section="rooms"]').click();
+  await settings(house).locator('.sec[data-section="rooms"]').click();
   await expect(editor(house)).toBeVisible();
 };
 
@@ -60,7 +58,6 @@ test.describe('a house whose options list no rooms', () => {
     await expect(editor(house).locator('.found')).toHaveCount(0);
     await editor(house).getByRole('button', {name: 'Move Office up'}).click();
     await editor(house).getByRole('button', {name: 'Move Office up'}).click();
-    await save(house).click();
     await expect
       .poll(() => writes(house).at(-1)?.config.rooms)
       .toEqual(['climate.bedroom', 'climate.office', 'climate.garage', 'climate.living_room']);
@@ -104,7 +101,6 @@ test.describe('a house whose options list its rooms', () => {
     await expect(office.getByRole('radio', {name: 'Guess from the name'})).toBeChecked();
     await office.getByRole('radio', {name: 'Desk'}).check();
     await expect(office.getByRole('radio', {name: 'Desk'})).toBeChecked();
-    await save(house).click();
     await expect
       .poll(() => writes(house).at(-1)?.config.rooms)
       .toEqual([
@@ -113,7 +109,6 @@ test.describe('a house whose options list its rooms', () => {
       ]);
 
     await office.getByRole('radio', {name: 'Guess from the name'}).check();
-    await save(house).click();
     await expect
       .poll(() => writes(house).at(-1)?.config.rooms)
       .toEqual(['climate.office', {climate: 'climate.living_room', image: '/local/living.webp'}]);
@@ -143,7 +138,6 @@ test.describe('a house whose options list its rooms', () => {
     await picker.getByRole('option').filter({hasText: 'climate.garage'}).click();
     await expect(room(house, 'climate.garage')).toBeVisible();
     await editor(house).getByRole('button', {name: 'Remove Office'}).click();
-    await save(house).click();
     await expect
       .poll(() => writes(house).at(-1)?.config.rooms)
       .toEqual([{climate: 'climate.living_room', image: '/local/living.webp'}, 'climate.garage']);
@@ -152,19 +146,21 @@ test.describe('a house whose options list its rooms', () => {
   test('a room’s link goes to the Names section', async ({house}) => {
     await openRooms(house);
     await room(house, 'climate.office').getByRole('button', {name: 'Names in each language'}).click();
-    if (phone()) await expect(settings(house).locator('select.secselect')).toHaveValue('names');
-    else await expect(settings(house).locator('.sec[data-section="names"]')).toHaveAttribute('aria-current', 'page');
+    await expect(settings(house).locator('.ptitle')).toHaveText('Names');
+    if (!phone())
+      await expect(settings(house).locator('.sec[data-section="names"]')).toHaveAttribute('aria-current', 'page');
   });
 });
 
 test.describe('a house with a YAML block that lists its rooms', () => {
   test.use({houseOpts: {cfg: {...FULL_CFG, rooms: ['climate.office']}}});
 
-  test('shows the rooms read-only until they are imported', async ({house}) => {
+  test('edits them at once, and the change saves the whole block with it', async ({house}) => {
     await openRooms(house);
     const office = room(house, 'climate.office');
-    await expect(office.getByRole('radio', {name: 'Desk'})).toBeDisabled();
-    await expect(editor(house).getByRole('button', {name: 'Add a room'})).toBeDisabled();
-    await expect(editor(house).getByRole('button', {name: 'Remove Office'})).toBeDisabled();
+    await office.getByRole('radio', {name: 'Desk'}).check();
+    await expect
+      .poll(() => writes(house).at(-1)?.config)
+      .toEqual({...FULL_CFG, rooms: [{climate: 'climate.office', icon: 'desk'}]});
   });
 });

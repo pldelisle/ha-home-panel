@@ -4,15 +4,32 @@
  */
 :host {
   display: block;
+  container-type: inline-size;
 }
+/* a settings row, as <hp-field> draws one: the label and its help line at the start, the box at the end, and under them where the row is narrower than 480 px */
 .field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px 16px;
+  align-items: center;
+}
+.tx {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
+  min-width: 0;
+}
+.problem {
+  grid-column: 1 / -1;
+}
+@container (max-width: 480px) {
+  .field {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 label {
   font-weight: 600;
-  font-size: calc(13px * var(--tx));
+  font-size: calc(14px * var(--tx));
 }
 .combo {
   position: relative;

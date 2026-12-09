@@ -5,6 +5,7 @@
 // until it is unchecked. The last row checked cannot be unchecked: an empty list is no option, and who's home would show everyone.
 // Must not: read Home Assistant or the config itself (the sheet hands it the choices), keep a value, save, or import a feature.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
+import {live} from 'lit/directives/live.js';
 import {repeat} from 'lit/directives/repeat.js';
 import type {PersonChoice} from '../providers/people.ts';
 import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
@@ -70,12 +71,13 @@ export class PeopleField extends LitElement {
               >
                 ${repeat(
                   this.choices,
-                  (_, index) => index,
+                  // a row is its person's: unchecked, it moves under the ones shown with its own box, so no box is left showing another person's state
+                  c => c.id ?? `name:${c.name}`,
                   (c, index) =>
                     html`<label slot=${String(index)} class="person">
                       <input
                         type="checkbox"
-                        .checked=${c.shown}
+                        .checked=${live(c.shown)}
                         ?disabled=${this.disabled || (c.shown && shown === 1)}
                         data-index=${index}
                         @change=${this.onCheck}

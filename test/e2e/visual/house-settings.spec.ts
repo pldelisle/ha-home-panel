@@ -1,4 +1,4 @@
-// House settings on its People section (spec 42, Install 9), under each of the three banners (the YAML source, the saved options, nothing set), on the tablet and the phone, light and dark, under both
+// House settings on its People section (spec 42, Install 9), under each of the three sources (the YAML block, the saved options, nothing set), on the tablet and the phone, light and dark, under both
 // designs: one screenshot each. The house is the made-up full house; what the sheet does is house-settings.spec.ts's.
 // Baselines live in test/e2e/__screenshots__/visual/house-settings.spec.ts/ and are recorded only inside the Playwright image (Docker or `container`: npm run test:visual:update). None is committed with this
 // ticket: they are recorded at the 3.1.0 re-record, so the `visual` job reports them missing until then.
@@ -26,6 +26,7 @@ for (const viewport of ['tablet', 'phone'] as const)
               await fontsLoaded(house);
               await house.root().locator('#gear').click();
               await house.root().locator('#setpop [data-house-settings]').click();
+              await house.root().locator('hp-house-settings .sec[data-section="people"]').click();
               await expect(house.root().locator('hp-house-settings hp-people-field')).toBeVisible();
               await settled(house);
               await expect(house.page).toHaveScreenshot(

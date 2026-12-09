@@ -502,6 +502,8 @@ export interface FieldModel {
   help: string;
   /** What the draft holds there, as it is: undefined when it says nothing and the default applies. */
   value: unknown;
+  /** What applies while the draft says nothing there (a default, or a sensor the panel finds by itself); undefined when nothing does. */
+  inForce?: unknown;
   /** The problems at this path or under it. */
   problems: FieldProblem[];
   /** A choice's options, each with its words. */
@@ -533,13 +535,14 @@ const covers = (field: string, problem: string): boolean =>
 
 /**
  * What a form draws: the sections that have fields, in order, each with its subjects, each field with the value the draft holds, its label and
- * help in words, and the problems whose path is its own or under it. Pure: the words come from `t`, the problems from `checkConfig(draft)`.
+ * help in words, what is in force while the draft says nothing (`inForce`, src/core/config-in-force.ts), and the problems whose path is its own or under it. Pure: the words come from `t`, the problems from `checkConfig(draft)`.
  */
 export function formModel(
   fields: readonly Field[],
   draft: Draft,
   problems: readonly ConfigProblem[],
   t: Translate,
+  inForce: (path: string) => unknown = () => undefined,
 ): Section[] {
   const model = (field: Field, path: string): FieldModel => {
     const places = [path, ...(field.also ?? [])];
@@ -554,6 +557,8 @@ export function formModel(
         .filter(p => places.some(place => covers(place, p.path)))
         .map(p => ({path: p.path, text: t(p.key, p.values)})),
     };
+    const applies = inForce(field.path);
+    if (applies !== undefined) built.inForce = applies;
     if (field.kind === 'choice')
       built.options = field.options.map(option => {
         const word = field.words?.[option];
@@ -613,24 +618,4 @@ export function sectionOf(path: string, fields: readonly Field[] = FIELDS): Sect
     if (parent === at) return null;
     at = parent;
   }
-}
-
-// ---------- a section's draft ----------
-
-/** Every place a section's options are at: each descriptor's path and the other spellings the config accepts for it. */
-const placesOf = (fields: readonly Field[], section: SectionId): string[] =>
-  fields.filter(f => f.section === section).flatMap(f => [f.path, ...(f.also ?? [])]);
-
-/** Whether the two drafts differ in what the section holds (read as the form reads it: a shorthand is the block it stands for). */
-export function sectionChanged(a: Draft, b: Draft, section: SectionId, fields: readonly Field[] = FIELDS): boolean {
-  return placesOf(fields, section).some(place => JSON.stringify(getAt(a, place)) !== JSON.stringify(getAt(b, place)));
-}
-
-/**
- * `into` with the section's options as `from` has them, and everything else as `into` has it: Save takes the section's changes into the saved config, Cancel takes
- * the saved ones back into the draft. `into` comes back as it is when the section holds the same in both. Neither draft is mutated.
- */
-export function takeSection(into: Draft, from: Draft, section: SectionId, fields: readonly Field[] = FIELDS): Draft {
-  if (!sectionChanged(into, from, section, fields)) return into;
-  return placesOf(fields, section).reduce((draft, place) => setAt(draft, place, getAt(from, place)), into);
 }

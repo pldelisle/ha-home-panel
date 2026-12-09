@@ -4,6 +4,7 @@
 // that says so, until it is unchecked; nothing checked takes the option away.
 // Must not: read Home Assistant or the config itself (the sheet hands it the choices), keep a value, save, or import a feature.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
+import {live} from 'lit/directives/live.js';
 import {repeat} from 'lit/directives/repeat.js';
 import type {SplitChoice} from '../providers/light-areas.ts';
 import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
@@ -63,7 +64,7 @@ export class SplitAreasField extends LitElement {
                   html`<label class="check">
                     <input
                       type="checkbox"
-                      .checked=${c.split}
+                      .checked=${live(c.split)}
                       ?disabled=${this.disabled}
                       data-index=${index}
                       @change=${this.onCheck}
