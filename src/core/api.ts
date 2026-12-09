@@ -12,6 +12,7 @@ import type {
   EnergySources,
   ForecastEntry,
   HistoryPoint,
+  IntegrationManifest,
   LovelaceResource,
   PanelSystemData,
   PanelUser,
@@ -190,6 +191,12 @@ export interface PanelApi {
    */
   listUsers(): Promise<PanelUser[]>;
   /**
+   * The manifest of every integration Home Assistant has loaded (`manifest/list`): its domain, `iot_class` and dependencies, a row with no domain left out.
+   * Any signed-in person may ask it (Home Assistant's handler has no admin check; the frontend asks it for every person), so a refusal is an old or odd
+   * Home Assistant and the caller falls back to a table (`src/providers/integration-manifests.ts`). A manifest does not depend on the config: pass `{stale: false}`.
+   */
+  manifests(options?: ReadOptions): Promise<IntegrationManifest[]>;
+  /**
    * Uploads a picture to Home Assistant's image upload (`POST /api/image/upload`, the form field `file`, through `hass.fetchWithAuth`: the token never in a URL), which any
    * signed-in person may do; answers the upload's id. Rejects when Home Assistant refuses it (not a JPEG, PNG or GIF, over 10 MB) or answers no id. Spec 41, D9.
    */
@@ -271,6 +278,12 @@ interface WireUser {
   is_active?: boolean;
   system_generated?: boolean;
   group_ids?: string[];
+}
+/** An integration's manifest as `manifest/list` sends it, of which the panel reads three fields. */
+interface WireManifest {
+  domain?: string;
+  iot_class?: string | null;
+  dependencies?: string[] | null;
 }
 /** Home Assistant's administrators' group. */
 const ADMIN_GROUP = 'system-admin';
@@ -403,6 +416,25 @@ export function createApi(store: PanelStore): PanelApi {
       return read<Wire<{value?: PanelUserData | null}>, PanelUserData | null>(
         {type: 'frontend/get_user_data', key},
         wire => wire?.value ?? null,
+        options,
+      );
+    },
+
+    manifests(options) {
+      return read<Wire<WireManifest[]>, IntegrationManifest[]>(
+        {type: 'manifest/list'},
+        wire =>
+          (Array.isArray(wire) ? wire : []).flatMap(manifest =>
+            manifest?.domain
+              ? [
+                  {
+                    domain: manifest.domain,
+                    iotClass: manifest.iot_class || null,
+                    dependencies: Array.isArray(manifest.dependencies) ? manifest.dependencies : [],
+                  },
+                ]
+              : [],
+          ),
         options,
       );
     },

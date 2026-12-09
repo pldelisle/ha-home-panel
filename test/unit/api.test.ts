@@ -834,6 +834,41 @@ describe('listUsers', () => {
   });
 });
 
+describe('manifests', () => {
+  test('sends manifest/list and reads the domain, iot_class and dependencies, a row with no domain left out', async () => {
+    const {hass, api} = setup();
+    hass.replies.set('manifest/list', () => [
+      {domain: 'acme_cloud', name: 'Acme', iot_class: 'cloud_push', dependencies: ['http']},
+      {domain: 'acme_local', iot_class: null, dependencies: null},
+      {domain: 'acme_bare'},
+      {name: 'No domain', iot_class: 'local_push'},
+      null,
+    ]);
+    await expect(api.manifests()).resolves.toEqual([
+      {domain: 'acme_cloud', iotClass: 'cloud_push', dependencies: ['http']},
+      {domain: 'acme_local', iotClass: null, dependencies: []},
+      {domain: 'acme_bare', iotClass: null, dependencies: []},
+    ]);
+    expect(hass.calls.ws).toEqual([{type: 'manifest/list'}]);
+  });
+
+  test('a reply that is no list is no manifest', async () => {
+    const {hass, api} = setup();
+    hass.replies.set('manifest/list', () => ({}));
+    await expect(api.manifests()).resolves.toEqual([]);
+  });
+
+  test('a reply that comes after the config changed is dropped, unless the caller takes any reply', async () => {
+    const {hass, store, api} = setup();
+    hass.replies.set('manifest/list', () => [{domain: 'acme_cloud', iot_class: 'cloud_push'}]);
+    const stale = api.manifests();
+    const any = api.manifests({stale: false});
+    store.setPanelConfig({people: ['x']});
+    await expect(stale).rejects.toBeInstanceOf(StaleReply);
+    await expect(any).resolves.toHaveLength(1);
+  });
+});
+
 describe('uploadImage', () => {
   test("sends the picture as the form's `file` to Home Assistant's image upload and answers its id", async () => {
     const {hass, api} = setup();

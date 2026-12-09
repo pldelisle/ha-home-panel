@@ -90,6 +90,13 @@ export interface PanelUser {
   admin: boolean;
 }
 
+/** What Home Assistant says of an integration (`manifest/list`, read by the API client): the domain, how it reaches its devices (`iot_class`: `cloud_push`, `local_polling`, ...; null when it names none) and the integrations it depends on. */
+export interface IntegrationManifest {
+  domain: string;
+  iotClass: string | null;
+  dependencies: string[];
+}
+
 /** A summary of the Review written by AI and kept for every screen of the house (spec 45, Review 17): the observations' hash, the language, the text and when it was written. */
 export interface ReviewSummaryEntry {
   hash: string;
