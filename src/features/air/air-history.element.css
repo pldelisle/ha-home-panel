@@ -26,6 +26,7 @@
 .aqt .hi .v {
   color: var(--t-warn);
 }
-.aqt .tilebtn[aria-pressed='true'] {
-  box-shadow: inset 0 0 0 2px var(--focus-color);
+.aqt .tile.tilebtn[aria-pressed='true'] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
 }
