@@ -296,10 +296,10 @@ describe('the departure list and its editor', () => {
     expect(never).toMatchObject({canSave: false, reason: 'Pick at least one day', repeat: {value: 'Never'}});
   });
 
-  test('Delete is offered for a saved time while another is left', () => {
+  test('Delete is offered for every saved time, the only one too', () => {
     const draft = draftFromDeparture({hours: 7, minutes: 15, days: ['monday']}, null);
     expect(editorOf(draft, null, 2).delete).toBeNull();
-    expect(editorOf(draft, 0, 1).delete).toBeNull();
+    expect(editorOf(draft, 0, 1).delete).toBe('Delete departure');
     expect(editorOf(draft, 0, 2).delete).toBe('Delete departure');
   });
 

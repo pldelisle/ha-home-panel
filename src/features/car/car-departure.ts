@@ -295,15 +295,16 @@ export class CarDeparture extends LitElement {
     void this.commands.run(saveSchedule(sent, {fmt, t}));
   };
 
-  // Delete: the times left are saved without this one, with the cabin picked (Delete waits for one)
+  // Delete: the times left are saved without this one, with the cabin picked; the only time turns the departure switch off, since the integration cannot save an empty schedule
   private readonly deleteTime = (): void => {
     const {draft, editing} = this;
+    const ref = this.inputs?.ref;
     const times = this.inputs?.car?.departures ?? [];
-    if (!draft || editing === null) return;
+    if (!draft || editing === null || !ref) return;
     const rest = times.filter((_, i) => i !== editing);
-    if (!rest.length) return;
     this.close();
-    void this.commands.run(deleteDeparture(rest, draft.temp ?? DEFAULT_CABIN));
+    if (rest.length) void this.commands.run(deleteDeparture(rest, draft.temp ?? DEFAULT_CABIN));
+    else this.ask(toggleDeparture(ref, false), false);
   };
 
   // an edit of the draft: a new value, and the sheet draws it

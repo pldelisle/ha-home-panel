@@ -309,7 +309,7 @@ export interface DepartureEditorView {
   repeat: {label: string; value: string; back: string; days: {day: string; name: string; checked: boolean}[]};
   cabin: {label: string; options: ChoiceView[]; chosen: CabinTemperature; shown: string};
   foot: string;
-  /** Delete's words; null for a new time, and for the only one (nothing would be left to save: the switch turns them off). */
+  /** Delete's words; null for a new time. Deleting the only one turns the departure switch off: the integration cannot save an empty schedule. */
   delete: string | null;
 }
 
@@ -402,6 +402,6 @@ export function departureEditor(
       shown: cabins.find(({value}) => value === chosen)?.label ?? '',
     },
     foot: t('car.departure.foot'),
-    delete: editing === null || count < 2 ? null : t('car.departure.delete'),
+    delete: editing === null ? null : t('car.departure.delete'),
   };
 }
