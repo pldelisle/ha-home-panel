@@ -18,7 +18,7 @@ const cls = () => (test.info().project.name.startsWith('phone') ? 'phone' : 'tab
 const ITEM = () => (cls() === 'phone' ? 'card:people' : 'card:stack');
 const ITEM_NAME = () => (cls() === 'phone' ? "Who's home" : 'Smart stack');
 /** what draws the card's content, inert while the page is edited */
-const ITEM_BODY = () => (cls() === 'phone' ? 'hp-who-card' : 'hp-smart-stack');
+const ITEM_BODY = () => (cls() === 'phone' ? 'hp-who-card' : 'hp-home-stack');
 /** the sizes the card takes, in the order the handle goes through them */
 const ITEM_SIZES = (): readonly Size[] => (cls() === 'phone' ? ['w', 'row'] : ['s', 'w', 'l']);
 
