@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.10.0
+
+- On a phone the Connection map is an outline: Home Assistant first, then a collapsible group for each branch (Thread, Gateway and equipment with its clients, Zigbee, Bluetooth, the clients whose path is not known, Cloud) with its count, a row for each device with its link and state, and under the row tapped a card with its path to Home Assistant as a vertical chain, with Open and "In Home Assistant". The same search and a scrolling row of filter chips, with Offline beside the search. In English and French.
+- The Connection map draws the clients of the UniFi equipment, joined by their MAC address: a Wi-Fi client under its access point (more than three fold into a count that opens in place), and a client whose access point or switch port the integration does not say under an "Ethernet" or "Wi-Fi" group with its path unknown. A client its tracker says is away is offline.
+- The Network map card has a "Whole house" button that opens the Connection map: every device drawn under how it reaches Home Assistant, with search, filters by link type and an "Offline only" switch, the path of a tapped device in words, and pan and zoom. In English and French.
+
 ## 3.9.0
 
 - Media: a HomePod mini, a HomePod or an Apple TV now shows its own icon, drawing and name (from Home Assistant's device info) instead of the generic speaker.
