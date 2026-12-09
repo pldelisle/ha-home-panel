@@ -87,40 +87,25 @@ describe('airBar', () => {
 });
 
 describe('airLayout', () => {
-  test('the test house: the office’s card with its four rated readings, the outside card, the four pollen reports, then the three other readings', () => {
+  test('the test house: the office’s card, the outside card and the four pollen reports; no reading has a tile of its own (they are in the card’s sheet)', () => {
     const {inputs} = inputsOf(fullHouse);
     expect(airLayout(inputs)).toEqual([
       {key: 'air:room:fan.office_purifier', size: 'l'},
-      {key: 'air:metric:fan.office_purifier:pm2_5', size: 's'},
-      {key: 'air:metric:fan.office_purifier:co2', size: 's'},
-      {key: 'air:metric:fan.office_purifier:voc', size: 's'},
-      {key: 'air:metric:fan.office_purifier:co', size: 's'},
       {key: 'air:outside', size: 'w'},
       {key: 'air:pollen:trees', size: 's'},
       {key: 'air:pollen:grass', size: 's'},
       {key: 'air:pollen:weeds', size: 's'},
       {key: 'air:pollen:mold', size: 's'},
-      {key: 'air:metric:fan.office_purifier:pm1', size: 's'},
-      {key: 'air:metric:fan.office_purifier:pm10', size: 's'},
-      {key: 'air:metric:fan.office_purifier:humidity', size: 's'},
     ]);
   });
 
-  test('two purifiers each have a card with its readings beside it, one after the other, by name; the other readings come last', () => {
+  test('two purifiers each have a card, one after the other, by name, and no reading tile', () => {
     const {inputs} = inputsOf(houseOf([...DEN, ...purifier('bed', null, {pm2_5: '9', humidity: '45'})]));
     const keys = airLayout(inputs).map(item => item.key);
-    expect(keys.slice(0, 2)).toEqual(['air:room:fan.bed', 'air:metric:fan.bed:pm2_5']);
-    expect(keys.slice(2, 7)).toEqual([
-      'air:room:fan.den',
-      ...['pm2_5', 'co2', 'voc', 'co'].map(metric => `air:metric:fan.den:${metric}`),
-    ]);
-    expect(keys.slice(7)).toEqual([
-      'air:metric:fan.bed:humidity',
-      ...['pm1', 'pm10', 'humidity'].map(metric => `air:metric:fan.den:${metric}`),
-    ]);
+    expect(keys).toEqual(['air:room:fan.bed', 'air:room:fan.den']);
   });
 
-  test('a purifier with no station has its card and readings, and neither the outside card nor pollen', () => {
+  test('a purifier with no station has its card, and neither the outside card nor pollen', () => {
     const {inputs} = inputsOf(houseOf(DEN));
     const keys = airLayout(inputs).map(item => item.key);
     expect(keys).toContain('air:room:fan.den');
@@ -137,9 +122,9 @@ describe('airLayout', () => {
     expect(airLayout(inputs)).toEqual([{key: 'air:outside', size: 'w'}]);
   });
 
-  test('a purifier without a humidity sensor has no humidity tile', () => {
+  test('a purifier with one sensor is its card alone', () => {
     const {inputs} = inputsOf(houseOf(purifier('den', null, {pm2_5: '5'})));
-    expect(airLayout(inputs).map(item => item.key)).toEqual(['air:room:fan.den', 'air:metric:fan.den:pm2_5']);
+    expect(airLayout(inputs).map(item => item.key)).toEqual(['air:room:fan.den']);
   });
 
   test('an empty house has no item', () => {
@@ -153,7 +138,7 @@ describe('the descriptor’s default layout, for each class', () => {
     const keys = dashboardDefaults(airFeature, env, cls).map(item => item.key);
     expect(keys).toEqual(airLayout(inputs).map(item => item.key));
     expect(keys[0]).toBe('air:room:fan.office_purifier');
-    expect(keys).toHaveLength(13);
+    expect(keys).toHaveLength(6);
   });
 
   test.each(CLASSES)('an empty house, on a %s, has no item', cls => {

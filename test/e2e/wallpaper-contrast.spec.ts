@@ -794,7 +794,7 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
               'hp-air-history',
               async () => {
                 await toTab('air');
-                await item('air', 'air:metric:fan.office_purifier:co2').click();
+                await item('air', 'air:room:fan.office_purifier').click();
                 await expect(root.locator('hp-air-history hp-chart .apexcharts-canvas')).toBeVisible();
               },
             ],

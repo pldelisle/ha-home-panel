@@ -412,9 +412,15 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'air.outside', 'hp-air-outside hp-sheet .sheet');
     });
 
+    // a purifier's sheet: its readings as toggle tiles over the chart (the readings are no longer on the page, #1103), CO₂ chosen
     test('an Air reading history has no serious or critical finding', async ({house}) => {
       await openTab(house, 'air');
-      await house.root().locator('#pane-air hp-air-item[data-key$=":co2"] button.tap').click();
+      await house.root().locator('#pane-air hp-air-item[data-key^="air:room:"] button.tap').first().click();
+      await house.root().locator('hp-air-history .aqt button.tile').nth(1).click();
+      await expect(house.root().locator('hp-air-history .aqt button.tile').nth(1)).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
       await expect(house.root().locator('hp-air-history hp-chart .apexcharts-canvas')).toBeVisible();
       await scanDialog(house, 'air.history', 'hp-air-history hp-sheet .sheet');
     });

@@ -1,5 +1,6 @@
-// The Air dashboard (spec 44, Dashboards 9; spec 18 for what it shows): a bar (`<hp-header-bar>`, the page's one h1) with its chips, then the page grid of `<hp-air-item>`s: the purifier's room card with its mode and fan, its readings as tiles, the
-// outside air's card, the station's pollen and the readings Mila only measures. A tap on a tile or a card opens its sheet, which `<hp-air-pane>` draws: a reading's history (the chart first), the room's (the chart, then the purifier's controls),
+// The Air dashboard (spec 44, Dashboards 9; spec 18 for what it shows): a bar (`<hp-header-bar>`, the page's one h1) with its chips, then the page grid of `<hp-air-item>`s: the purifier's room card with its mode and fan, the
+// outside air's card and the station's pollen; the purifier's readings are not on the page but in its card's sheet (#1103). A tap on a tile or a card opens its sheet, which `<hp-air-pane>` draws: the room's (its seven readings as tiles, the
+// chart of the one chosen, then the purifier's controls), a reading's history (from the library's reading tile or the detail),
 // the outside air's (the two outdoor charts, then the station's words and the pollen), and the detail of every room that Home's tile opens. The test house has one purifier in the office (Automagic at 40 %, PM2.5 moderate, Mila's index 68)
 // and the outdoor station (US AQI 42, AQHI 2, pollen reported).
 import AxeBuilder from '@axe-core/playwright';
@@ -51,27 +52,15 @@ const openTab = async (house: House) => {
   } else await house.tab('air');
 };
 
-const ORDER = [
-  ROOM,
-  metric('pm2_5'),
-  metric('co2'),
-  metric('voc'),
-  metric('co'),
-  'air:outside',
-  'air:pollen:trees',
-  'air:pollen:grass',
-  'air:pollen:weeds',
-  'air:pollen:mold',
-  metric('pm1'),
-  metric('pm10'),
-  metric('humidity'),
-];
+const ORDER = [ROOM, 'air:outside', 'air:pollen:trees', 'air:pollen:grass', 'air:pollen:weeds', 'air:pollen:mold'];
+// the room's sheet: its readings, each a toggle that charts it
+const readingsOf = (house: House) => history(house).locator('.aqt');
+const reading = (house: House, label: string) =>
+  readingsOf(house).locator('button.tile', {has: house.page.locator('.k', {hasText: new RegExp(`^${label}$`)})});
 
 // what each kind of tile or card opens, and the first thing its sheet shows: a chart
 const SHEETS = [
   {key: ROOM, sheet: history, heading: 'Office', first: 'PM2.5, last 24 hours', tap: 'button.tap'},
-  {key: metric('co2'), sheet: history, heading: 'CO₂', first: 'CO₂, last 24 hours', tap: 'button.tap'},
-  {key: metric('humidity'), sheet: history, heading: 'Humidity', first: 'Humidity, last 24 hours', tap: 'button.tap'},
   {key: 'air:outside', sheet: outside, heading: 'Outside', first: 'Outdoor air, last 24 hours', tap: 'button.tap'},
   {key: 'air:pollen:trees', sheet: outside, heading: 'Outside', first: 'Outdoor air, last 24 hours', tap: 'button.tap'},
 ] as const;
@@ -101,7 +90,7 @@ test.describe('the page, on a tablet', () => {
     await expect(pane(house).locator('hp-sheet')).toHaveCount(0);
   });
 
-  test('the tiles say what the card and the detail said: the room’s level and reason, each reading with its unit, the station and the pollen', async ({
+  test('the tiles say what the card and the detail said: the room’s level and reason, the station and the pollen; the readings are the room sheet’s', async ({
     house,
   }) => {
     const head = tileHost(house, ROOM);
@@ -111,17 +100,7 @@ test.describe('the page, on a tablet', () => {
     await expect(head).toHaveAttribute('tone', 'warn');
     await expect(head).toHaveAttribute('active', '');
     await expect(tap(house, ROOM)).toHaveAccessibleName('Office, Moderate');
-    const reading = (name: string) => tileHost(house, metric(name));
-    await expect(reading('pm2_5').locator('button.tap')).toHaveAccessibleName('PM2.5, 20 µg/m³');
-    await expect(reading('pm2_5')).toHaveAttribute('tone', 'warn');
-    await expect(reading('pm2_5')).toHaveAttribute('active', '');
-    await expect(reading('co2').locator('button.tap')).toHaveAccessibleName('CO₂, 640 ppm');
-    await expect(reading('co2')).not.toHaveAttribute('active', '');
-    await expect(reading('co2').locator('.kind')).toHaveText('Office');
-    await expect(reading('co').locator('.state')).toHaveText('1.0 ppm');
-    await expect(reading('pm1').locator('.state')).toHaveText('6 µg/m³');
-    await expect(reading('pm10').locator('.state')).toHaveText('24 µg/m³');
-    await expect(reading('humidity').locator('.state')).toHaveText('38%');
+    await expect(page(house).locator(`hp-air-item[data-key^="air:metric:"]`)).toHaveCount(0);
     await expect(card(house).locator('button.tap')).toHaveAccessibleName(
       /^Outside, 42 AQI, Good · AQHI 2 · PM2\.5 9\.0 µg\/m³ · station 6 km away/,
     );
@@ -237,6 +216,27 @@ test.describe('the page, on a tablet', () => {
     await tap(house, ROOM).click();
     const sheet = history(house);
     await expect(sheet.locator('hp-sheet > [slot="sub"]')).toHaveText('PM2.5 moderate · 21.4°');
+    // the room's seven readings come first, the one charted pressed
+    await expect(readingsOf(house).locator('.tile .k')).toHaveText([
+      'PM2.5',
+      'CO₂',
+      'VOC',
+      'CO',
+      'PM1',
+      'PM10',
+      'Humidity',
+    ]);
+    await expect(readingsOf(house).locator('.tile .v')).toHaveText([
+      '20µg/m³',
+      '640ppm',
+      /µg\/m³$/,
+      '1.0ppm',
+      '6µg/m³',
+      '24µg/m³',
+      '38%',
+    ]);
+    await expect(reading(house, 'PM2.5')).toHaveAttribute('aria-pressed', 'true');
+    await expect(reading(house, 'CO₂')).toHaveAttribute('aria-pressed', 'false');
     await expect(sheet.locator('hp-range-tabs [role="tab"]')).toHaveText(['Day', 'Week', 'Month']);
     await expect(sheet.locator('.legend')).toHaveText('OfficeOutside');
     await expect(sheet.locator('hp-chart .apexcharts-canvas')).toBeVisible();
@@ -254,33 +254,34 @@ test.describe('the page, on a tablet', () => {
     await expect(tileControls(house).getByRole('radio', {name: 'Manual'})).toHaveAttribute('aria-checked', 'true');
   });
 
-  test('a reading’s sheet has no controls, and a tap on a reading opens its own history, with its own range tabs', async ({
+  test('a reading of the room’s sheet charts that reading in place, with its own range tabs, and the controls stay', async ({
     house,
   }) => {
-    await tap(house, metric('co2')).click();
-    await expect(history(house).locator('hp-sheet > [slot="sub"]')).toHaveText('Office');
+    await tap(house, ROOM).click();
+    await expect(history(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await reading(house, 'CO₂').click();
+    await expect(reading(house, 'CO₂')).toHaveAttribute('aria-pressed', 'true');
+    await expect(reading(house, 'PM2.5')).toHaveAttribute('aria-pressed', 'false');
+    await expect(history(house).locator('hp-sheet h2')).toHaveText('Office');
     await expect(history(house).locator('.inner h3').first()).toHaveText('CO₂, last 24 hours');
     await expect(history(house).locator('.inner p').first()).toHaveText('Good is up to 800 ppm, moderate up to 1,200.');
-    await expect(controlsOf(house)).toHaveCount(0);
+    await expect(controlsOf(house)).toHaveCount(1);
     await expect.poll(async () => (await asked(house, 'sensor.office_purifier_co2')).length).toBe(1);
     await history(house).locator('hp-range-tabs [role="tab"]', {hasText: 'Week'}).click();
     await expect(history(house).locator('.inner h3').first()).toHaveText('CO₂, last 7 days');
     await expect.poll(() => periods(house, 'sensor.office_purifier_co2')).toEqual(['5minute', 'hour']);
+    // PM10 has no band Mila rates, and says so
+    await reading(house, 'PM10').click();
+    await expect(history(house).locator('.inner p').first()).toHaveText('Mila rates no band for this reading.');
     await house.page.keyboard.press('Escape');
     await expect(history(house)).toHaveCount(0);
   });
 
-  test('the PM2.5 reading’s history has the outdoor station’s dashed line beside the room’s, and every reading has a history; one Mila rates no band for says so', async ({
-    house,
-  }) => {
-    await tap(house, metric('pm2_5')).click();
+  test('the PM2.5 history has the outdoor station’s dashed line beside the room’s', async ({house}) => {
+    await tap(house, ROOM).click();
     await expect(history(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
     await expect(history(house).locator('.legend')).toHaveText('OfficeOutside');
     await expect(history(house).locator('.inner p').first()).toContainText('The dashed line is the outdoor station.');
-    await house.page.keyboard.press('Escape');
-    await tap(house, metric('pm10')).click();
-    await expect(history(house).locator('hp-sheet h2')).toHaveText('PM10');
-    await expect(history(house).locator('.inner p').first()).toHaveText('Mila rates no band for this reading.');
   });
 
   test('the outside sheet has the two outdoor charts first, then the station and its pollen; Week asks the recorder again and the day is the cache', async ({
@@ -323,12 +324,12 @@ test.describe('the page, on a tablet', () => {
     expect(house.chunksWith('ApexCharts'), 'the chart library').toHaveLength(1);
   });
 
-  test('the outside card’s curve is asked for once the page shows, and a reading’s history only when its tile is tapped', async ({
+  test('the outside card’s curve is asked for once the page shows, and a reading’s history only when the room is opened', async ({
     house,
   }) => {
     await expect(card(house).locator('.plot svg')).toBeVisible();
     expect(await periods(house, 'sensor.outdoor_aqi')).toEqual(['5minute']);
-    expect(await asked(house, 'sensor.office_purifier_pm2_5'), 'no tile tapped').toHaveLength(0);
+    expect(await asked(house, 'sensor.office_purifier_pm2_5'), 'no card tapped').toHaveLength(0);
     // another page and back is the cache and the ten minutes the card keeps
     await house.tab('home');
     await house.tab('air');
@@ -352,13 +353,14 @@ test.describe('the page, on a tablet', () => {
     expect(await house.mutations.count('hp-air-pane, hp-air-item, hp-air-controls'), 'mutations').toBe(0);
   });
 
-  test('a reading follows the entity: the tile says the new figure, and the room’s level changes with it', async ({
+  test('a reading follows the entity: the room sheet’s tile says the new figure, and the room’s level changes with it', async ({
     house,
   }) => {
     await house.setState('sensor.office_purifier_co2', {state: '1300'});
-    await expect(tileHost(house, metric('co2')).locator('.state')).toHaveText('1,300 ppm');
-    await expect(tileHost(house, metric('co2'))).toHaveAttribute('active', '');
     await expect(tileHost(house, ROOM).locator('.kind')).toContainText('CO₂ poor');
+    await tap(house, ROOM).click();
+    await expect(reading(house, 'CO₂').locator('.v')).toHaveText('1,300ppm');
+    await expect(reading(house, 'CO₂')).toHaveClass(/\bhi\b/);
   });
 
   // The bar, the tiles and the cards; the room card's wash is a gradient over a photograph-less glass, which axe cannot read, so only what it can read is asked.
@@ -405,16 +407,13 @@ test.describe('arranging the page', () => {
     expect(await itemKeys(house)).toEqual(saved(house));
   });
 
-  test('the library offers the room’s readings under Sensors, with the room named, and Add puts one back at the end', async ({
+  test('the library offers the room’s readings under Sensors, with the room named, and Add puts one at the end', async ({
     house,
   }) => {
     await openTab(house);
     await house.root().locator('#gear').click();
     await house.root().locator('[data-edit]').click();
-    // take a reading off, then add it again from the library
-    const box = house.root().locator(`hp-item-controls .box[data-key="${metric('voc')}"]`);
-    await box.locator('.menu-btn').click();
-    await box.getByRole('menu').getByRole('menuitem', {name: 'Remove'}).click();
+    // a reading is not on the page by default, and the library still offers it
     await expect(itemOf(house, metric('voc'))).toHaveCount(0);
     await house.root().getByRole('button', {name: 'Add'}).click();
     const library = house.root().locator('hp-library-sheet');
@@ -439,12 +438,12 @@ test.describe('on a phone', () => {
     await expect(bar(house).locator('.chip').filter({hasText: 'Outside'})).toHaveText('Outside good');
     expect(await itemKeys(house)).toEqual(ORDER);
     await expect(pane(house).locator('hp-sheet')).toHaveCount(0);
-    // two columns: the room's card and the outside card are the full width, the readings are two across
+    // the room's card and the outside card are the full width, the pollen two across
     const left = (key: string) => itemOf(house, key).evaluate(el => Math.round(el.getBoundingClientRect().left));
     const width = (key: string) => itemOf(house, key).evaluate(el => Math.round(el.getBoundingClientRect().width));
     expect(await width(ROOM)).toBe(await width('air:outside'));
-    expect(await width(metric('pm2_5'))).toBeLessThan((await width(ROOM)) / 2 + 1);
-    expect(await left(metric('co2'))).toBeGreaterThan(await left(metric('pm2_5')));
+    expect(await width('air:pollen:trees')).toBeLessThan((await width(ROOM)) / 2 + 1);
+    expect(await left('air:pollen:grass')).toBeGreaterThan(await left('air:pollen:trees'));
   });
 
   test('the room card keeps its mode and its fan on the tile, and sends the commands', async ({house}) => {
@@ -468,18 +467,22 @@ test.describe('on a phone', () => {
     }
   });
 
-  test('a reading follows the entity, and the numbers are in the profile’s language: 1.0 and 1,0', async ({house}) => {
-    await expect(tileHost(house, metric('co')).locator('.state')).toHaveText('1.0 ppm');
+  test('a reading in the room’s sheet is in the profile’s language: 1.0 and 1,0', async ({house}) => {
+    await tap(house, ROOM).click();
+    await expect(reading(house, 'CO').locator('.v')).toHaveText('1.0ppm');
     await house.setLanguage('fr');
-    await expect(tileHost(house, metric('co')).locator('.state')).toHaveText('1,0 ppm');
+    await expect(reading(house, 'CO').locator('.v')).toHaveText('1,0ppm');
   });
 
   test('the history of a reading asks for the room’s sensor only when its tile is tapped, and Escape closes the sheet over the page', async ({
     house,
   }) => {
     expect(await asked(house, 'sensor.office_purifier_co2'), 'before the tap').toHaveLength(0);
-    await tap(house, metric('co2')).click();
+    await tap(house, ROOM).click();
     await expect(history(house).locator('hp-sheet')).toHaveAttribute('open', '');
+    expect(await asked(house, 'sensor.office_purifier_co2'), 'the room, before the tile').toHaveLength(0);
+    await reading(house, 'CO₂').click();
+    await expect.poll(async () => (await asked(house, 'sensor.office_purifier_co2')).length).toBe(1);
     await expect(history(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
     await house.page.keyboard.press('Escape');
     await expect(history(house)).toHaveCount(0);
@@ -538,14 +541,11 @@ test.describe('in French, on a tablet', () => {
     await house.tab('air');
     await expect(bar(house).locator('.chip').filter({hasText: 'Moyen'})).toHaveText('Moyen');
     await expect(bar(house).locator('.chip').filter({hasText: 'Dehors'})).toHaveText('Dehors : bon');
-    await expect(tileHost(house, metric('co')).locator('.state')).toHaveText('1,0 ppm');
-    await expect(tileHost(house, metric('humidity')).locator('.state')).toHaveText('38%');
     await expect(tileControls(house).getByRole('radio', {name: 'Manuel'})).toHaveAttribute('aria-checked', 'false');
-    await expect(tileHost(house, metric('humidity')).locator('button.tap')).toHaveAttribute(
-      'aria-description',
-      /Ouvre l’historique/,
-    );
     await expect(tileHost(house, 'air:pollen:trees').locator('.name')).toHaveText('Pollen des arbres');
+    await tap(house, ROOM).click();
+    await expect(reading(house, 'CO').locator('.v')).toHaveText('1,0ppm');
+    await expect(reading(house, 'Humidité').locator('.v')).toHaveText('38%');
   });
 });
 
