@@ -1,21 +1,28 @@
 /*
- * <hp-house-settings>'s own rules: the sections as a list on the left and the chosen one on the right on a tablet, a native select over the section on a phone (`:host([compact])`); the banner naming the source on the well
- * at the top of the section, with Import under the YAML source; the form; and the bar of Save and Cancel under it, with the line that says what the last save did. The sheet's chrome is <hp-sheet>'s.
+ * <hp-house-settings>'s own rules: a settings app's two columns (HIG, Settings): the list of sections on the left, each with its icon on a coloured tile, the chosen one on the accent, and its page on the
+ * right, a title with its line and cards of rows. On a phone (`:host([compact])`) one column shows at a time: the list, its rows in one card with a chevron each, then the page with Back.
+ * A section of subjects lists them as rows with a count and a chevron. Advanced is a card that says the source and a card of two actions. The sheet's chrome is <hp-sheet>'s.
  */
 :host {
   display: contents;
 }
 .hs {
   display: grid;
-  grid-template-columns: minmax(180px, 220px) minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
+  gap: 28px;
   align-items: start;
 }
 :host([compact]) .hs {
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  /* the sheet keeps its height from the list to a short page and back */
+  min-height: 70dvh;
 }
-.secs ul {
+.secs {
+  position: sticky;
+  top: 0;
+}
+.secs ul,
+.subs {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -23,43 +30,99 @@
   padding: 0;
   list-style: none;
 }
-.sec {
+.sec,
+.sub,
+.act {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   width: 100%;
   min-height: 44px;
-  padding: 8px 12px;
+  padding: 6px 10px;
   border: 0;
   border-radius: var(--shape-list-item);
   background: none;
   color: var(--fg);
   font: inherit;
   font-size: calc(15px * var(--tx));
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
-.sec[aria-current='page'] {
-  background: var(--card2);
+.sec:focus-visible,
+.sub:focus-visible,
+.act:focus-visible,
+.backbtn:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: calc(var(--focus-offset) * -1);
+}
+.hs-tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--shape-icon-sm);
+  color: #fff;
+}
+.name {
+  flex: 1;
+  min-width: 0;
   font-weight: 600;
 }
-.pick {
-  display: none;
+.chev {
+  display: grid;
+  flex: none;
+  color: var(--fg2);
 }
-:host([compact]) .secs {
-  display: none;
+.sec[aria-current='page'] {
+  /* the accent as a wash, so the name keeps the text's own contrast in both themes */
+  background: color-mix(in srgb, var(--control-on) 24%, transparent);
 }
-:host([compact]) .pick {
-  display: block;
+@media (hover: hover) {
+  .sec:not([aria-current='page']):hover,
+  .sub:hover,
+  .act:not(:disabled):hover {
+    background: var(--card2);
+  }
 }
-.secselect {
-  width: 100%;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--shape-control);
+/* the cards: the phone's list of sections, the subjects, and Advanced */
+.hs-card,
+:host([compact]) .secs ul {
+  gap: 0;
+  border-radius: var(--shape-card-compact);
   background: var(--card);
-  color: var(--fg);
-  font: inherit;
-  /* at least 16px, or iOS zooms the page when the select takes focus */
-  font-size: max(16px, calc(16px * var(--tx)));
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+:host([glass]) .hs-card,
+:host([glass][compact]) .secs ul {
+  background: var(--g-tile);
+  box-shadow: var(--g-edge-s);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :host([glass]) .hs-card,
+  :host([glass][compact]) .secs ul {
+    background: var(--card);
+  }
+}
+.hs-card > * + *,
+:host([compact]) .secs li + li {
+  border-top: 1px solid var(--line);
+}
+.hs-card .sub,
+.hs-card .act,
+:host([compact]) .sec {
+  min-height: 52px;
+  padding: 8px 16px;
+  border-radius: 0;
+}
+.count {
+  flex: none;
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx));
+}
+.count[data-bad] {
+  color: var(--crit);
 }
 .main {
   display: flex;
@@ -67,111 +130,87 @@
   gap: 20px;
   min-width: 0;
 }
-.banner {
+.hs-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  padding: 12px 16px;
-  border-radius: var(--shape-card);
-  background: var(--card2);
+  min-height: 44px;
 }
-.banner p {
+.titles {
+  flex: 1;
+  min-width: 0;
+}
+.ptitle {
   margin: 0;
-  font-weight: 600;
+  font-size: calc(22px * var(--tx));
+  font-weight: 700;
 }
-.imported,
+.blurb {
+  margin: 2px 0 0;
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx));
+}
+.backbtn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-inline-start: -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--card2);
+  color: var(--fg);
+  cursor: pointer;
+}
 .later,
 .hsnote {
   margin: 0;
   font-size: calc(13px * var(--tx));
   color: var(--fg2);
 }
+.hsnote {
+  flex: none;
+  max-width: 50%;
+  text-align: end;
+}
 .hsnote[data-bad] {
   color: var(--crit);
 }
-.bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-}
-.bar .hsnote {
-  flex: 1 1 200px;
-}
-/* the banner's menu under the saved source (Install 13): a round button at the banner's end, and the menu a popover in the top layer hung under it, drawn as the kit's item menu is */
-.hsmore {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin: -6px -8px -6px auto;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--fg);
-  cursor: pointer;
-}
-.hsmore:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-.hsmore:focus-visible {
-  outline: var(--focus-width) solid var(--focus-color);
-  outline-offset: var(--focus-offset);
-}
-@media (hover: hover) {
-  .hsmore:not(:disabled):hover {
-    background: var(--card);
-  }
-}
-.hsmenu {
-  inset: auto;
-  margin: 0;
-  padding: 6px;
-  border: 0;
-  min-width: 200px;
-  max-width: calc(100vw - 16px);
-  overflow: hidden;
-  background: var(--card);
-  color: var(--fg);
-  border-radius: var(--shape-menu);
-  box-shadow:
-    0 0 0 1px var(--line),
-    var(--pop-shadow);
-}
-.hsmenu:popover-open {
+.adv {
   display: flex;
   flex-direction: column;
 }
-.hsmenu button {
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--shape-menu);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: calc(15px * var(--tx));
+.adv p {
+  margin: 0;
+  padding: 14px 16px;
+}
+.adv .source {
   font-weight: 600;
-  text-align: start;
-  white-space: nowrap;
-  cursor: pointer;
 }
-.hsmenu button:focus-visible {
-  outline: var(--focus-width) solid var(--focus-color);
-  outline-offset: -2px;
+.adv .left {
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx));
 }
-.hsmenu button:hover {
-  background: var(--card2);
+.act {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
 }
-:host([design='material']) .hsmenu {
-  background: var(--md-surface-container);
-  color: var(--md-on-surface);
-  box-shadow: var(--elevation-2);
+.act:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.act .name {
+  flex: none;
+}
+.act .crit {
+  color: var(--crit);
+}
+.act .line {
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx));
 }
 /* Copy as YAML where the browser has no clipboard: the text in a box to select */
 .copied {

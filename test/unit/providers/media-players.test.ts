@@ -1,7 +1,7 @@
 // speakers: which players are speakers, in which area, and what each is called there. The test house gives today's answer
 // as a literal; literal players give the rules it does not exercise; the recorded house is read when the owner has one (#170).
 import {describe, expect, test} from 'vitest';
-import {speakers} from '../../../src/providers/media-players.ts';
+import {speakerDeviceOf, speakers} from '../../../src/providers/media-players.ts';
 import {fakeHass} from '../fake-hass.ts';
 import {fullHouse, houseOf, readingOf, recorded, type Player} from '../features/media/support.ts';
 
@@ -22,7 +22,7 @@ const AREAS = {kitchen: 'Kitchen', office: 'Office'};
 
 describe('the test house', () => {
   test('its one speaker is in the living room, and the Samsung television is no speaker whether or not it is named', () => {
-    const one = [{id: 'media_player.living_room_speaker', areaId: 'living_room', name: 'speaker'}];
+    const one = [{id: 'media_player.living_room_speaker', areaId: 'living_room', name: 'speaker', device: 'speaker'}];
     expect(speakersOf(fullHouse, 'media_player.living_room_tv')).toEqual(one);
     expect(speakersOf(fullHouse)).toEqual(one);
   });
@@ -134,5 +134,42 @@ describe('what a speaker is called', () => {
     expect(namesOf(houseOf([player('media_player.a', 'Pod - Kitchen')], [], AREAS))).toEqual(['Pod -']);
     const nameless = houseOf([player('media_player.a', 'Pod Kitchen')], [], {kitchen: ''});
     expect(namesOf(nameless)).toEqual(['Pod Kitchen']);
+  });
+});
+
+describe('what a player is, by its device in the registry', () => {
+  const registriesWith = (device: {manufacturer?: string | null; model?: string | null} | null) => ({
+    entities: {'media_player.p': {entity_id: 'media_player.p', ...(device ? {device_id: 'd'} : {})}},
+    devices: device ? {d: {id: 'd', ...device}} : {},
+  });
+  const deviceOf = (device: {manufacturer?: string | null; model?: string | null} | null) =>
+    speakerDeviceOf('media_player.p', registriesWith(device) as never);
+
+  test.each([
+    ['Apple Inc.', 'HomePod mini', 'homePodMini'],
+    ['Apple', 'HomePod Mini', 'homePodMini'],
+    ['Apple', 'AudioAccessory5,1', 'homePodMini'],
+    ['Apple', 'HomePod', 'homePod'],
+    ['Apple', 'HomePod (gen 2)', 'homePod'],
+    ['Apple', 'AudioAccessory6,1', 'homePod'],
+    ['Apple', 'Apple TV 4K (gen 3)', 'appleTv'],
+    ['Apple', 'AppleTV14,1', 'appleTv'],
+    [null, 'HomePod mini', 'homePodMini'],
+    ['Apple', 'MacBook Air', 'speaker'],
+    ['Sonos', 'HomePod mini', 'speaker'],
+    ['Sonos', 'One', 'speaker'],
+  ])('made by %s, model %s, is a %s', (manufacturer, model, expected) => {
+    expect(deviceOf({manufacturer, model})).toBe(expected);
+  });
+
+  test('a player with no device, or a device with no model, is a speaker', () => {
+    expect(deviceOf(null)).toBe('speaker');
+    expect(deviceOf({manufacturer: 'Apple'})).toBe('speaker');
+  });
+
+  test('the list carries it', () => {
+    const house = houseOf([player('media_player.pod', 'Pod', {area_id: 'kitchen', device_id: 'd1'})], [], AREAS);
+    house.devices = {d1: {id: 'd1', area_id: 'kitchen', manufacturer: 'Apple', model: 'HomePod mini'}};
+    expect(speakersOf(house).map(s => s.device)).toEqual(['homePodMini']);
   });
 });

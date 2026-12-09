@@ -442,6 +442,11 @@
           hass = {...hass, entities: {...hass.entities, [id]: {entity_id: id, ...row}}};
           for (const p of panels) p.hass = hass;
         },
+        // a device is registered in Home Assistant (its device registry row): a new devices registry inside a new hass object
+        registerDevice(id, row) {
+          hass = {...hass, devices: {...hass.devices, [id]: {id, ...row}}};
+          for (const p of panels) p.hass = hass;
+        },
         // an area is renamed in Home Assistant: a new areas registry inside a new hass object
         setAreaName(id, name) {
           hass.areas = {...hass.areas, [id]: {...hass.areas[id], name}};

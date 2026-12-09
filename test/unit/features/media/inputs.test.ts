@@ -42,6 +42,7 @@ describe('the test house', () => {
           id: 'media_player.living_room_speaker',
           areaId: 'living_room',
           name: 'speaker',
+          device: 'speaker',
           state: 'playing',
           available: true,
           features: 16 | 32 | 4 | 1 | 16384 | 32768 | 262144,

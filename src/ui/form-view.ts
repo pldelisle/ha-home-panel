@@ -41,6 +41,8 @@ export interface FieldView {
   help: string;
   /** What the draft holds there: undefined when it says nothing and the default applies; a number, a boolean, a text, a list of ids or of elements by kind. */
   value: unknown;
+  /** What applies while the draft says nothing there (a default, a sensor found by itself): a switch and a choice draw it, a box shows it as its placeholder. */
+  inForce?: unknown;
   /** The problems at this path or under it. */
   problems: readonly FieldProblem[];
   /** A choice's options, each with its words. */

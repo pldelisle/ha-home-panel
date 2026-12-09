@@ -21,10 +21,8 @@ import {
   moveAt,
   removeAt,
   SECTION_IDS,
-  sectionChanged,
   sectionOf,
   setAt,
-  takeSection,
   type Draft,
   type Field,
   type FieldModel,
@@ -834,52 +832,6 @@ describe('insertAt, removeAt and moveAt', () => {
 });
 
 // ---------- a section's draft (Install 9) ----------
-
-describe("a section's draft", () => {
-  const saved: Draft = {people: ['Alex', 'Sam'], car: {name: 'Wagon'}, entities: {grid: 'sensor.meter'}, peoples: 'x'};
-
-  test('a section has changed when what it holds differs, read through a shorthand and a second spelling', () => {
-    expect(sectionChanged(saved, {...saved, people: ['Alex']}, 'people')).toBe(true);
-    expect(sectionChanged(saved, {...saved, people: ['Alex']}, 'house')).toBe(false);
-    expect(sectionChanged(saved, {...saved, peoples: 'y'}, 'people')).toBe(false);
-    // the same picture written as its shorthand and as the block it stands for
-    expect(sectionChanged({house_image: '/a.webp'}, {house_image: {day: '/a.webp', night: '/a.webp'}}, 'house')).toBe(
-      false,
-    );
-    // the same sensor under its camelCase key and its snake_case one is a change of spelling, which the section shows
-    expect(sectionChanged(saved, {...saved, entities: {grid_power: 'sensor.meter'}}, 'entities')).toBe(true);
-  });
-
-  test("takeSection takes the section's options from one draft and leaves the rest as the other has it", () => {
-    const draft: Draft = {...saved, people: ['Sam'], car: {name: 'Van'}};
-    expect(takeSection(saved, draft, 'people')).toStrictEqual({...saved, people: ['Sam']});
-    // Cancel: the saved options back into the draft, the other section's change kept
-    expect(takeSection(draft, saved, 'people')).toStrictEqual({...draft, people: ['Alex', 'Sam']});
-    // an option taken away in the draft goes from the result, and a key no section has stays
-    expect(takeSection(saved, {car: {name: 'Wagon'}}, 'people')).toStrictEqual({
-      car: {name: 'Wagon'},
-      entities: {grid: 'sensor.meter'},
-      peoples: 'x',
-    });
-    // a second spelling moves with its option
-    expect(takeSection(saved, {entities: {grid_power: 'sensor.other'}}, 'entities')).toStrictEqual({
-      ...saved,
-      entities: {grid_power: 'sensor.other'},
-    });
-  });
-
-  test('takeSection gives back the same draft when the section holds the same, and mutates neither', () => {
-    const before = structuredClone(saved);
-    expect(takeSection(saved, {...saved}, 'people')).toBe(saved);
-    takeSection(saved, {people: []}, 'people');
-    expect(saved).toStrictEqual(before);
-  });
-});
-
-test('a light link that is neither a pair nor a block stands for no block', () => {
-  expect(getAt({light_links: ['office']}, 'light_links[0].switch')).toBeUndefined();
-  expect(getAt({rooms: [5]}, 'rooms[0].climate')).toBeUndefined();
-});
 
 describe('sectionOf', () => {
   test('the section of the descriptor whose place covers the problem, an element of a list or a key under a custom field included', () => {

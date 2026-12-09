@@ -1,19 +1,47 @@
 /*
- * <hp-field>'s own rules: the host is a block its owner sizes from outside; the label above the control, the control on the kit's well (44 px tall, the touch target), the unit after a number, the swatch
- * beside a hex box, and the help and problem lines under it. A field with problems has a red edge on its box and its problem line in `--crit`, both beside the words, never alone. The switch row,
- * the segmented control, the picker and the list are the kit's own elements and draw themselves.
+ * <hp-field>'s own rules: a settings row (HIG, Lists and tables). The label and its help line are at the start and the control at the end, in two columns; where the row is narrower than 480 px
+ * (a phone, a list's element) the control goes under the words. The control is on the kit's well (44 px tall, the touch target), the unit after a number, the swatch beside a hex box, and the problem
+ * line across the row. A field with problems has a red edge on its box and its problem line in `--crit`, both beside the words, never alone. The switch, the picker and the list are the kit's own elements.
  */
 :host {
   display: block;
+  container-type: inline-size;
 }
 .field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px 16px;
+  align-items: center;
+}
+.field.block {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: stretch;
+}
+.tx {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.end {
+  min-width: 0;
+}
+/* a switch takes its own width, at the row's end, on a phone too */
+.field:has(.fit) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.problem {
+  grid-column: 1 / -1;
+}
+@container (max-width: 480px) {
+  .field:not(:has(.fit)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .label {
   font-weight: 600;
-  font-size: calc(13px * var(--tx));
+  font-size: calc(14px * var(--tx));
 }
 .ctl {
   width: 100%;
@@ -33,6 +61,10 @@ select.ctl {
 .swatch:focus-visible {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: 0;
+}
+.ctl::placeholder,
+.ctl[data-in-force] {
+  color: var(--fg2);
 }
 .ctl:disabled,
 .swatch:disabled {

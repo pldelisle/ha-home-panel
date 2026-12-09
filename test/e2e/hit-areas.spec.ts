@@ -128,6 +128,9 @@ test.describe('hit areas', () => {
     await house.tab('home');
     await house.root().locator('#gear').click();
     await house.root().locator('#setpop [data-house-settings]').click();
+    await expect(house.root().locator('hp-house-settings .sec[data-section="people"]')).toBeVisible();
+    await expectNoneSmall(house, 'House settings, the list');
+    await house.root().locator('hp-house-settings .sec[data-section="people"]').click();
     await expect(house.root().locator('hp-house-settings hp-people-field')).toBeVisible();
     await expectNoneSmall(house, 'House settings');
     await house.page.keyboard.press('Escape');

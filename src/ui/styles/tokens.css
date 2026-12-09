@@ -918,6 +918,11 @@
   --o-glass: rgba(120, 150, 190, 0.38);
   --o-shadow: rgba(60, 50, 40, 0.16);
   --o-off: #c9c1b4;
+  /* a black finish (space grey, midnight): the Apple players are black whatever the surface (ADR 0078), four steps from the lit edge to the shadowed side */
+  --o-x-hi: #8d9099;
+  --o-x-1: #4a4c53;
+  --o-x-2: #323439;
+  --o-x-3: #1e1f23;
 }
 .app[data-theme='dark'] {
   /* cooling's blue, a step lighter on a dark surface so the air lines and the digits keep their contrast; the other tones read the same in both */
@@ -934,6 +939,11 @@
   --o-glass: rgba(150, 180, 230, 0.34);
   --o-shadow: rgba(0, 0, 0, 0.35);
   --o-off: #6a7088;
+  /* the black finish a step lifted, so its edge still shows on the dark glass */
+  --o-x-hi: #9a9eaa;
+  --o-x-1: #50535d;
+  --o-x-2: #383a42;
+  --o-x-3: #232429;
 }
 /* StandBy (spec 46, ADR 0060): the one red the idle screen is drawn in while the house is in Night mode, by a multiply layer over its overlay (src/shell/frame/tabs.css). It is
    the hue and the depth at once: a darker red dims the whole screen. The owner tunes it on the wall tablet at night (#574). */
