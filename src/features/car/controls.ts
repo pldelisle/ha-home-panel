@@ -14,6 +14,7 @@ import type {CarFeatureInputs} from './inputs.ts';
 import {K} from './keys.ts';
 import {
   DAYS,
+  DEFAULT_CABIN,
   departureDays,
   draftFromSchedule,
   scheduleWords,
@@ -262,17 +263,24 @@ export interface DepartureTimeView {
 }
 
 /**
- * The departure sheet, as Ford's own app lays it out (owner, 2026-12-08): the switch for all departure times, then each time as a row that opens its editor, then a row that adds one.
+ * The departure sheet: the switch for all departure times, and while it is on each time as a row that opens its editor and a row that adds one (HIG, Toggles: what a switch governs shows
+ * while it is on, as an inline date picker appears under its switch; owner, 2026-12-09).
  */
 export interface DepartureView {
   car: CarRef;
   row: DepartureRowView;
   /** The switch for every departure time, which acts at once: the entity it turns, its name, whether it is on and whether the car has it. */
   all: {id: string; label: string; on: boolean; disabled: boolean};
+  /** Whether the times and Add show: while the switch is on, or when the car has no switch (none that is off). */
+  showTimes: boolean;
   times: DepartureTimeView[];
+  /** The week as a calendar, Monday first: each day's short name and the times that leave on it, earliest first (owner, 2026-12-09: a visual is a calendar, not a chart). */
+  week: {day: string; name: string; times: string[]}[];
   /** What the list says while Ford saved no time. */
   empty: string;
   add: string;
+  /** The line under the switch while it is off. */
+  offFoot: string;
 }
 
 /** A time wheel's names: each column's, and the two halves of a 12-hour day. */
@@ -284,31 +292,25 @@ export interface WheelWords {
   pm: string;
 }
 
-/** The departure editor (a sheet with Cancel and Save, HIG Sheets): "Depart by" as a time wheel, the days as seven chips, the cabin temperature, and Delete for a saved time. */
+/**
+ * The departure editor, as the Clock app's alarm editor (a sheet with Cancel and Save, HIG Sheets): the time as an inline wheel at the top (HIG, Pickers: in context, minutes in five-minute
+ * steps), then Repeat, a row that opens the days as a checkmark list on a page of its own, and Cabin, a pop-up menu (HIG: a short list is a pop-up button, not a picker); Delete is the last row.
+ */
 export interface DepartureEditorView {
   title: string;
   cancel: string;
   save: string;
-  /** Whether Save can be pressed; `reason` says what is missing while it cannot. */
+  /** Whether Save can be pressed; `reason` says what is missing while it cannot (only a time with no day: the editor starts from values that save). */
   canSave: boolean;
   reason: string;
-  departBy: string;
   /** The wheel's `HH:MM`, whether the house reads a 12-hour clock, and its names. */
   wheel: {value: string; twelve: boolean; words: WheelWords};
-  daysLabel: string;
-  /** `chip` is the two letters on the chip, `name` the day a screen reader hears. */
-  days: {day: string; chip: string; name: string; chosen: boolean}[];
-  climate: string;
-  cabin: {
-    label: string;
-    options: ChoiceView[];
-    chosen: CabinTemperature | undefined;
-    choose: string;
-    /** what the field reads: the chosen cabin's name, or `choose` while none is */ shown: string;
-  };
+  /** The Repeat row (its value: `Weekdays`, `Mon, Thu`, `Never`) and its page: a title, Back, and the seven days as checkmarks. */
+  repeat: {label: string; value: string; back: string; days: {day: string; name: string; checked: boolean}[]};
+  cabin: {label: string; options: ChoiceView[]; chosen: CabinTemperature; shown: string};
   foot: string;
-  /** Delete's words, and whether it can be pressed; null for a new time, and for the only one (nothing would be left to save: the switch turns them off). */
-  delete: {label: string; enabled: boolean} | null;
+  /** Delete's words; null for a new time, and for the only one (nothing would be left to save: the switch turns them off). */
+  delete: string | null;
 }
 
 /** Whether the house reads a 12-hour clock: its 1 pm is not written with a 13. */
@@ -337,9 +339,16 @@ export function departureControls(inputs: CarFeatureInputs, {t, fmt, overlay}: C
       }),
     },
     all: {id: depId, label: t('car.departure.all'), on, disabled: !car.departureAvailable},
+    showTimes: on || !car.departureAvailable,
     times,
+    week: DAYS.map(day => ({
+      day,
+      name: t('car.dayShort', {day}),
+      times: car.departures.filter(time => time.days.includes(day)).map(time => fmt.clock(time.hours, time.minutes)),
+    })),
     empty: t('car.departure.none'),
     add: t('car.departure.add'),
+    offFoot: t('car.departure.offFoot'),
   };
 }
 
@@ -357,13 +366,13 @@ export function departureEditor(
     {value: 'high', label: t('car.comfort.warm')},
     {value: 'off', label: t('car.off')},
   ];
+  const chosen = draft.temp ?? DEFAULT_CABIN;
   return {
     title: t(editing === null ? 'car.departure.new' : 'car.departure.edit'),
     cancel: t('car.action.cancel'),
     save: t('car.departure.save'),
     canSave: problem === null,
     reason: problem === null ? '' : t(problem),
-    departBy: t('car.departure.departBy'),
     wheel: {
       value: draft.time,
       twelve: twelveHour(fmt),
@@ -375,22 +384,24 @@ export function departureEditor(
         pm: t('car.departure.pm'),
       },
     },
-    daysLabel: t('car.departure.days'),
-    days: DAYS.map(day => ({
-      day,
-      chip: t('car.departure.dayChip', {day}),
-      name: t('car.departure.dayLong', {day}),
-      chosen: draft.days.includes(day),
-    })),
-    climate: t('car.departure.climate'),
+    repeat: {
+      label: t('car.departure.repeat'),
+      value: draft.days.length
+        ? departureDays(
+            DAYS.filter(day => draft.days.includes(day)),
+            t,
+          )
+        : t('car.departure.never'),
+      back: t('car.departure.back'),
+      days: DAYS.map(day => ({day, name: t('car.departure.every', {day}), checked: draft.days.includes(day)})),
+    },
     cabin: {
-      label: t('car.departure.temperature'),
+      label: t('car.departure.cabin'),
       options: cabins,
-      chosen: draft.temp ?? undefined,
-      choose: t('car.departure.choose'),
-      shown: cabins.find(({value}) => value === draft.temp)?.label ?? t('car.departure.choose'),
+      chosen,
+      shown: cabins.find(({value}) => value === chosen)?.label ?? '',
     },
     foot: t('car.departure.foot'),
-    delete: editing === null || count < 2 ? null : {label: t('car.departure.delete'), enabled: draft.temp !== null},
+    delete: editing === null || count < 2 ? null : t('car.departure.delete'),
   };
 }

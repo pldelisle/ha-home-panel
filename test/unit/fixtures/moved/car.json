@@ -939,10 +939,6 @@
       "written": "Enregistrer"
     },
     {
-      "key": "car.departure.choose",
-      "written": "Choisir"
-    },
-    {
       "key": "car.departure.foot",
       "written": "Ford ne transmet pas le réglage d’habitacle d’un horaire enregistré."
     },
@@ -971,10 +967,6 @@
       "written": "Modifier l’heure de départ"
     },
     {
-      "key": "car.departure.departBy",
-      "written": "Partir à"
-    },
-    {
       "key": "car.departure.hour",
       "written": "Heure"
     },
@@ -995,17 +987,6 @@
       "written": "PM"
     },
     {
-      "key": "car.departure.days",
-      "written": "Jours"
-    },
-    {
-      "key": "car.departure.dayChip",
-      "values": {
-        "day": "thursday"
-      },
-      "written": "Je"
-    },
-    {
       "key": "car.departure.dayLong",
       "values": {
         "day": "thursday"
@@ -1013,16 +994,35 @@
       "written": "jeudi"
     },
     {
-      "key": "car.departure.climate",
-      "written": "Climatisation"
+      "key": "car.departure.cabin",
+      "written": "Habitacle"
     },
     {
-      "key": "car.departure.temperature",
-      "written": "Température"
+      "key": "car.departure.repeat",
+      "written": "Répéter"
+    },
+    {
+      "key": "car.departure.every",
+      "values": {
+        "day": "monday"
+      },
+      "written": "Chaque lundi"
+    },
+    {
+      "key": "car.departure.never",
+      "written": "Jamais"
+    },
+    {
+      "key": "car.departure.back",
+      "written": "Retour"
+    },
+    {
+      "key": "car.departure.offFoot",
+      "written": "Activez pour régler les heures où la voiture doit être prête."
     },
     {
       "key": "car.departure.delete",
-      "written": "Supprimer"
+      "written": "Supprimer le départ"
     },
     {
       "key": "car.departureDeleted",

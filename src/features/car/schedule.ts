@@ -40,14 +40,21 @@ export function draftFromSchedule(schedule: Schedule | null): ScheduleDraft {
   return {days: [...schedule.days], time: `${twoDigits(schedule.hours)}:${twoDigits(schedule.minutes)}`, temp: null};
 }
 
-/** The draft that edits one of Ford's departure times: its days and time, and the cabin the person last picked (Ford does not report it). */
+/** The cabin an editor starts with while the person has picked none: Ford does not report a saved time's, and Save works from the first tap (HIG: a form starts from sensible values). */
+export const DEFAULT_CABIN: CabinTemperature = 'medium';
+
+/** The draft that edits one of Ford's departure times: its days and time, and the cabin the person last picked (Ford does not report it), else Medium. */
 export function draftFromDeparture(time: DepartureTime, temp: CabinTemperature | null): ScheduleDraft {
-  return {days: [...time.days], time: `${twoDigits(time.hours)}:${twoDigits(time.minutes)}`, temp};
+  return {
+    days: [...time.days],
+    time: `${twoDigits(time.hours)}:${twoDigits(time.minutes)}`,
+    temp: temp ?? DEFAULT_CABIN,
+  };
 }
 
-/** A new departure time's draft: 8:00 on no day yet, and the cabin the person last picked. */
+/** A new departure time's draft, ready to save as it opens, as a new alarm is: 8:00 on weekdays, and the cabin the person last picked, else Medium. */
 export function newDraft(temp: CabinTemperature | null): ScheduleDraft {
-  return {days: [], time: DEFAULT_TIME, temp};
+  return {days: [...WEEKDAYS], time: DEFAULT_TIME, temp: temp ?? DEFAULT_CABIN};
 }
 
 /**
