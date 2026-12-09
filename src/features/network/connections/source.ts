@@ -7,6 +7,7 @@ import type {PanelStore} from '../../../core/store.ts';
 import {registriesOf} from '../../../core/registry.ts';
 import {loadManifests, type Manifests} from '../../../providers/integration-manifests.ts';
 import {networkOf} from '../inputs.ts';
+import {clientsOf} from './clients.ts';
 import {connectionTree, type ConnectionModel} from './model.ts';
 
 /** A host, as the loader knows it: it can be told to draw again. */
@@ -65,7 +66,9 @@ export function connectionTreeOf(store: Reading, manifests: Manifests | null): C
   const unifi = networkOf(store)?.unifi ?? null;
   const hit = memo.get(hass);
   if (hit && hit.names === names && hit.unifi === unifi && hit.manifests === manifests) return hit.tree;
-  const tree = connectionTree({registries: registriesOf(hass), states: hass.states, manifests, unifi, names});
+  const registries = registriesOf(hass);
+  const clients = clientsOf(unifi, registries, hass.states, names);
+  const tree = connectionTree({registries, states: hass.states, manifests, unifi, names, clients});
   memo.set(hass, {names, unifi, manifests, tree});
   return tree;
 }

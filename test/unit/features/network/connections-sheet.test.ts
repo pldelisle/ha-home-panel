@@ -42,21 +42,21 @@ describe('the connection house', () => {
   test('has a device of every link type, and is known', () => {
     expect(tree.known).toBe(true);
     expect(tree.equipment).toBe(true);
-    // the gateway, the switch and the two access points on a cable are Ethernet; the meshed access point is Wi-Fi
+    // the gateway, the switch and the two access points on a cable are Ethernet, with the two clients on a cable; the meshed access point is Wi-Fi, with the seven clients on Wi-Fi
     expect(tree.counts.byLink).toEqual({
-      ethernet: 4,
-      wifi: 1,
+      ethernet: 6,
+      wifi: 8,
       thread: 5,
       zigbee: 5,
       zwave: 0,
       bluetooth: 3,
       cloud: 4,
-      network: 3,
+      network: 1,
     });
-    expect(tree.counts.total).toBe(25);
+    expect(tree.counts.total).toBe(32);
     expect(tree.counts.offline).toBe(2);
     expect(connectionSentence(tree.counts, store.t)).toBe(
-      '25 devices: 4 by cable, 1 on Wi-Fi, 5 over Thread, 5 Zigbee, 3 Bluetooth, 4 through the cloud, 3 on the local network; 2 are offline',
+      '32 devices: 6 by cable, 8 on Wi-Fi, 5 over Thread, 5 Zigbee, 3 Bluetooth, 4 through the cloud, 1 on the local network; 2 are offline',
     );
   });
 
@@ -85,6 +85,21 @@ describe('the connection house', () => {
     expect(open.byId.get('z_hub')?.fold).toBe('open');
   });
 
+  test('puts the clients its trackers name under their access point (four fold into a count that opens in place), and the rest under a group with a path-unknown line', () => {
+    const under = (id: string) => tree.byId.get(id)!;
+    expect(under('k_tablet')).toMatchObject({parent: 'u_ap1', via: 'wifi', link: 'wifi'});
+    expect(under('n_lamp')).toMatchObject({parent: 'u_ap2', via: 'wifi', link: 'wifi'});
+    // the lamp is a device of another integration, joined to its tracker by the MAC
+    expect(under('k_laptop')).toMatchObject({parent: 'u_ap2', via: 'wifi'});
+    expect(under('k_desktop')).toMatchObject({parent: '@group:ethernet', via: 'unknown', link: 'ethernet'});
+    expect(under('n_printer')).toMatchObject({parent: '@group:ethernet', via: 'unknown', link: 'ethernet'});
+    expect(under('k_guest')).toMatchObject({parent: '@group:wifi', via: 'unknown', link: 'wifi'});
+    const view = connectionView(tree);
+    expect(view.byId.get('@count:u_ap1')).toMatchObject({devices: 4, link: 'wifi', via: 'wifi', parent: 'u_ap1'});
+    expect(view.byId.has('k_laptop')).toBe(true);
+    expect(connectionView(tree, {open: new Set(['u_ap1'])}).byId.has('k_camera')).toBe(true);
+  });
+
   test('is laid out with every box inside the drawing and a caption for the equipment and each radio', () => {
     const layout = connectionLayout(connectionView(tree), 0);
     for (const box of layout.nodes) {
@@ -97,6 +112,8 @@ describe('the connection house', () => {
       'thread',
       'zigbee',
       'bluetooth',
+      'ethernet',
+      'wifi',
       'network',
       'cloud',
     ]);
@@ -192,14 +209,14 @@ describe('the chips', () => {
   test('are All, a link type for each that has a device, with the house’s counts, then Offline only', () => {
     const chips = chipsOf(tree.counts, none, store.t);
     expect(chips.map(chip => [chip.id, chip.count, chip.pressed])).toEqual([
-      ['all', 25, true],
-      ['ethernet', 4, false],
-      ['wifi', 1, false],
+      ['all', 32, true],
+      ['ethernet', 6, false],
+      ['wifi', 8, false],
       ['thread', 5, false],
       ['zigbee', 5, false],
       ['bluetooth', 3, false],
       ['cloud', 4, false],
-      ['network', 3, false],
+      ['network', 1, false],
       ['offline', 2, false],
     ]);
     expect(chips.map(chip => chip.label)).toContain('Offline only');
@@ -221,8 +238,8 @@ describe('the chips', () => {
   });
 
   test('say the header’s line: the devices, and the offline ones only while there are some', () => {
-    expect(summaryOf(tree.counts, store.t)).toBe('25 devices · 2 offline');
-    expect(summaryOf({...tree.counts, offline: 0}, store.t)).toBe('25 devices');
+    expect(summaryOf(tree.counts, store.t)).toBe('32 devices · 2 offline');
+    expect(summaryOf({...tree.counts, offline: 0}, store.t)).toBe('32 devices');
   });
 });
 

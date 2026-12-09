@@ -2,7 +2,7 @@
 // Pattern: a pure view-model function (Fowler's humble object, the other half; the shape of `networkModel`), a layered tree (the equipment layer is #284's `mapLayout`, reused as is, with the radio branches and the clients placed under it), and a decision table
 // for where a device hangs: the placement a source gives (a client's access point, a via device) first, else the group of its link. Source: spec 54 ("The layers", "What cannot be known", "Interactions") and the classifier of ticket 1 (`link.ts`).
 // Where a device hangs, in order: under the equipment its tracker names (a client); a radio coordinator under Home Assistant; a cloud device under the one cloud group; under its via device when that is drawn; a Zigbee or Z-Wave device under the
-// house's one coordinator of that radio; else under the group of its link (Thread, Zigbee, Z-Wave, Bluetooth, the local network), where only a Thread device or a client whose access point is unknown gets a path-unknown edge: a parent is never invented.
+// house's one coordinator of that radio; else under the group of its link (Thread, Zigbee, Z-Wave, Bluetooth, Ethernet, Wi-Fi, the local network), where only a Thread device or a client whose access point or port is unknown gets a path-unknown edge: a parent is never invented.
 // The nodes carry data, never words: `words.ts` says them and `layout.ts` places them. `connectionTree` is the whole house (every device is a node); `connectionView` folds a hub of more than three children into a count node and applies the filters (a match keeps
 // its path, so the picture stays connected); `connectionModel` is the two in one call. `counts` and `known` are the house's, whatever the view shows. A hub of the equipment keeps its equipment children, only its clients fold.
 // Must not: import Lit, the DOM or the shell, read the clock (the states' own moments are the only time here) or the registries beyond the ones given, word anything a person reads, match on a name or an entity id to class a device, or draw the NAS or the
@@ -25,7 +25,7 @@ export type EdgeKind = Link | 'unknown';
 export type NodeRole = 'home' | 'equipment' | 'device' | 'group' | 'count';
 export type NodeState = 'online' | 'offline' | 'unknown';
 /** The groups: one per link type that has devices no parent is known for. */
-export type Branch = 'thread' | 'zigbee' | 'zwave' | 'bluetooth' | 'network' | 'cloud';
+export type Branch = 'thread' | 'zigbee' | 'zwave' | 'bluetooth' | 'ethernet' | 'wifi' | 'network' | 'cloud';
 
 export interface ConnectionNode {
   /** The device registry id for a device and a piece of equipment; the client's own id for a client; `@home`, `@group:<branch>` or `@count:<hub>` for the rest. */
@@ -78,12 +78,12 @@ export interface ConnectionModel {
 
 /**
  * A client of the UniFi equipment, from the trackers (ticket 4 gives them): `id` is the device registry id when the client is a registry device (a border router, a Bluetooth proxy, a device of the local network),
- * which is then placed under `via`; its `network` link becomes `link`, while a radio or cloud link stays its own.
+ * which is then placed under `via`; its `network` link becomes `link` (`network` itself when the tracker does not say cable or Wi-Fi), while a radio or cloud link stays its own.
  */
 export interface ConnectionClient {
   id: string;
   name: string;
-  link: 'ethernet' | 'wifi';
+  link: 'ethernet' | 'wifi' | 'network';
   /** The equipment device (registry id) it hangs off; null when the tracker does not say. */
   via: string | null;
   state: NodeState;
@@ -122,28 +122,32 @@ const LINKS: readonly Link[] = ['ethernet', 'wifi', 'thread', 'zigbee', 'zwave',
 /** The order of the branches under Home Assistant: after the equipment, a branch's own devices come before its group. */
 const RANK: Record<Link, number> = {
   ethernet: 4,
-  wifi: 4,
-  network: 4,
+  wifi: 5,
+  network: 6,
   thread: 0,
   zigbee: 1,
   zwave: 2,
   bluetooth: 3,
-  cloud: 5,
+  cloud: 7,
 };
 const BRANCH_LINK: Record<Branch, Link> = {
   thread: 'thread',
   zigbee: 'zigbee',
   zwave: 'zwave',
   bluetooth: 'bluetooth',
+  ethernet: 'ethernet',
+  wifi: 'wifi',
   network: 'network',
   cloud: 'cloud',
 };
-/** The line from a group to Home Assistant: the Thread network's path is unknown; the cloud is the cloud; the rest reach it over the local network. */
+/** The line from a group to Home Assistant: the path of the Thread network, of the clients whose access point or port is not known, is unknown; the cloud is the cloud; the rest reach it over the local network. */
 const GROUP_VIA: Record<Branch, EdgeKind> = {
   thread: 'unknown',
   zigbee: 'network',
   zwave: 'network',
   bluetooth: 'network',
+  ethernet: 'unknown',
+  wifi: 'unknown',
   network: 'network',
   cloud: 'cloud',
 };
@@ -352,12 +356,16 @@ export function connectionTree(inputs: ConnectionInputs): ConnectionModel {
         // a tracker says what the local network cannot (cable or Wi-Fi); a radio or cloud device keeps its own link, and its line to the equipment says the rest
         link: client && link === 'network' ? client.link : link,
         coordinator: coordinators.has(id),
-        ...stateOf(id, entitiesOf, states),
+        // a client its tracker says is away is offline, whatever its other entities say: it is not on the network
+        ...(client?.state === 'offline'
+          ? {state: 'offline' as const, lastSeen: client.lastSeen}
+          : stateOf(id, entitiesOf, states)),
       }),
     );
   }
   for (const client of clients) {
-    if (nodes.has(client.id)) continue;
+    // a registry device the classifier left out (the NAS, the home server, a service) is not drawn because it is a client; equipment is a node already
+    if (nodes.has(client.id) || registries.devices?.[client.id]) continue;
     nodes.set(
       client.id,
       blank(client.id, 'device', {
@@ -413,7 +421,9 @@ export function connectionTree(inputs: ConnectionInputs): ConnectionModel {
     } else if (link === 'thread') [node.parent, node.via] = [group('thread'), 'unknown'];
     else if (link === 'zigbee' || link === 'zwave' || link === 'bluetooth' || link === 'cloud')
       [node.parent, node.via] = [group(link), link];
-    else [node.parent, node.via] = [group('network'), link === 'network' ? 'network' : 'unknown'];
+    // a client whose access point or port the tracker does not say: the group of its link, a path-unknown line to the equipment
+    else if (link === 'wifi' || link === 'ethernet') [node.parent, node.via] = [group(link), 'unknown'];
+    else [node.parent, node.via] = [group('network'), 'network'];
   }
 
   for (const node of nodes.values()) {

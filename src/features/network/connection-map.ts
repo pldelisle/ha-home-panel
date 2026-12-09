@@ -171,7 +171,8 @@ export class ConnectionMapElement extends LitElement {
     }
     const node = view.byId.get(id);
     if (!node) return;
-    if (node.role === 'count' || node.fold === 'closed') {
+    // a count node opens its hub; so does a folded group; a piece of equipment is a device to choose, and its clients open from their count node
+    if (node.role === 'count' || (node.fold === 'closed' && node.role !== 'equipment')) {
       this.shown = new Set(this.shown).add(node.opens ?? node.id);
     } else if (node.role === 'device' || node.role === 'equipment') this.chosen = this.chosen === id ? undefined : id;
   };
