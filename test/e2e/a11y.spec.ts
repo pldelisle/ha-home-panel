@@ -191,6 +191,8 @@ for (const lang of ['en', 'fr'] as const) {
     });
 
     test('the settings popup has no serious or critical finding', async ({house}) => {
+      // six axe scans in one test: on the Mac runner's twelve workers the tablet's took past the 30 s in Chromium too
+      test.slow();
       await settingsPopup(house);
     });
 
