@@ -290,15 +290,146 @@ test.describe('the search and the filters', () => {
   });
 });
 
-test('says it in French on a French panel', async ({house}) => {
-  await house.setLanguage('fr');
+// A house the Whole house button is not drawn in (it is on the map card of a house with a gateway) is asked for as the button asks, from its Network page (which the bridge's sensor gives it): the sheet request
+const askFor = async (house: House) => {
+  await fontsLoaded(house);
   await house.tab('network');
-  await button(house).click();
-  await expect(sheet(house).getByRole('dialog', {name: 'Carte des connexions'})).toBeVisible();
-  await expect(chip(house, 'offline')).toContainText('Hors ligne');
-  await expect(sheet(house).locator('button.ol-head').nth(1)).toContainText('Passerelle et équipement');
-  await head(house, 'thread').click();
-  await row(house, 't_bulb').click();
-  await expect(card(house).getByRole('heading', {name: 'Chemin jusqu’à Home Assistant'})).toBeVisible();
-  await expect(card(house).getByRole('link', {name: 'Dans Home Assistant'})).toBeVisible();
+  await house
+    .root()
+    .locator('#pane-network')
+    .evaluate(pane =>
+      pane.dispatchEvent(
+        new CustomEvent('sheet-request', {bubbles: true, composed: true, detail: {id: 'network.connections'}}),
+      ),
+    );
+  await expect(sheet(house).locator('ul.ol')).toBeVisible();
+};
+const headTexts = (house: House) =>
+  sheet(house)
+    .locator('button.ol-head')
+    .evaluateAll(els => els.map(el => el.textContent.replace(/\s+/g, ' ').trim()));
+
+test.describe('in French', () => {
+  test.use({houseOpts: {house: 'connections', time: AFTERNOON, frozen: true, lang: 'fr'}});
+
+  test('the header, the groups, the rows, the chips and the card are in Québec French', async ({house}) => {
+    await open(house);
+    await expect(sheet(house).getByRole('dialog', {name: 'Carte des connexions'})).toBeVisible();
+    await expect(sheet(house).locator('> hp-sheet > [slot="sub"]')).toHaveText('32 appareils · 2 hors ligne');
+    const list = sheet(house).getByRole('list', {name: 'Appareils par connexion'});
+    await expect(list.locator('> li').first()).toContainText('Où tout aboutit');
+    expect(await headTexts(house)).toEqual([
+      'Thread 3',
+      'Passerelle et équipement 11',
+      'Thread, chemin inconnu 2',
+      'Zigbee 5',
+      'Bluetooth 3',
+      'Filaire, chemin inconnu 2',
+      'Wi-Fi, chemin inconnu 1',
+      'Réseau local 1',
+      'Nuage 4',
+    ]);
+    expect(
+      await sheet(house)
+        .locator('.filters .scroll button.chip')
+        .evaluateAll(els => els.map(el => el.textContent.replace(/\s+/g, ' ').trim())),
+    ).toEqual(['Tous 32', 'Filaire 6', 'Wi-Fi 8', 'Thread 5', 'Zigbee 5', 'Bluetooth 3', 'Nuage 4', 'Réseau local 1']);
+    await expect(chip(house, 'offline')).toHaveText(/Hors ligne\s*2/);
+    await head(house, 'thread').click();
+    await expect(row(house, 't_speaker')).toContainText('Routeur de périphérie · 2 appareils');
+    await expect(row(house, 't_bulb')).toContainText('En ligne');
+    await row(house, 't_bulb').click();
+    await expect(row(house, 't_bulb')).toContainText('Thread · En ligne · vu il y a 1 min');
+    await expect(card(house).getByRole('heading', {name: 'Chemin jusqu’à Home Assistant'})).toBeVisible();
+    await expect(card(house).locator('.ol-chain .ol-via')).toHaveText(['Thread', 'Réseau']);
+    await expect(card(house).getByRole('link', {name: 'Dans Home Assistant'})).toBeVisible();
+    await expect(card(house).getByRole('button', {name: 'Voir la lumière'})).toBeVisible();
+    await head(house, 'threadUnknown').click();
+    await row(house, 't_side').click();
+    await expect(row(house, 't_side')).toContainText('Hors ligne');
+    await expect(card(house).locator('.ol-chain .ol-via')).toHaveText(['Chemin inconnu', 'Chemin inconnu']);
+  });
+
+  test('the search says so in French when nothing matches', async ({house}) => {
+    await open(house);
+    const field = sheet(house).getByRole('searchbox', {name: 'Rechercher un appareil'});
+    await field.fill('no such device');
+    await expect(sheet(house).getByRole('status')).toHaveText('Aucun appareil ne correspond');
+  });
+});
+
+test.describe('network.map.hide', () => {
+  test.use({
+    houseOpts: {
+      house: 'connections',
+      time: AFTERNOON,
+      frozen: true,
+      cfg: {network: {map: {hide: ['Kitchen bulb', 'k_laptop', 'Gateway']}}},
+    },
+  });
+
+  test('leaves the devices the household names out of the outline and the counts, and never the equipment', async ({
+    house,
+  }) => {
+    await open(house);
+    await expect(sheet(house).locator('> hp-sheet > [slot="sub"]')).toHaveText('30 devices · 2 offline');
+    await head(house, 'thread').click();
+    expect(await shown(house)).toEqual(['Den speaker', 'Hall motion']);
+    await head(house, 'equipment').click();
+    await expect(row(house, 'u_gw')).toBeVisible();
+    await expect(row(house, 'k_laptop')).toHaveCount(0);
+  });
+});
+
+test.describe('a house with no UniFi', () => {
+  test.use({houseOpts: {house: 'connections-plain', time: AFTERNOON, frozen: true}});
+
+  test('has no equipment group: the branches are groups of Home Assistant, and a line says the equipment is unknown', async ({
+    house,
+  }) => {
+    await askFor(house);
+    expect(await headTexts(house)).toEqual([
+      'Thread 3',
+      'Thread, path unknown 2',
+      'Zigbee 5',
+      'Bluetooth 3',
+      'Local network 3',
+      'Cloud 4',
+    ]);
+    await expect(sheet(house).locator('p.unknown-note')).toHaveText('Network equipment unknown');
+    await expect(sheet(house).locator('> hp-sheet > [slot="sub"]')).toHaveText('20 devices · 2 offline');
+  });
+
+  test.describe('in French', () => {
+    test.use({houseOpts: {house: 'connections-plain', time: AFTERNOON, frozen: true, lang: 'fr'}});
+    test('says it in French', async ({house}) => {
+      await askFor(house);
+      await expect(sheet(house).locator('p.unknown-note')).toHaveText('Équipement réseau inconnu');
+    });
+  });
+});
+
+test.describe('a house with one link type', () => {
+  test.use({houseOpts: {house: 'connections-one', time: AFTERNOON, frozen: true}});
+
+  test('is one group, with the one type for a chip', async ({house}) => {
+    await askFor(house);
+    expect(await headTexts(house)).toEqual(['Zigbee 5']);
+    await head(house, 'zigbee').click();
+    expect(await shown(house)).toEqual(['Zigbee hub', 'Den blind', 'Hall plug', 'Living lamp', 'Office plug']);
+  });
+});
+
+test.describe('a house where every device is offline', () => {
+  test.use({houseOpts: {house: 'connections-offline', time: AFTERNOON, frozen: true}});
+
+  test('keeps every device in its group, each saying Offline', async ({house}) => {
+    await open(house);
+    await expect(sheet(house).locator('> hp-sheet > [slot="sub"]')).toHaveText('32 devices · 31 offline');
+    await head(house, 'thread').click();
+    await expect(row(house, 't_bulb')).toContainText('Offline');
+    await expect(row(house, 't_speaker')).toContainText('Offline');
+    await head(house, 'equipment').click();
+    await expect(row(house, 'u_gw')).toContainText('Offline');
+  });
 });

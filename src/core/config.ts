@@ -294,8 +294,11 @@ export const panelConfig = block({
       update_platforms: optional(oneOrList(string())),
     }),
   ),
-  // the Network tab (spec 27): the devices the house depends on, each an entity id (a UniFi tracker, or a binary sensor of the household's own), listed on the Devices card with whether it is online
-  network: optional(block({watch: optional(oneOrList(string()))})),
+  // the Network tab (spec 27): the devices the house depends on, each an entity id (a UniFi tracker, or a binary sensor of the household's own), listed on the Devices card with whether it is online;
+  // `map.hide` (spec 54) leaves devices out of the connection map: a device registry id or a display name each, one or a list
+  network: optional(
+    block({watch: optional(oneOrList(string())), map: optional(block({hide: optional(oneOrList(string()))}))}),
+  ),
   // sensors pinned as figure tiles on Home or in a room (spec 31): a list of `{entity, room?, name?, icon?}`
   pins: optional(oneOrList(pin)),
   // a name per language, for the name Home Assistant gives (the exact name), an entity id, an area id or a device id
@@ -421,8 +424,8 @@ export interface ResolvedConfig {
   };
   /** The pinned sensors in the order the config lists them; empty without the block (spec 31). */
   pins: PinSpec[];
-  /** The Network tab's settings (spec 27): the watched devices' entity ids in the config's order, each once; empty without the block. */
-  network: {watch: string[]};
+  /** The Network tab's settings (spec 27): the watched devices' entity ids in the config's order, each once; and the devices the connection map leaves out (spec 54, `network.map.hide`), device ids or display names, each once; both empty without the block. */
+  network: {watch: string[]; hide: string[]};
   /** Home Assistant's own health (spec 49): on by default, the days a backup may go without a success (7), and the integrations whose updates count (`UPKEEP_PLATFORMS`). */
   upkeep: {enabled: boolean; backupOverdueDays: number; updatePlatforms: string[]};
 }
@@ -981,7 +984,16 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
       ? {entity: cfg.ask.entity, exclude: asList(cfg.ask.exclude), cheatSheet: cfg.ask.cheat_sheet ?? null}
       : null,
     doorCameras: doorCamerasOf(cfg.door_cameras),
-    network: {watch: [...new Set(asList(cfg.network?.watch))]},
+    network: {
+      watch: [...new Set(asList(cfg.network?.watch))],
+      hide: [
+        ...new Set(
+          asList(cfg.network?.map?.hide)
+            .map(entry => entry.trim())
+            .filter(Boolean),
+        ),
+      ],
+    },
     car: {
       name: cfg.car?.name || null,
       color: cfg.car?.color || null,

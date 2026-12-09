@@ -382,3 +382,194 @@ test.describe('the pan and zoom', () => {
     await expect.poll(async () => scale(await transform(house))).toBeGreaterThan(before);
   });
 });
+
+// A house the Whole house button is not drawn in (it is on the map card of a house with a gateway) is asked for as the button asks, from its Network page (which the bridge's sensor gives it): the sheet request
+const askFor = async (house: House) => {
+  await fontsLoaded(house);
+  await house.tab('network');
+  await house
+    .root()
+    .locator('#pane-network')
+    .evaluate(pane =>
+      pane.dispatchEvent(
+        new CustomEvent('sheet-request', {bubbles: true, composed: true, detail: {id: 'network.connections'}}),
+      ),
+    );
+  await expect(sheet(house).locator('hp-connection-drawing g.node').first()).toBeVisible();
+  await expect.poll(() => transform(house)).not.toBe('translate(0 0) scale(1)');
+};
+
+test.describe('in French', () => {
+  test.use({houseOpts: {house: 'connections', time: AFTERNOON, frozen: true, lang: 'fr'}});
+
+  test('the header, the sentence, the captions, the chips and the legend are in Québec French', async ({house}) => {
+    await open(house);
+    await expect(host(house).getByRole('dialog', {name: 'Carte des connexions'})).toBeVisible();
+    await expect(host(house).locator('> [slot="sub"]')).toHaveText('32 appareils · 2 hors ligne');
+    await expect(picture(house)).toHaveAttribute(
+      'aria-label',
+      '32 appareils : 6 par câble, 8 en Wi-Fi, 5 sur Thread, 5 Zigbee, 3 Bluetooth, 4 par le nuage, 1 sur le réseau local ; 2 sont hors ligne',
+    );
+    expect(await sheet(house).locator('hp-connection-drawing text.cap').allTextContents()).toEqual([
+      'Équipement et clients',
+      'Thread',
+      'Zigbee',
+      'Bluetooth',
+      'Filaire',
+      'Wi-Fi',
+      'Réseau local',
+      'Nuage',
+    ]);
+    const chips = sheet(house).locator('button.chip');
+    expect(await chips.evaluateAll(els => els.map(el => el.textContent.replace(/\s+/g, ' ').trim()))).toEqual([
+      'Tous 32',
+      'Filaire 6',
+      'Wi-Fi 8',
+      'Thread 5',
+      'Zigbee 5',
+      'Bluetooth 3',
+      'Nuage 4',
+      'Réseau local 1',
+      'Hors ligne seulement 2',
+    ]);
+    await expect(sheet(house).locator('ul.key li')).toHaveText([
+      'Filaire',
+      'Wi-Fi',
+      'Thread',
+      'Zigbee',
+      'Bluetooth',
+      'Nuage',
+      'Type inconnu',
+      'Chemin inconnu',
+    ]);
+    await expect(node(house, 't_side')).toContainText('Hors ligne');
+    // a box too narrow for the words ends them in an ellipsis ("Routeur de pér…"), and its title says them whole
+    await expect(node(house, 't_speaker').locator('title')).toHaveText('Den speaker, Routeur de périphérie');
+    await expect(node(house, '@count:u_ap1')).toContainText('4 appareils');
+    await expect(node(house, '@count:u_ap1')).toContainText('en Wi-Fi');
+    await expect(node(house, '@group:cloud')).toContainText('4 services');
+    await expect(sheet(house).getByRole('button', {name: 'Agrandir'})).toBeVisible();
+    await expect(sheet(house).getByRole('button', {name: 'Ajuster à l’écran'})).toBeVisible();
+  });
+
+  test('the strip says the path in words, with the link, the state and when it was last seen, and the buttons', async ({
+    house,
+  }) => {
+    await open(house);
+    await expect(strip(house)).toContainText('Touchez un appareil pour voir son chemin jusqu’à Home Assistant');
+    await node(house, 't_bulb').click();
+    await expect(strip(house).locator('.say')).toHaveText(
+      'Kitchen bulb, sur Thread, en passant par Den speaker, jusqu’à Home Assistant',
+    );
+    await expect(strip(house).locator('.chain .link')).toHaveText(['Thread', 'Réseau']);
+    await expect(strip(house).locator('dl.facts')).toContainText('Lien Thread État En ligne Vu il y a 1 min');
+    await expect(strip(house).getByRole('button', {name: 'Voir la lumière'})).toBeVisible();
+    await expect(strip(house).getByRole('link', {name: 'Ouvrir dans Home Assistant'})).toBeVisible();
+    await node(house, 't_side').click();
+    await expect(strip(house).locator('.chain .link')).toHaveText(['Chemin inconnu', 'Chemin inconnu']);
+    await expect(strip(house).locator('dl.facts')).toContainText('État Hors ligne');
+  });
+
+  test('the search says so in French when nothing matches', async ({house}) => {
+    await open(house);
+    const field = sheet(house).getByRole('searchbox', {name: 'Rechercher un appareil'});
+    await field.fill('no such device');
+    await expect(sheet(house).getByRole('status')).toHaveText('Aucun appareil ne correspond');
+  });
+});
+
+test.describe('network.map.hide', () => {
+  test.use({
+    houseOpts: {
+      house: 'connections',
+      time: AFTERNOON,
+      frozen: true,
+      // a display name, a device id and the gateway, which is never left out
+      cfg: {network: {map: {hide: ['Kitchen bulb', 'k_laptop', 'Gateway']}}},
+    },
+  });
+
+  test('leaves the devices the household names off the map and out of the counts, and never the equipment', async ({
+    house,
+  }) => {
+    await open(house);
+    await expect(host(house).locator('> [slot="sub"]')).toHaveText('30 devices · 2 offline');
+    const ids = await drawn(house);
+    expect(ids).not.toContain('t_bulb');
+    expect(ids).not.toContain('k_laptop');
+    expect(ids).toContain('u_gw');
+    await expect(chip(house, 'thread')).toContainText('4');
+  });
+});
+
+test.describe('a house with no UniFi', () => {
+  test.use({houseOpts: {house: 'connections-plain', time: AFTERNOON, frozen: true}});
+
+  test('draws no equipment layer: the branches hang off Home Assistant, and a line says the equipment is unknown', async ({
+    house,
+  }) => {
+    await askFor(house);
+    const ids = await drawn(house);
+    expect(ids).toEqual(expect.arrayContaining(['@home', 't_speaker', '@group:thread', 'z_hub', '@group:network']));
+    expect(ids.some(id => id.startsWith('u_'))).toBe(false);
+    expect(await sheet(house).locator('hp-connection-drawing text.cap').allTextContents()).toEqual([
+      'Thread',
+      'Zigbee',
+      'Bluetooth',
+      'Local network',
+      'Cloud',
+    ]);
+    await expect(sheet(house).locator('p.unknown-note')).toHaveText('Network equipment unknown');
+    await expect(host(house).locator('> [slot="sub"]')).toHaveText('20 devices · 2 offline');
+    await node(house, 't_bulb').click();
+    await expect(strip(house).locator('.chain .hop')).toHaveText(['Kitchen bulb', 'Den speaker', 'Home Assistant']);
+  });
+
+  test.describe('in French', () => {
+    test.use({houseOpts: {house: 'connections-plain', time: AFTERNOON, frozen: true, lang: 'fr'}});
+    test('says it in French', async ({house}) => {
+      await askFor(house);
+      await expect(sheet(house).locator('p.unknown-note')).toHaveText('Équipement réseau inconnu');
+    });
+  });
+});
+
+test.describe('a house with one link type', () => {
+  test.use({houseOpts: {house: 'connections-one', time: AFTERNOON, frozen: true}});
+
+  test('is one branch: no empty layer is drawn, and the one type has its chip and its caption', async ({house}) => {
+    await askFor(house);
+    expect(await drawn(house)).toEqual(['@home', 'z_hub', '@count:z_hub']);
+    expect(await sheet(house).locator('hp-connection-drawing text.cap').allTextContents()).toEqual(['Zigbee']);
+    expect(
+      await sheet(house)
+        .locator('button.chip')
+        .evaluateAll(els => els.map(el => el.textContent.replace(/\s+/g, ' ').trim())),
+    ).toEqual(['All 5', 'Zigbee 5', 'Offline only 0']);
+    // the legend names the lines this house has none of too, as it always does; the picture is the one branch
+    await expect(picture(house)).toHaveAttribute('aria-label', '5 devices: 5 Zigbee');
+    await node(house, '@count:z_hub').click();
+    await expect.poll(() => drawn(house)).toEqual(expect.arrayContaining(['z_blind', 'z_plug', 'z_lamp', 'z_plug2']));
+  });
+});
+
+test.describe('a house where every device is offline', () => {
+  test.use({houseOpts: {house: 'connections-offline', time: AFTERNOON, frozen: true}});
+
+  test('keeps every device in its place with the offline ring and the word, and says how many in the header and the chip', async ({
+    house,
+  }) => {
+    await open(house);
+    await expect(host(house).locator('> [slot="sub"]')).toHaveText('32 devices · 31 offline');
+    await expect(chip(house, 'offline')).toContainText('31');
+    for (const id of ['u_gw', 'u_ap1', 't_speaker', 't_bulb']) {
+      await expect(node(house, id)).toHaveClass(/offline/);
+      await expect(node(house, id)).toContainText('Offline');
+      await expect(node(house, id).locator('.cross')).toHaveCount(1);
+    }
+    await expect(picture(house)).toHaveAttribute('aria-label', /; 31 are offline$/);
+    await chip(house, 'offline').click();
+    await expect(chip(house, 'offline')).toHaveAttribute('aria-pressed', 'true');
+    expect(await drawn(house)).toEqual(expect.arrayContaining(['@home', 'u_gw', 't_speaker']));
+  });
+});
