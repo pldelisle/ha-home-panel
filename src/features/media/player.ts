@@ -97,7 +97,7 @@ export class Player extends LitElement {
     const {speaker} = view;
     return html`<div class=${classMap({player: true, on: speaker.playing})}>
       <div class="art">
-        ${speaker.picture ? html`<img src=${speaker.picture} alt="" />` : html`<span class="ph">${ico('spk', 72)}</span>`}
+        ${speaker.picture ? html`<img src=${speaker.picture} alt="" />` : html`<span class="ph">${ico(speaker.icon, 72)}</span>`}
       </div>
       <div class="ctl">
         ${this.top(view)}
@@ -162,7 +162,7 @@ export class Player extends LitElement {
                   other => other.id,
                   other =>
                     html`<button type="button" role="menuitem" tabindex="-1" @click=${() => this.switchTo(other.id)}>
-                      <span class="mark">${ico('spk', 18)}</span><b>${other.room}</b>
+                      <span class="mark">${ico(other.icon, 18)}</span><b>${other.room}</b>
                     </button>`,
                 )}
               </div>`

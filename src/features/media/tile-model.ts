@@ -15,7 +15,8 @@ export function mediaTileModel(tile: MediaTileView): TileModel {
     state: tile.state,
     tone: 'media',
     active: tile.on,
-    object: tile.kind === 'tv' ? 'television' : 'speaker',
+    // a HomePod mini, a HomePod or an Apple TV is drawn as itself (ADR 0078)
+    object: tile.kind === 'tv' ? 'television' : (tile.device ?? 'speaker'),
     acts: true,
     hint: tile.description,
   };

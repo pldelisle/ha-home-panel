@@ -44,6 +44,8 @@ declare global {
       setAreaName(areaId: string, name: string): void;
       removeArea(areaId: string): void;
       register(entityId: string, row: object): void;
+      /** a device is registered in Home Assistant (its device registry row): what a player is comes from its `manufacturer` and `model` (ADR 0078) */
+      registerDevice(deviceId: string, row: object): void;
       setLanguage(lang: string): void;
       /** delivers a forecast to the live `weather/subscribe_forecast` subscriptions of that type */
       forecast(type: 'daily' | 'hourly', entries: object[]): void;
@@ -235,6 +237,8 @@ export type House = {
   removeArea: (areaId: string) => Promise<void>;
   /** an entity is registered in Home Assistant, with its registry row (`{platform, area_id, ...}`): later setState calls keep it */
   register: (entityId: string, row: object) => Promise<void>;
+  /** registers a device row (`{manufacturer, model, area_id}`), which an entity's `device_id` points at */
+  registerDevice: (deviceId: string, row: object) => Promise<void>;
   /** the next service call matching the pattern fails once (`window.house.failNext`): a command's failure path, as Home Assistant sends it */
   failNext: (pattern: string | null) => Promise<void>;
   /** Home Assistant pushes the list's items (`{uid, summary, status, due?}`) to the panel's `todo/item/subscribe` subscription of that list (`window.house.todoItems`) */
@@ -523,6 +527,8 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House; quarantine:
       setState: (id, patch) => page.evaluate(([id, patch]) => window.house.setState(id, patch), [id, patch] as const),
       removeState: id => page.evaluate(id => window.house.removeState(id), id),
       register: (id, row) => page.evaluate(([id, row]) => window.house.register(id, row), [id, row] as const),
+      registerDevice: (id, row) =>
+        page.evaluate(([id, row]) => window.house.registerDevice(id, row), [id, row] as const),
       setAreaName: (areaId, name) =>
         page.evaluate(([areaId, name]) => window.house.setAreaName(areaId, name), [areaId, name] as const),
       removeArea: areaId => page.evaluate(areaId => window.house.removeArea(areaId), areaId),

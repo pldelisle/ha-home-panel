@@ -76,7 +76,7 @@ export class MediaCard extends LitElement {
         @click=${this.open}
       ></button>
       <span class=${classMap({disc: true, art: !!speaker.picture})} aria-hidden="true"
-        >${speaker.picture ? html`<img src=${speaker.picture} alt="" loading="lazy" />` : ico('spk', 34)}</span
+        >${speaker.picture ? html`<img src=${speaker.picture} alt="" loading="lazy" />` : ico(speaker.icon, 34)}</span
       >
       <div class="txt">
         <span class="room">${speaker.room}</span>

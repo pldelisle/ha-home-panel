@@ -193,6 +193,10 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'ask.summary.total',
   'ask.understood.total',
   'ui.tile.kind.thermostat',
+  // product names: the three Apple players' kind words (ADR 0078)
+  'ui.tile.kind.homePodMini',
+  'ui.tile.kind.homePod',
+  'ui.tile.kind.appleTv',
   'devices.calendar.agenda',
   'devices.lock.code',
   'devices.cover.position',

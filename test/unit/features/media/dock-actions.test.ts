@@ -25,6 +25,7 @@ const speaker = (id: string, state: string): SpeakerInputs => ({
   id: `media_player.${id}`,
   areaId: 'living_room',
   name: id,
+  device: 'speaker',
   state,
   available: true,
   features: 0,

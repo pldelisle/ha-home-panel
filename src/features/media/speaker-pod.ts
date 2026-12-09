@@ -48,7 +48,7 @@ export class SpeakerPod extends LitElement {
     const {volume, playPause} = speaker;
     return html`<div class=${classMap({player: true, on: speaker.playing})}>
       <span class="pic"
-        >${speaker.picture ? html`<img src=${speaker.picture} alt="" loading="lazy" />` : ico('spk', 34)}</span
+        >${speaker.picture ? html`<img src=${speaker.picture} alt="" loading="lazy" />` : ico(speaker.icon, 34)}</span
       >
       <div class="tx">
         <h3>${speaker.room}</h3>
