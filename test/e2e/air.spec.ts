@@ -1,5 +1,5 @@
 // The Air dashboard (spec 44, Dashboards 9; spec 18 for what it shows): a bar (`<hp-header-bar>`, the page's one h1) with its chips, then the page grid of `<hp-air-item>`s: the purifier's room card with its mode and fan, the
-// outside air's card and the station's pollen; the purifier's readings are not on the page but in its card's sheet (#1099). A tap on a tile or a card opens its sheet, which `<hp-air-pane>` draws: the room's (its seven readings as tiles, the
+// outside air's card and the station's pollen; the purifier's readings are not on the page but in its card's sheet (#1103). A tap on a tile or a card opens its sheet, which `<hp-air-pane>` draws: the room's (its seven readings as tiles, the
 // chart of the one chosen, then the purifier's controls), a reading's history (from the library's reading tile or the detail),
 // the outside air's (the two outdoor charts, then the station's words and the pollen), and the detail of every room that Home's tile opens. The test house has one purifier in the office (Automagic at 40 %, PM2.5 moderate, Mila's index 68)
 // and the outdoor station (US AQI 42, AQHI 2, pollen reported).
