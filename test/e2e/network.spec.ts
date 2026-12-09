@@ -387,9 +387,12 @@ test.describe('a house with the UniFi Network integration', () => {
     await expect(picture(house)).not.toHaveAttribute('aria-label', /meshed/);
   });
 
-  test('the map opens nothing: it is no button and no Tab stop while it fits', async ({house}) => {
+  test('the drawing opens nothing: it is no button and no Tab stop while it fits, and the card has the one Whole house button', async ({
+    house,
+  }) => {
     await expect(picture(house)).toBeVisible();
-    await expect(mapOf(house).getByRole('button')).toHaveCount(0);
+    await expect(mapOf(house).getByRole('button')).toHaveCount(1);
+    await expect(mapOf(house).locator('.scroll').getByRole('button')).toHaveCount(0);
     await expect(mapOf(house).locator('.scroll')).not.toHaveAttribute('tabindex');
   });
 

@@ -1,0 +1,70 @@
+/*
+ * The lines of the connection map (spec 54, ticket 3), shared by the drawing and its legend: the link palette, which is the approved render's (a line colour for each link type that holds 3:1 on the well in both themes), and the dash of each kind.
+ * The type of a line is also its dash, so colour is never the only way to tell them apart: Ethernet solid, Wi-Fi dotted, Thread dashed, Zigbee dash-dot, Bluetooth fine dots, Cloud long dashes, the local network a thin grey line,
+ * a path the house does not know a thin dashed grey one.
+ */
+:host {
+  --l-eth: #3f6a60;
+  --l-wifi: #3f5f8a;
+  --l-thread: #8f5f2a;
+  --l-zigbee: #7a5a72;
+  --l-zwave: #5f6b2e;
+  --l-bt: #2f6a8a;
+  --l-cloud: #5e5b57;
+  --l-net: #8f8b86;
+}
+:host([data-theme='dark']) {
+  --l-eth: #8da399;
+  --l-wifi: #8fb0e0;
+  --l-thread: #e6c68a;
+  --l-zigbee: #d2a9c6;
+  --l-zwave: #c3cf8a;
+  --l-bt: #7fc3e6;
+  --l-cloud: #c0bbb3;
+  --l-net: #8a8680;
+}
+.edge {
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.55;
+}
+.edge.eth {
+  stroke: var(--l-eth);
+}
+.edge.wifi {
+  stroke: var(--l-wifi);
+  stroke-dasharray: 1 5;
+}
+.edge.thread {
+  stroke: var(--l-thread);
+  stroke-dasharray: 7 4;
+}
+.edge.zigbee {
+  stroke: var(--l-zigbee);
+  stroke-dasharray: 8 3 2 3;
+}
+.edge.zwave {
+  stroke: var(--l-zwave);
+  stroke-dasharray: 3 3 9 3;
+}
+.edge.bt {
+  stroke: var(--l-bt);
+  stroke-dasharray: 1 3;
+}
+.edge.cloud {
+  stroke: var(--l-cloud);
+  stroke-dasharray: 11 6;
+}
+.edge.net {
+  stroke: var(--l-net);
+  stroke-width: 1.6;
+  opacity: 0.8;
+}
+.edge.unk {
+  stroke: var(--l-net);
+  stroke-width: 1.6;
+  stroke-dasharray: 3 4;
+  opacity: 0.9;
+}

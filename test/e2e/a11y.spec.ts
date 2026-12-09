@@ -464,6 +464,24 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'network.internet', 'hp-internet-detail hp-sheet .sheet');
     });
 
+    test('the Network connection map has no serious or critical finding', async ({house}) => {
+      tabletOnly(); // the phone's outline is scanned in the next test
+      await openTab(house, 'network');
+      await house.root().locator('#pane-network hp-network-map button.whole').click();
+      await expect(house.root().locator('hp-connection-map hp-connection-drawing g.node').first()).toBeVisible();
+      await scanDialog(house, 'network.connections', 'hp-connection-map hp-sheet .sheet');
+    });
+
+    test('the Network connection map’s outline has no serious or critical finding', async ({house}) => {
+      phoneOnly(); // the tablet's drawing is scanned in the test above
+      await openTab(house, 'network');
+      await house.root().locator('#pane-network hp-network-map button.whole').click();
+      await house.root().locator('hp-connection-map button.ol-head').first().click();
+      await house.root().locator('hp-connection-map button.ol-row').first().click();
+      await expect(house.root().locator('hp-connection-map section.ol-card')).toBeVisible();
+      await scanDialog(house, 'network.connections', 'hp-connection-map hp-sheet .sheet');
+    });
+
     test('the Water heater sheet has no serious or critical finding', async ({house}) => {
       await openTab(house, 'energy');
       await house.root().locator('hp-energy-item[data-key="energy:load:wh"] hp-device-tile button.tap').click();

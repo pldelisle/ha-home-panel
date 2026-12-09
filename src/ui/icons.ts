@@ -117,6 +117,19 @@ export const ICONS = {
   input: svg`<path d="M10 4h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-8M3 12h11M10 8l4 4-4 4"/>`,
   dots: svg`<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/>`,
   info: svg`<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/>`,
+  // the connection map (spec 54): the map itself, the search field's lens, a link out of the panel, and a node's icon for each link type (a cable's plug, a Thread mesh, Zigbee's Z, Bluetooth's rune, a cloud)
+  map: svg`<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>`,
+  search: svg`<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>`,
+  ext: svg`<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>`,
+  eth: svg`<rect x="6" y="4" width="12" height="9" rx="2"/><path d="M9 13v3h6v-3M12 16v4M9 7v2M12 7v2M15 7v2"/>`,
+  thread: svg`<circle cx="12" cy="6" r="2"/><circle cx="6" cy="17" r="2"/><circle cx="18" cy="17" r="2"/><path d="M11 7.7 7 15.3M13 7.7l4 7.6M8 17h8"/>`,
+  zigbee: svg`<path d="M5 7h14L5 17h14"/>`,
+  bt: svg`<path d="m7 8 10 8-5 4V4l5 4-10 8"/>`,
+  cloud: svg`<path d="M7 18a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 8.5a4.75 4.75 0 0 1 0 9.5z"/>`,
+  plug: svg`<path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5"/>`,
+  blind: svg`<path d="M4 4h16M6 4v13M18 4v13M9 8h6M9 11.5h6M9 15h6M12 17v3"/>`,
+  motion: svg`<circle cx="12" cy="12" r="2"/><path d="M7.5 7.5a6.5 6.5 0 0 0 0 9M16.5 7.5a6.5 6.5 0 0 1 0 9M4.5 4.5a10.5 10.5 0 0 0 0 15M19.5 4.5a10.5 10.5 0 0 1 0 15"/>`,
+  meter: svg`<path d="M4 16a8 8 0 1 1 16 0M12 16l4-5"/>`,
   // an item's size handle (edit mode): two arrows apart along the diagonal
   resize: svg`<path d="M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5"/>`,
 } satisfies Record<string, SVGTemplateResult>;

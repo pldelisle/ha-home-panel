@@ -1,0 +1,356 @@
+/*
+ * <hp-connection-map>'s own rules (spec 54, ticket 3), as the approved render has them: the element holds only the sheet, which is fixed to the screen, so it takes no box of its own; inside it, the search field and the filter chips in one row,
+ * the map in a well that is as tall as the screen leaves it, the path strip in a well under it (the chain of boxes and lines, the facts and the buttons) and the legend of the line types. The wells are the kit's (`hp-glass-well`), the chips and buttons
+ * are opaque cards as the rest of a sheet's controls are, and every colour is a kit token or the link palette (connection-lines.element.css). The type scales with the text size (`--tx`).
+ */
+:host {
+  display: contents;
+}
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  min-width: 0;
+}
+.search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 40px;
+  width: 196px;
+  padding: 0 12px;
+  border-radius: var(--shape-chip);
+  background: var(--glass-well-fill, var(--card2));
+  color: var(--glass-text-2, var(--fg2));
+  font-size: calc(13px * var(--tx, 1));
+  font-weight: 600;
+}
+.search svg {
+  flex: none;
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--glass-text, var(--fg));
+  font: inherit;
+}
+.search input::placeholder {
+  color: var(--glass-text-2, var(--fg2));
+  opacity: 1;
+}
+.search:focus-within {
+  outline: var(--focus-width, 2px) solid var(--focus-color, var(--c-home));
+  outline-offset: 2px;
+}
+.filters {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+/* the types scroll sideways when they are too many for the row; Offline only stays in sight at its end */
+.filters .scroll {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px 2px;
+}
+/* the end of the row fades only while there is more of it to scroll to: a row that fits shows its last chip whole */
+.filters .scroll.more {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+}
+.filters .scroll::-webkit-scrollbar {
+  display: none;
+}
+.chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 11px 0 9px;
+  border: 0;
+  border-radius: var(--shape-chip);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  color: var(--glass-text, var(--fg));
+  font: 700 calc(13px * var(--tx, 1)) var(--f-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chip svg {
+  color: var(--lc, currentColor);
+}
+.chip .n {
+  font-weight: 600;
+  color: var(--glass-text-2, var(--fg2));
+}
+.chip[aria-pressed='false'] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--glass-text, var(--fg)) 35%, transparent);
+  color: var(--glass-text-2, var(--fg2));
+}
+/* with nothing chosen every type is shown: its chip is a solid card, as the pressed ones are, and All says so */
+.filters.rest .chip[aria-pressed='false']:not(.off) {
+  background: var(--card);
+  box-shadow: var(--shadow);
+  color: var(--glass-text, var(--fg));
+}
+.chip.all[aria-pressed='true'] {
+  background: var(--nav-sel-fg);
+  color: var(--card);
+}
+.chip.all[aria-pressed='true'] .n {
+  color: var(--card);
+  opacity: 0.9;
+}
+.chip.off {
+  margin-left: 4px;
+}
+.chip.off .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--crit);
+}
+.chip.off[aria-pressed='true'] {
+  background: var(--card);
+  box-shadow:
+    inset 0 0 0 2px var(--crit),
+    var(--shadow);
+  color: var(--glass-text, var(--fg));
+}
+.chip:focus-visible,
+.btn:focus-visible {
+  outline: var(--focus-width, 2px) solid var(--focus-color, var(--c-home));
+  outline-offset: 2px;
+}
+.map {
+  position: relative;
+  box-sizing: border-box;
+  height: clamp(280px, calc(100vh - 372px), 640px);
+  border-radius: var(--shape-card);
+  overflow: hidden;
+}
+.none {
+  position: absolute;
+  inset: auto 0 14px;
+  margin: 0;
+  text-align: center;
+  color: var(--glass-text-2, var(--fg2));
+  font-weight: 700;
+  font-size: calc(13px * var(--tx, 1));
+  pointer-events: none;
+}
+.strip {
+  display: flex;
+  gap: 16px;
+  align-items: stretch;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: var(--shape-card);
+  min-width: 0;
+}
+.strip.idle {
+  justify-content: center;
+  align-items: center;
+  min-height: 92px;
+}
+.strip-hint {
+  margin: 0;
+  color: var(--glass-text-2, var(--fg2));
+  font-weight: 700;
+  font-size: calc(13px * var(--tx, 1));
+}
+.lead {
+  flex: 1;
+  min-width: 0;
+}
+.strip h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: calc(15px * var(--tx, 1));
+  font-weight: 700;
+}
+.strip .tag {
+  font-weight: 700;
+  font-size: calc(12px * var(--tx, 1));
+  color: var(--glass-text-2, var(--fg2));
+}
+.say {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.chain {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.hop {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: var(--shape-switch);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  font-weight: 700;
+  font-size: calc(13px * var(--tx, 1));
+}
+.hop.sel {
+  box-shadow:
+    inset 0 0 0 2.5px var(--nav-sel-fg),
+    var(--shadow);
+}
+.link {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 62px;
+  font-size: calc(11px * var(--tx, 1));
+  font-weight: 700;
+  color: var(--glass-text-2, var(--fg2));
+}
+.link .ln {
+  width: 100%;
+  height: 0;
+  border-top: 3px solid var(--l-net);
+}
+.link .ln.eth {
+  border-color: var(--l-eth);
+}
+.link .ln.wifi {
+  border-color: var(--l-wifi);
+  border-top-style: dotted;
+}
+.link .ln.thread {
+  border-color: var(--l-thread);
+  border-top-style: dashed;
+}
+.link .ln.zigbee {
+  border-color: var(--l-zigbee);
+  border-top-style: dashed;
+}
+.link .ln.zwave {
+  border-color: var(--l-zwave);
+  border-top-style: dashed;
+}
+.link .ln.bt {
+  border-color: var(--l-bt);
+  border-top-style: dotted;
+}
+.link .ln.cloud {
+  border-color: var(--l-cloud);
+  border-top-style: dashed;
+}
+.link .ln.net {
+  border-top-width: 2px;
+}
+.link .ln.unk {
+  border-top-width: 2px;
+  border-top-style: dashed;
+}
+.facts {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 18px;
+  row-gap: 3px;
+  align-content: center;
+  margin: 0;
+  font-size: calc(13px * var(--tx, 1));
+}
+.facts dt {
+  color: var(--glass-text-2, var(--fg2));
+  font-weight: 600;
+}
+.facts dd {
+  margin: 0;
+  font-weight: 700;
+}
+.acts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  justify-content: center;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--shape-control);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  color: var(--glass-text, var(--fg));
+  font: 700 calc(13px * var(--tx, 1)) var(--f-body);
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn.link2 {
+  height: 36px;
+  background: none;
+  box-shadow: none;
+  color: var(--nav-sel-fg);
+}
+.btn svg {
+  width: 16px;
+  height: 16px;
+}
+.key {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0;
+  padding: 0 8px;
+  list-style: none;
+  font-size: calc(12px * var(--tx, 1));
+  font-weight: 600;
+  color: var(--glass-text-2, var(--fg2));
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.unknown-note {
+  margin: 0;
+  padding: 0 6px;
+  font-size: calc(12px * var(--tx, 1));
+  font-weight: 600;
+  color: var(--glass-text-2, var(--fg2));
+}

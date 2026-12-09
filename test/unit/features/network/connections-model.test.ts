@@ -511,7 +511,7 @@ describe('connectionTree: clients of the UniFi equipment (ticket 4 gives them)',
   test('a device of the local network the tracker knows is a cable or a Wi-Fi device, and no longer a network one', () => {
     expect(node(tree, 'lp')).toMatchObject({parent: 'sw', via: 'ethernet', link: 'ethernet'});
     expect(tree.counts.byLink.network).toBe(0);
-    expect(tree.byId.has('@group:network')).toBe(true);
+    expect(tree.byId.has('@group:network')).toBe(false);
   });
 
   test('a client with no registry device is a device of its own under its equipment', () => {
@@ -527,9 +527,37 @@ describe('connectionTree: clients of the UniFi equipment (ticket 4 gives them)',
     expect(tree.counts.byLink.ethernet).toBe(6);
   });
 
-  test('a client whose access point or port is not known goes to the local-network group with a path-unknown edge', () => {
-    expect(node(tree, 'tracker.lost')).toMatchObject({parent: '@group:network', via: 'unknown', link: 'wifi'});
-    expect(node(tree, 'tracker.away')).toMatchObject({parent: '@group:network', via: 'unknown'});
+  test('a client whose access point or port is not known goes to the Wi-Fi or Ethernet group with a path-unknown edge, and the group is path unknown too', () => {
+    expect(node(tree, 'tracker.lost')).toMatchObject({parent: '@group:wifi', via: 'unknown', link: 'wifi'});
+    expect(node(tree, 'tracker.away')).toMatchObject({parent: '@group:wifi', via: 'unknown'});
+    expect(node(tree, '@group:wifi')).toMatchObject({role: 'group', branch: 'wifi', via: 'unknown', parent: HOME_ID});
+    const wired = connectionTree(
+      inputs({
+        clients: [
+          {id: 'tracker.desktop', name: 'Spare desktop', link: 'ethernet', via: null, state: 'online', lastSeen: null},
+        ],
+      }),
+    );
+    expect(node(wired, 'tracker.desktop')).toMatchObject({parent: '@group:ethernet', via: 'unknown', link: 'ethernet'});
+    expect(node(wired, '@group:ethernet')).toMatchObject({branch: 'ethernet', via: 'unknown', parent: HOME_ID});
+    // the groups come after the equipment and the radios, Ethernet before Wi-Fi before the local network
+    expect(kidsOf(tree, HOME_ID).filter(id => id.startsWith('@group:'))).toEqual([
+      '@group:thread',
+      '@group:bluetooth',
+      '@group:wifi',
+      '@group:cloud',
+    ]);
+  });
+
+  test('a client is a node of the house only when the classifier draws its device: the NAS that is a client is not drawn', () => {
+    const house = houseOf(rows());
+    const left = connectionTree({
+      ...house,
+      unifi,
+      clients: [{id: 'rack', name: 'Rack unit', link: 'ethernet', via: 'sw', state: 'online', lastSeen: null}],
+    });
+    expect(left.byId.has('rack')).toBe(false);
+    expect(left.nodes.map(({name}) => name)).not.toContain('Rack unit');
   });
 
   test('the clients are placed under their equipment after its equipment children, by name', () => {
@@ -539,7 +567,7 @@ describe('connectionTree: clients of the UniFi equipment (ticket 4 gives them)',
 
   test('clients with no equipment layer are all path unknown', () => {
     const lone = connectionTree(houseOf(rows(), {clients}));
-    expect(node(lone, 'tracker.phone')).toMatchObject({parent: '@group:network', via: 'unknown'});
+    expect(node(lone, 'tracker.phone')).toMatchObject({parent: '@group:wifi', via: 'unknown'});
     // a border router with no equipment to hang under is straight under Home Assistant
     expect(node(lone, 'den')).toMatchObject({parent: HOME_ID, via: 'network', link: 'thread'});
   });

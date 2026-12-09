@@ -123,8 +123,8 @@ const isGoogleFont = (url: string | URL) => GOOGLE_FONT_HOSTS.includes(new URL(u
 export type Bend = {id: string; daysAgo: number; factor: number};
 
 export type HouseOpts = {
-  /** which made-up house: everything, or only the sun, one weather entity and one light */
-  house?: 'full' | 'bare';
+  /** which made-up house: everything, only the sun, one weather entity and one light, or the connection map's (a UniFi network and a device of every link type) */
+  house?: 'full' | 'bare' | 'connections';
   /** the panel's `config:` block */
   cfg?: object | null;
   lang?: 'en' | 'fr';

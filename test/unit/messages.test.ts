@@ -98,6 +98,7 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'network.connections.sentence.zigbee',
   'network.connections.sentence.zwave',
   'network.connections.sentence.bluetooth',
+  'network.connections.summary',
   // a number and a word that read the same in both: the port's and the SFP port's name, how many, and the screen reader's "Port 3, 1 Gb/s"
   'network.port',
   'network.sfp',

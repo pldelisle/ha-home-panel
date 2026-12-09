@@ -1,6 +1,6 @@
 // networkFeature: the descriptor of the Network subject, which the registry lists and the shell draws the dock button, the page and the More word from.
 // Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data, and its elements are linked by importing this module. Network is a dashboard (spec 44, ADR 0047): `dashboard` is the bar (`networkBar`) and
-// the default layout (`networkLayout`) and the sheets (`<hp-switch-sheet>`: a gateway's or a switch's ports as on its front panel; `<hp-ap-sheet>`: an access point's devices, airtime, retries and health; `<hp-network-tile-history>`: a Wi-Fi network's device count over a day, a week, a month and a year; `<hp-internet-detail>`: the Internet's history over a day, a week, a month and a year; ADR 0021), and its `items` are the kinds the page is made of (kinds.ts); the shell draws the bar and the page grid;
+// the default layout (`networkLayout`) and the sheets (`<hp-switch-sheet>`: a gateway's or a switch's ports as on its front panel; `<hp-ap-sheet>`: an access point's devices, airtime, retries and health; `<hp-network-tile-history>`: a Wi-Fi network's device count over a day, a week, a month and a year; `<hp-internet-detail>`: the Internet's history over a day, a week, a month and a year; `<hp-connection-map>`: the connection map, every device of the house and its path to Home Assistant, opened by the Whole house button of the map card; ADR 0021), and its `items` are the kinds the page is made of (kinds.ts); the shell draws the bar and the page grid;
 // the bar says whether the internet works (`networkBar`'s sub-line) and carries the firmware chip. The sheets are over the screen on every shape (`overSheets`, no `detailSheet`), and exist only while the sheet host has them open, so `pane` is only the sheets again.
 // The subject is shown while the house has an enabled entity of the UniFi integration or the health bridge's sensors, and not otherwise; it is under More on a phone. The More word is `networkBrief`, the bar's line without the devices ("Online · 12 ms").
 // Must not: draw or hold state, import another feature, or read an entity itself (the brief and the found line read the store they are given).
@@ -11,8 +11,18 @@ import {networkIds} from './ids.ts';
 import {networkOf, type NetworkInputs} from './inputs.ts';
 import {networkKinds} from './kinds.ts';
 import {networkBrief} from './model.ts';
-import {AP_SHEET, INTERNET_SHEET, SWITCH_SHEET, TILE_SHEET, apKeyOf, switchKeyOf, tileKeyOf} from './sheets.ts';
+import {
+  AP_SHEET,
+  CONNECTIONS_SHEET,
+  INTERNET_SHEET,
+  SWITCH_SHEET,
+  TILE_SHEET,
+  apKeyOf,
+  switchKeyOf,
+  tileKeyOf,
+} from './sheets.ts';
 import './ap-sheet.ts'; // defines <hp-ap-sheet>
+import './connection-map.ts'; // defines <hp-connection-map>
 import './internet-detail.ts'; // defines <hp-internet-detail>
 import './switch-sheet.ts'; // defines <hp-switch-sheet>
 import './tile-history.ts'; // defines <hp-network-tile-history>
@@ -29,7 +39,8 @@ const sheets = (env: FeatureEnv) => {
     ></hp-switch-sheet
     >${ap ? html`<hp-ap-sheet .sel=${ap}></hp-ap-sheet>` : nothing}${
       tile ? html`<hp-network-tile-history .sel=${tile}></hp-network-tile-history>` : nothing
-    }<hp-internet-detail .open=${env.sheetOpen(INTERNET_SHEET)}></hp-internet-detail>`;
+    }<hp-internet-detail .open=${env.sheetOpen(INTERNET_SHEET)}></hp-internet-detail
+    >${env.sheetOpen(CONNECTIONS_SHEET) ? html`<hp-connection-map></hp-connection-map>` : nothing}`;
 };
 
 export const networkFeature: FeatureDescriptor = {
@@ -54,7 +65,7 @@ export const networkFeature: FeatureDescriptor = {
     return inputs ? networkBrief(inputs, {t: store.t, fmt: store.fmt, now: Date.now()}) : null;
   },
   // the sheet is over the screen whichever page asked for it
-  overSheets: [SWITCH_SHEET, AP_SHEET, TILE_SHEET, INTERNET_SHEET],
+  overSheets: [SWITCH_SHEET, AP_SHEET, TILE_SHEET, INTERNET_SHEET, CONNECTIONS_SHEET],
   items: networkKinds,
   dashboard: {
     header: ({store}) => networkBar(networkOf(store) ?? NOTHING, {t: store.t, fmt: store.fmt, now: Date.now()}),
