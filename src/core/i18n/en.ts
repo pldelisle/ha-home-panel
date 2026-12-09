@@ -2611,6 +2611,7 @@ export const en = {
   'ask.about.suggest.week': 'When this week?',
   'ask.about.suggest.long': 'Longer than 10 minutes this week?',
   // the device tile (src/ui/device-tile.ts, spec 30): what it says of a device it cannot reach, and the kind line of each drawn object when its owner gives none
+  'ui.tile.percent': '{n}%',
   'ui.tile.unavailable': 'Unavailable',
   'ui.tile.kind.door': 'Door',
   'ui.tile.kind.lamp': 'Lamp',
