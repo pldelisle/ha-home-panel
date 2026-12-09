@@ -39,6 +39,8 @@ export interface DeviceRegistryEntry {
   connections?: [string, string][];
   /** For a child device (a switch’s port, in recent Home Assistant releases), the id of the device it belongs to; null or missing otherwise. */
   parent_device_id?: string | null;
+  /** `service` for an entry that is a service, not a device (a weather forecast, the sun, a Supervisor add-on); null or missing for a device. */
+  entry_type?: string | null;
 }
 
 /** One row of the area registry (hass.areas). */

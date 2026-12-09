@@ -35,6 +35,9 @@ const manifests: Manifests = manifestMap([
   {domain: 'esphome', iotClass: 'local_push', dependencies: ['bluetooth', 'http']},
   {domain: 'ecobee', iotClass: 'local_polling', dependencies: []},
   {domain: 'acme_odd', iotClass: null, dependencies: []},
+  {domain: 'acme_helper', iotClass: 'calculated', dependencies: []},
+  {domain: 'homekit_controller', iotClass: 'local_push', dependencies: ['bluetooth_adapters', 'zeroconf']},
+  {domain: 'lamarzocco', iotClass: 'cloud_push', dependencies: ['bluetooth_adapters']},
 ]);
 
 /** The link of a device that has one entity of the platform. */
@@ -75,6 +78,25 @@ describe("linkOf: the platform of a device's entities", () => {
 
   test('a manifest that depends on `bluetooth` is a Bluetooth proxy, a Wi-Fi device, not a Bluetooth one', () => {
     expect(linkOfPlatform('esphome')).toBe('network');
+  });
+
+  test('HomeKit accessories and a cloud integration that can also pair by Bluetooth are no Bluetooth devices', () => {
+    expect(linkOfPlatform('homekit_controller')).toBe('network');
+    expect(linkOfPlatform('lamarzocco')).toBe('cloud');
+  });
+
+  test('a calculated integration (a helper) says nothing of the link; a device with only such entities is left out', () => {
+    const device = {id: 'd1', name: 'Kitchen bulb'};
+    expect(
+      linkOf(device, registriesOf({devices: [device], platforms: {d1: ['acme_helper', 'acme_tag']}}), manifests),
+    ).toBe('bluetooth');
+    expect(linkOfPlatform('acme_helper')).toBeNull();
+  });
+
+  test('a service entry is drawn only as a cloud service', () => {
+    expect(linkOfPlatform('acme_cloud', manifests, {entry_type: 'service'})).toBe('cloud');
+    expect(linkOfPlatform('acme_lamp', manifests, {entry_type: 'service'})).toBeNull();
+    expect(linkOfPlatform('acme_helper', manifests, {entry_type: 'service'})).toBeNull();
   });
 
   test('the manifest wins over the table of cloud integrations', () => {
@@ -173,12 +195,15 @@ describe('the exclusions', () => {
     expect([...EXCLUDED_INTEGRATIONS].sort()).toEqual(
       [
         'glances',
+        'hassio',
         'home_panel',
+        'netdata',
         'portainer',
         'prometheus',
         'proxmoxve',
         'qnap',
         'synology_dsm',
+        'systemmonitor',
         'truenas',
         'uptime_kuma',
         'unraid',
@@ -200,9 +225,15 @@ describe('the exclusions', () => {
     ['DiskStation', null],
     ['rackstation', 'Acme'],
     ['The nas box', null],
-  ])('a device whose model or manufacturer says NAS (%s, %s) is left out, on any platform', (model, manufacturer) => {
-    expect(linkOfPlatform('hue', manifests, {model, manufacturer})).toBeNull();
-  });
+    ['RT6600ax', 'Synology'],
+    ['TS-464', 'QNAP Systems, Inc.'],
+    ['Mini X', 'iXsystems'],
+  ])(
+    'a device whose model or manufacturer says NAS or names a NAS maker (%s, %s) is left out, on any platform',
+    (model, manufacturer) => {
+      expect(linkOfPlatform('hue', manifests, {model, manufacturer})).toBeNull();
+    },
+  );
 
   test.each(['Canvas', 'Bananas', 'Nasal'])('a model that only contains the letters (%s) is not a NAS', model => {
     expect(linkOfPlatform('hue', manifests, {model})).toBe('network');

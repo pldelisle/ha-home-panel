@@ -8,14 +8,19 @@
 // A Matter device is `thread` only when the registry says so: a `thread` connection, or a via device that is a Thread border router (Matter's own integration sets neither today, so Matter reads as `network`).
 // Must not: draw anything, word anything a person reads, call Home Assistant, read the clock, match on a name or an entity id, class a device the owner's rule leaves out (below), or import the shell or another feature.
 // The owner's rule (spec 27, amendment 6; spec 54, Rules): nothing about the NAS or the home server is ever classed or drawn, so `linkOf` answers null for an integration in `EXCLUDED_INTEGRATIONS`
-// and for a device whose model or manufacturer says NAS. A device with no entity has no platform to class by: null too, and the map leaves it out.
+// and for a device whose model or manufacturer says NAS or names a NAS maker. A device with no entity has no platform to class by: null too, and the map leaves it out.
+// A service entry (`entry_type: 'service'`: a forecast, the sun, a Supervisor add-on) is drawn only as a cloud service (spec 54's "Cloud, N services"), never as a local device;
+// an entity of a `calculated` integration (a helper, the sun) says nothing of how the device is reached and is not counted.
 import type {DeviceRegistryEntry, Registries} from '../../../core/hass.ts';
 import {isBluetooth, isCloud, type Manifests} from '../../../providers/integration-manifests.ts';
 
 /** How a device reaches Home Assistant. `network` is the local network, cable or Wi-Fi not known. */
 export type Link = 'ethernet' | 'wifi' | 'thread' | 'zigbee' | 'zwave' | 'bluetooth' | 'cloud' | 'network';
 
-/** The integrations never shown: the NAS, the containers and the monitoring ones, and the panel's own integration. A test names each. */
+/**
+ * The integrations never shown: the NAS, the containers and the monitoring ones, the home server's own (the Supervisor's host, OS and add-ons, its system monitor),
+ * and the panel's own integration. A test names each.
+ */
 export const EXCLUDED_INTEGRATIONS: ReadonlySet<string> = new Set([
   'synology_dsm',
   'portainer',
@@ -26,11 +31,18 @@ export const EXCLUDED_INTEGRATIONS: ReadonlySet<string> = new Set([
   'unraid',
   'truenas',
   'qnap',
+  'hassio',
+  'systemmonitor',
+  'netdata',
   'home_panel',
 ]);
 
-/** A model or a manufacturer that says it is a NAS (`NAS`, `ReadyNAS`, `DiskStation`, `RackStation`), as a word of its own. */
-const NAS_WORDS = /(?<![a-z])(?:ready)?nas(?![a-z])|diskstation|rackstation/i;
+/**
+ * A model or a manufacturer that says it is a NAS (`NAS`, `ReadyNAS`, `DiskStation`, `RackStation`), as a word of its own, or names a NAS maker (a Synology device is
+ * never drawn, whatever its integration: spec 54, Rules).
+ */
+const NAS_WORDS =
+  /(?<![a-z])(?:ready)?nas(?![a-z])|diskstation|rackstation|synology|qnap|truenas|ixsystems|unraid|asustor|terramaster/i;
 
 const RADIO: Readonly<Record<string, Link>> = {zha: 'zigbee', zwave_js: 'zwave', thread: 'thread', otbr: 'thread'};
 
@@ -97,13 +109,18 @@ function excluded(device: DeviceRegistryEntry, platforms: ReadonlySet<string>): 
 function classify(device: DeviceRegistryEntry, byDevice: Platforms, manifests: Manifests | null): Link | null {
   const platforms = byDevice.get(device.id);
   if (!platforms || excluded(device, platforms)) return null;
-  const links = new Set([...platforms].map(platform => linkOfPlatform(platform, device, byDevice, manifests)));
-  return PRECEDENCE.find(link => links.has(link)) ?? 'network';
+  const links = new Set(
+    [...platforms]
+      .filter(platform => manifests?.get(platform)?.iotClass !== 'calculated')
+      .map(platform => linkOfPlatform(platform, device, byDevice, manifests)),
+  );
+  if (device.entry_type === 'service') return links.has('cloud') ? 'cloud' : null;
+  return PRECEDENCE.find(link => links.has(link)) ?? null;
 }
 
 /**
  * How the device reaches Home Assistant, from the platform of its entities and the manifests (`null` when they could not be read: the provider's table then says which
- * integrations are cloud ones, and the rest read `network`); null when the device is left out, whether it has no entity or the owner's rule excludes it.
+ * integrations are cloud ones, and the rest read `network`); null when the device is left out: it has no entity (or only `calculated` ones), the owner's rule excludes it, or it is a service entry that is no cloud one.
  */
 export function linkOf(device: DeviceRegistryEntry, registries: Registries, manifests: Manifests | null): Link | null {
   return classify(device, platformsOf(registries), manifests);

@@ -5,7 +5,9 @@
 // (the calls beside it that need one do), and the frontend asks it for every person; it answers the manifests of the loaded integrations, custom ones too. A refusal is then an old or
 // odd Home Assistant (or a failed call), not a person's rights, and is treated the same: no manifests, and the table below says which integrations are cloud ones.
 // Bluetooth is the manifest's `bluetooth_adapters` dependency, never `bluetooth`: the integrations of Bluetooth devices (`xiaomi_ble`, `switchbot`, `govee_ble`, `bthome`) depend on
-// `bluetooth_adapters`, while `esphome` and `shelly` depend on `bluetooth` because they can be a Bluetooth proxy, and are Wi-Fi devices.
+// `bluetooth_adapters`, while `esphome`, `shelly` and `ruuvi_gateway` depend on `bluetooth` because they can be a Bluetooth proxy, and are Wi-Fi devices (Home Assistant 2026.2's manifests).
+// Two that depend on `bluetooth_adapters` are not Bluetooth devices: a cloud one that can also pair by Bluetooth (`lamarzocco`: its `iot_class` wins) and `homekit_controller`, whose
+// accessories are mostly on the network or Thread (`NOT_BLUETOOTH`). `togrill` depends on `bluetooth` alone and is a Bluetooth device: it is in the table.
 // Must not: call Home Assistant (the API client does), cache, retry, read the clock, import a feature, or say how a device is classed (the feature's `linkOf` does).
 import type {PanelApi} from '../core/api.ts';
 import type {IntegrationManifest} from '../core/ha.ts';
@@ -48,8 +50,12 @@ export const BLUETOOTH_INTEGRATIONS: ReadonlySet<string> = new Set([
   'ibeacon',
   'inkbird',
   'switchbot',
+  'togrill',
   'xiaomi_ble',
 ]);
+
+/** Integrations that depend on `bluetooth_adapters` though their devices are mostly not Bluetooth ones (HomeKit accessories on the network or Thread). */
+export const NOT_BLUETOOTH: ReadonlySet<string> = new Set(['homekit_controller']);
 
 /** The manifests as a map by domain; the last of two rows for a domain wins. */
 export function manifestMap(rows: readonly IntegrationManifest[]): Manifests {
@@ -71,8 +77,14 @@ export function isCloud(manifests: Manifests | null, domain: string): boolean {
   return iotClass ? CLOUD_CLASSES.has(iotClass) : CLOUD_INTEGRATIONS.has(domain);
 }
 
-/** Whether the integration is one of Bluetooth devices: the manifest's dependencies when it has one, else the table. Names in the table are Bluetooth ones whatever the manifest says. */
+/**
+ * Whether the integration is one of Bluetooth devices: the manifest's dependencies when it has one, else the table. Names in the table are Bluetooth ones whatever the manifest says;
+ * a cloud `iot_class` and `NOT_BLUETOOTH` are not, whatever the dependencies say.
+ */
 export function isBluetooth(manifests: Manifests | null, domain: string): boolean {
   if (BLUETOOTH_INTEGRATIONS.has(domain)) return true;
-  return manifests?.get(domain)?.dependencies.includes(BLUETOOTH_DEPENDENCY) ?? false;
+  if (NOT_BLUETOOTH.has(domain)) return false;
+  const manifest = manifests?.get(domain);
+  if (!manifest || (manifest.iotClass && CLOUD_CLASSES.has(manifest.iotClass))) return false;
+  return manifest.dependencies.includes(BLUETOOTH_DEPENDENCY);
 }

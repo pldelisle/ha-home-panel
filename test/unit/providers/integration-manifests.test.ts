@@ -84,6 +84,16 @@ describe('isBluetooth', () => {
     }
   });
 
+  test('a cloud integration that can also pair by Bluetooth, and HomeKit accessories, are no Bluetooth devices', () => {
+    const odd = manifestMap([
+      {domain: 'lamarzocco', iotClass: 'cloud_push', dependencies: ['bluetooth_adapters']},
+      {domain: 'homekit_controller', iotClass: 'local_push', dependencies: ['bluetooth_adapters', 'zeroconf']},
+    ]);
+    expect(isBluetooth(odd, 'lamarzocco')).toBe(false);
+    expect(isBluetooth(odd, 'homekit_controller')).toBe(false);
+    expect(isBluetooth(null, 'homekit_controller')).toBe(false);
+  });
+
   test('no manifests and no name in the table is no Bluetooth', () => {
     expect(isBluetooth(null, 'acme_local')).toBe(false);
     expect(isBluetooth(manifests, 'unknown')).toBe(false);
