@@ -44,11 +44,11 @@ const draw = (which: ItemPart, sel: string) =>
 
 const roomOf = (fanId: string, env: FeatureEnv) => airOf(env.store)?.rooms.find(room => room.fanId === fanId);
 
-/** `air:room:<fan>`: one purifier's card: its level, its picture and, when the card is big enough, its mode and its fan; a tap opens the room's history and controls. */
+/** `air:room:<fan>`: one purifier's card: its level, its picture and, when the card is big enough, its mode and its fan; a tap opens the room's history and controls. Small (`s`, #1107) is the square tile: the room and its level, the controls in its sheet. */
 export const roomKind: ItemKind = {
   prefix: ROOM_PREFIX,
   group: 'devices',
-  sizes: ['w', 'l'],
+  sizes: ['s', 'w', 'l'],
   default: 'l',
   keys: env => (airOf(env.store)?.rooms ?? []).map(room => roomKey(room.fanId)),
   known: (key, env) => roomOf(fanOfKey(key), env) !== undefined,
