@@ -1,5 +1,6 @@
 // The Network page with an issue each (spec 27, Network 9): the four health tiles with one Problem (the internet can't be reached) and one Warning (websites are slow to look up), on the tablet, light, in English and in French.
-// The house is the made-up full house; what the tiles say is network.spec.ts's.
+// The Internet detail (Network 15): the sheet over the screen with its three charts on the day, on the tablet and on the phone, light, in English.
+// The house is the made-up full house; what the tiles say is network.spec.ts's, what the sheet says network-sheets.spec.ts's.
 // Baselines live in test/e2e/__screenshots__/visual/network.spec.ts/ and are recorded only inside the Playwright image (Docker or `container`: npm run test:visual:update). None is committed with this
 // ticket: they are recorded elsewhere, so the `visual` job reports them missing until then.
 import {test, expect, fontsLoaded} from '../fixtures';
@@ -40,5 +41,22 @@ for (const lang of ['en', 'fr'] as const)
       ).toBeVisible();
       await settled(house);
       await expect(house.page).toHaveScreenshot(`network-issues-tablet-light-${lang}.png`);
+    });
+  });
+
+for (const viewport of ['tablet', 'phone'] as const)
+  test.describe(`the Internet detail, ${viewport}, light, en`, () => {
+    test.use({
+      viewport: VIEWPORTS[viewport],
+      houseOpts: {cfg: FULL_CFG, theme: 'light', time: AFTERNOON, frozen: true},
+    });
+
+    test('the day', async ({house}) => {
+      await fontsLoaded(house);
+      await house.tab('network');
+      await house.root().locator('hp-internet-card[data-key="network:internet"] button.tap').click();
+      await expect(house.root().locator('hp-internet-detail hp-chart .apexcharts-canvas')).toHaveCount(3);
+      await settled(house);
+      await expect(house.page).toHaveScreenshot(`network-internet-${viewport}-light-en.png`);
     });
   });

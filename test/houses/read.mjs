@@ -135,6 +135,14 @@ const AIR_CURVES = [
   [/^sensor\.outdoor_aqi$/, 36, 18],
 ];
 
+/** The Network bridge's own ranges, `[base, swing]` by id (spec 27, Network 15): the response time in ms and the line's speed in bit/s, so the Internet detail's charts have something to draw; no other entity's curve moves. */
+const NETWORK_CURVES = [
+  [/^sensor\.network_rtt_cloudflare$/, 11, 6],
+  [/^sensor\.network_rtt_google$/, 13, 8],
+  [/^sensor\.network_download$/, 30e6, 25e6],
+  [/^sensor\.network_upload$/, 3e6, 2e6],
+];
+
 /**
  * Smooth made-up curves for the recorder's statistics, one series per known entity id. The rows of an hour or of five minutes start on
  * their boundary, as Home Assistant writes them, whatever minute it is asked at: the last row is the bucket `now` falls in.
@@ -149,7 +157,7 @@ function statisticsOf(states, now, ids, period) {
     for (let i = n; i >= 0; i--) {
       const t = last - i * step,
         w = Math.sin(i / 6) * 0.5 + 0.5;
-      const [, base, swing] = AIR_CURVES.find(([re]) => re.test(id)) ?? [],
+      const [, base, swing] = [...AIR_CURVES, ...NETWORK_CURVES].find(([re]) => re.test(id)) ?? [],
         v =
           base !== undefined
             ? base + swing * w
@@ -182,6 +190,7 @@ function statisticsOf(states, now, ids, period) {
  * a light (`light.`) was off, then on for the five hours from seven to two hours ago, then off (so a day's chart of its on-time has a block in it);
  * a media player has two hours of play (the television: on) in the last eight, the second still going;
  * the four scope sensors of the home health bridge (spec 27, Network 14) were healthy (0) all day but for a twelve-minute Problem (4) of the Internet scope at 3:10 in the morning (the house is healthy now);
+ * the bridge's speed test sensors four results, the last two hours ago (612 down, 41 up);
  * every other id has none.
  * A read that asks for attributes (`no_attributes: false`, `m`) answers a light with one point at its `start_time`, on, with the attributes a scene tile's dots read (spec 51):
  * the living room's lamp warm white at 180 of 255, any other light a violet colour at 120; a read without attributes is unchanged (the Lights history and the key depend on it).
@@ -213,6 +222,8 @@ function historyOf(now, ids, timeZone, m = {}) {
     at(4, 'NORMAL_OPERATION', {frontLeft: 240, frontRight: 241, rearLeft: 238, rearRight: 239}),
   ];
   const lamp = [at(30, 'off'), at(7, 'on'), at(2, 'off')];
+  // the speed tests: the bridge's sensors keep the last test and change to each new result, so a day holds one, a week three and a month the four
+  const speedTest = results => [300, 52, 26, 2].map((hours, i) => at(hours, String(results[i])));
   const player = (on, off) => [at(30, off), at(7, on), at(5, off), at(2, on)];
   const look = id => [
     {
@@ -245,7 +256,11 @@ function historyOf(now, ids, timeZone, m = {}) {
                     ? amps
                     : id.startsWith('sensor.') && id.endsWith('_tirepressure')
                       ? tires
-                      : null;
+                      : id === 'sensor.network_speedtest_download'
+                        ? speedTest([590, 605, 598, 612])
+                        : id === 'sensor.network_speedtest_upload'
+                          ? speedTest([38, 40, 39, 41])
+                          : null;
   const night = nextAtMs(now, [3, 10], timeZone) - 864e5;
   const scope = id => [
     at(30, '0'),

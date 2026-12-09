@@ -452,6 +452,21 @@ export const fr: Record<MessageKey, string> = {
   'network.strip.good': '{area}\u00a0: bon depuis 24 heures',
   'network.strip.goodGaps': '{area}\u00a0: bon, sans lecture pendant {span}',
   'network.strip.none': '{area}\u00a0: aucune lecture depuis 24 heures',
+  'network.internet.history': 'Historique d’Internet',
+  'network.internet.chartTitle': '{metric}, {range}',
+  'network.internet.speed': 'Vitesse',
+  'network.internet.speedTests': 'Tests de vitesse',
+  'network.internet.captionResponse':
+    'La réponse la plus rapide des vérifications d’Internet. Plus c’est bas, mieux c’est.',
+  'network.internet.captionSpeed':
+    'Ce que la ligne a transporté, en moyenne. Cela montre l’activité d’Internet, pas le maximum possible.',
+  'network.internet.captionTests': 'Un point par test de vitesse.',
+  'network.internet.captionTestsPlan':
+    'Un point par test de vitesse. Les lignes pointillées sont la vitesse du forfait.',
+  'network.internet.noTests': 'Aucun test de vitesse au cours des {range}.',
+  'network.internet.historyLoading': 'Chargement de l’historique…',
+  'network.internet.historyUnavailable': 'L’historique n’est pas disponible pour le moment.',
+  'network.internet.sparkAria': 'Temps de réponse des dernières 24 heures, de {low} à {high}',
   'nav.more': 'Plus',
   'dock.holdHint': 'Maintenez, ou appuyez sur Maj+F10, pour les actions rapides',
   'dock.menu': 'Actions rapides\u00a0: {name}',

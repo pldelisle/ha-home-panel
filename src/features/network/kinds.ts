@@ -147,8 +147,8 @@ const hasInternetCard = (env: FeatureEnv): boolean => {
 };
 
 /**
- * `network:internet`: whether the internet works, the line in use, how fast it answers, the speed now, the last speed test against the plan and the drops this month. As tall as its lines (`data-fit`); it opens nothing yet (the detail
- * sheet comes with its ticket), so it is no button.
+ * `network:internet`: whether the internet works, the line in use, how fast it answers, the speed now, the last speed test against the plan and the drops this month. As tall as its lines (`data-fit`), with the response time's 24-hour sparkline; it opens the Internet detail
+ * (`INTERNET_SHEET`) while the house has a sensor to chart, and is no button otherwise.
  */
 export const internetKind: ItemKind = {
   prefix: INTERNET_KEY,

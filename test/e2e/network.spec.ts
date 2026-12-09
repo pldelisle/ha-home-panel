@@ -663,8 +663,11 @@ test.describe('the Internet card', () => {
     await expect(rowValue(house, 'drops')).toHaveText('3 this month');
   });
 
-  test('opens nothing yet, so it is no button and no Tab stop', async ({house}) => {
-    await expect(internet(house).getByRole('button')).toHaveCount(0);
+  test('is one button, named for what it opens, and the card holds no other Tab stop (the Internet detail is in network-sheets.spec.ts)', async ({
+    house,
+  }) => {
+    await expect(internet(house).getByRole('button')).toHaveCount(1);
+    await expect(internet(house).getByRole('button', {name: 'Internet history'})).toBeVisible();
     await expect(internet(house).locator('[tabindex]')).toHaveCount(0);
   });
 
