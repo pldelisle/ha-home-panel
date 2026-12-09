@@ -316,6 +316,8 @@ for (const lang of ['en', 'fr'] as const)
     test.use({houseOpts: {...saved(EVERYTHING), lang}});
 
     test('no field shows a raw key or an empty label, and nothing is saved with nothing changed', async ({house}) => {
+      // every section and every subject is opened in turn: some thirty pages, more than a slow browser draws in the usual time
+      test.slow();
       await openSettings(house);
       const ids = (
         await settings(house)
