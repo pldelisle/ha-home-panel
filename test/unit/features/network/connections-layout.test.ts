@@ -437,4 +437,25 @@ describe.each<[string, () => ConnectionModel]>([
       }
     }
   });
+
+  test('the lines of two parents never run along each other (two lines on one stretch could not be told apart)', () => {
+    const runs = layout.edges.flatMap(edge =>
+      segments(edge.path).map(segment => ({from: edge.from, to: edge.to, segment})),
+    );
+    runs.forEach((a, n) =>
+      runs.slice(n + 1).forEach(b => {
+        if (a.from === b.from) return;
+        const [ax1, ay1, ax2, ay2] = a.segment;
+        const [bx1, by1, bx2, by2] = b.segment;
+        const alongY = ay1 === ay2 && by1 === by2 && ay1 === by1;
+        const alongX = ax1 === ax2 && bx1 === bx2 && ax1 === bx1;
+        const shared = alongY
+          ? Math.min(Math.max(ax1, ax2), Math.max(bx1, bx2)) - Math.max(Math.min(ax1, ax2), Math.min(bx1, bx2))
+          : alongX
+            ? Math.min(Math.max(ay1, ay2), Math.max(by1, by2)) - Math.max(Math.min(ay1, ay2), Math.min(by1, by2))
+            : 0;
+        expect(shared > 0, `${a.to} along ${b.to}`).toBe(false);
+      }),
+    );
+  });
 });

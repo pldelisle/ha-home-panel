@@ -2,7 +2,7 @@
 // Pattern: pure geometry, a layered tree as `mapLayout` is (rows by depth, columns by branch): Home Assistant at the top, the equipment layer as #284's `mapLayout` gives it (moved as one piece, its distances kept), each radio, group
 // and the cloud as a column to the right of it whose devices stand on a rail under its head (a vertical list, indented a step for each level, as in the approved mock-up), and the clients of the equipment in a band under its deepest layer,
 // each equipment device's clients in a column of its own, left to right in the order of the equipment. Lines are elbows (`edgePath`'s shape, for any box size) or rails. A line from a switch (a device with equipment under it) to its clients
-// leaves its side and runs down a lane in the gap right of its subtree, so no line crosses a box. Deterministic: the same model and width give the same numbers; the width only centres the drawing (a tablet pans and zooms it).
+// leaves its side and runs down a lane in the gap right of its subtree (further out the higher the switch), and each owner's line turns at a height of its own over the band, so no line crosses a box and no two lines run along each other. Deterministic: the same model and width give the same numbers; the width only centres the drawing (a tablet pans and zooms it).
 // Must not: import Lit or the DOM, read the clock, word anything a person reads (the captions are ids; `words.ts` says them), or draw: the element turns these numbers into SVG.
 import {MAP_NODE, mapLayout} from '../map.ts';
 import {HOME_ID, type Branch, type ConnectionModel, type ConnectionNode, type EdgeKind} from './model.ts';
@@ -24,8 +24,8 @@ export const LAYOUT = {
   /** Where a rail's line is, from its parent's left edge, and how far right of it its boxes are. */
   railX: 10,
   indent: 18,
-  /** The lane of a switch's clients is this far right of its subtree. */
-  lane: 8,
+  /** The room right of a switch's subtree (the gap #284 leaves between two subtrees) where the lane of its clients runs: a switch higher up runs further right, so two lanes never share a stretch. */
+  lane: 16,
   /** Under the drawing: the baseline of a caption, and the room it takes. */
   caption: {baseline: 22, room: 30},
 } as const;
@@ -150,7 +150,9 @@ function build(model: ConnectionModel, shift: number, homeX: number): Connection
 
     // the clients: a band under the deepest layer, a column for each equipment device that has some, left to right in the order of the equipment
     const bandTop = bottomMost + LAYOUT.gapY;
-    const turn = bandTop - LAYOUT.gapY / 2;
+    const deepest = Math.max(...equipmentIds.map(id => node(id).depth));
+    /** How far right of its subtree a switch's lane is: inside the gap, further out the higher the switch, so the lanes of a switch and of the one above it never share a stretch. */
+    const laneOf = (id: string): number => (LAYOUT.lane * (deepest + 1 - node(id).depth)) / (deepest + 1);
     const subtreeRight = (id: string): number =>
       Math.max(
         right(boxes.get(id) as Box),
@@ -163,20 +165,22 @@ function build(model: ConnectionModel, shift: number, homeX: number): Connection
       .filter(id => node(id).children.some(kid => node(kid).role !== 'equipment'))
       .sort((a, b) => (boxes.get(a) as Box).x - (boxes.get(b) as Box).x);
     let farthest = cursor - LAYOUT.columnGap;
-    for (const id of owners) {
+    owners.forEach((id, index) => {
       const owner = boxes.get(id) as Box;
+      // each owner's line turns at a height of its own in the gap over the band, so the lines of two owners never run along each other
+      const turn = bandTop - LAYOUT.gapY + (LAYOUT.gapY * (index + 1)) / (owners.length + 1);
       const left = Math.max(owner.x, blockX);
       const railX = left + LAYOUT.railX;
       const hasEquipmentBelow = node(id).children.some(kid => node(kid).role === 'equipment');
       const leaving = hasEquipmentBelow
-        ? `M${right(owner)} ${owner.y + owner.height / 2}H${subtreeRight(id) + LAYOUT.lane}V${turn}H${railX}`
+        ? `M${right(owner)} ${owner.y + owner.height / 2}H${subtreeRight(id) + laneOf(id)}V${turn}H${railX}`
         : `M${owner.x + owner.width / 2} ${bottom(owner)}V${turn}H${railX}`;
       // the clients are the owner's children that are no equipment, on a rail of their own
       const clients = node(id).children.filter(kid => node(kid).role !== 'equipment');
       const extent = rail(id, leaving, left + LAYOUT.indent, bandTop, clients).right;
       blockX = extent + LAYOUT.columnGap;
       farthest = Math.max(farthest, extent);
-    }
+    });
     cursor = Math.max(cursor, farthest + LAYOUT.columnGap);
   }
 
