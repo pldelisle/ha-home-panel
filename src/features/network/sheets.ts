@@ -23,3 +23,5 @@ export const apKeyOf = keyOf;
 export const tileKeyOf = keyOf;
 /** The Internet detail: how fast the internet answered, how fast it carried and the speed tests, over a day, a week, a month and a year, in a sheet over the screen on every shape. It needs no detail: there is one internet. */
 export const INTERNET_SHEET = 'network.internet';
+/** The connection map (spec 54): every device of the house and the path it takes to reach Home Assistant, over the screen on every shape. It needs no detail: it is the whole house, and the sheet keeps its own filters and choice while it is open. */
+export const CONNECTIONS_SHEET = 'network.connections';

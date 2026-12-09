@@ -16,6 +16,7 @@
       // A made-up house for the tests: no real people, places or devices. Two modes:
       //   ?house=full  (default) thermostats, lights, sensors, a car, an EV charger, a water heater, Environment Canada weather
       //   ?house=bare  only the sun, one weather entity and one light: every optional section must stay hidden
+      //   ?house=connections  the bare house with a UniFi network and a device of every link type (test/houses/connections.mjs, spec 54)
       //   &refuse_forecast=N  Home Assistant refuses the first N forecast subscriptions (the controller asks again)
       //   &forecast=1  a daily forecast for today and the next five days, which the weather subscription delivers (off by default,
       //                so the weather views of the visual baselines stay as they are)
@@ -35,10 +36,13 @@
       import {applyOutage, OUTAGES} from '/houses/outages.mjs';
       import {readHouse} from '/houses/read.mjs';
       const params = new URLSearchParams(location.search),
-        full = (params.get('house') || 'full') === 'full';
+        kind = params.get('house') || 'full',
+        full = kind === 'full';
       // The house is data in test/houses/ (the unit tests read the same modules); the page's own clock and zone decide
       // what its time markers mean. Nothing here describes the house: this page is its hass, and the test's side of the seam.
-      let {house: blueprint} = await import(full ? '/houses/full.mjs' : '/houses/bare.mjs');
+      let {house: blueprint} = await import(
+        kind === 'connections' ? '/houses/connections.mjs' : full ? '/houses/full.mjs' : '/houses/bare.mjs'
+      );
       // a named outage (`&outage=`) is applied to the blueprint before the house is read, and patches the panel's config; an unknown name throws, listing the known ones
       const outage = params.get('outage');
       if (outage) {

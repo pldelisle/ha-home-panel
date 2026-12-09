@@ -1,0 +1,186 @@
+/*
+ * <hp-connection-drawing>'s own rules (spec 54, ticket 3): the host, a block that fills the well it is placed in; the drawing and its boxes, each colour a kit token or one of the link palette (connection-lines.element.css, which also holds the lines); and the zoom buttons.
+ */
+:host {
+  --path: var(--nav-sel-fg);
+  display: block;
+  min-width: 0;
+  height: 100%;
+}
+.view {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.view:active {
+  cursor: grabbing;
+}
+.view:focus-visible {
+  outline: var(--focus-width, 2px) solid var(--focus-color, var(--c-home));
+  outline-offset: -2px;
+}
+.view > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.edge.hit {
+  stroke: var(--path);
+  stroke-width: 4;
+  stroke-dasharray: none;
+  opacity: 1;
+}
+.dim .edge:not(.hit) {
+  opacity: 0.28;
+}
+.node {
+  cursor: pointer;
+  --lc: var(--fg2);
+}
+.node.ethernet {
+  --lc: var(--l-eth);
+}
+.node.wifi {
+  --lc: var(--l-wifi);
+}
+.node.thread {
+  --lc: var(--l-thread);
+}
+.node.zigbee {
+  --lc: var(--l-zigbee);
+}
+.node.zwave {
+  --lc: var(--l-zwave);
+}
+.node.bluetooth {
+  --lc: var(--l-bt);
+}
+.node.cloud {
+  --lc: var(--l-cloud);
+}
+.node.network {
+  --lc: var(--l-net);
+}
+.node .box {
+  fill: var(--card);
+  stroke: color-mix(in srgb, var(--fg) 25%, transparent);
+  stroke-width: 1;
+}
+.node .gl {
+  color: var(--lc);
+}
+.node .t {
+  font: 700 12.5px var(--f-body);
+  fill: var(--glass-text, var(--fg));
+}
+.node .s {
+  font: 600 11px var(--f-body);
+  fill: var(--glass-text-2, var(--fg2));
+}
+.node.leaf .t {
+  font-size: 11.5px;
+}
+.node.leaf .s {
+  font-size: 10.5px;
+}
+.node.count .box {
+  stroke-dasharray: 5 3;
+}
+.node.home .box {
+  fill: var(--nav-sel-fg);
+  stroke: none;
+}
+.node.home .t {
+  fill: var(--card);
+  font-size: 14px;
+}
+.node.home .s {
+  fill: var(--card);
+  opacity: 0.9;
+}
+.node.home .gl {
+  color: var(--card);
+}
+.node.offline .box {
+  stroke: var(--crit);
+  stroke-width: 2.2;
+}
+.node.offline .s {
+  fill: var(--crit);
+  font-weight: 700;
+}
+.dim .node:not(.onpath):not(.match) {
+  opacity: 0.86;
+}
+.dim .node.faint {
+  opacity: 0.5;
+}
+.node.onpath .box,
+.node.match .box {
+  stroke: var(--path);
+  stroke-width: 2.6;
+}
+.node.sel .box {
+  stroke-width: 3;
+}
+.cross circle {
+  fill: var(--crit);
+}
+.cross path {
+  stroke: #fff;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+}
+.fold circle {
+  fill: var(--card);
+  stroke: color-mix(in srgb, var(--fg) 35%, transparent);
+  stroke-width: 1;
+}
+.fold path {
+  fill: none;
+  stroke: var(--glass-text, var(--fg));
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.cap {
+  font: 700 11px var(--f-body);
+  fill: var(--glass-text-2, var(--fg2));
+  letter-spacing: 0.2px;
+}
+.zoom {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 6px;
+}
+.zbtn {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--glass-text, var(--fg));
+  box-shadow: var(--shadow);
+  font: 700 18px/1 var(--f-body);
+  cursor: pointer;
+}
+.zbtn svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.zbtn:focus-visible {
+  outline: var(--focus-width, 2px) solid var(--focus-color, var(--c-home));
+  outline-offset: 2px;
+}

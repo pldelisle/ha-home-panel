@@ -47,6 +47,7 @@ import {networkBrief, networkModel, switchSheetModel} from '../../../../src/feat
 import {
   AP_SHEET,
   INTERNET_SHEET,
+  CONNECTIONS_SHEET,
   SWITCH_SHEET,
   TILE_SHEET,
   apKeyOf,
@@ -1033,12 +1034,13 @@ describe('the descriptor', () => {
       color: 'var(--m-teal)',
       phoneBar: false,
     });
-    expect(networkFeature.overSheets).toEqual([SWITCH_SHEET, AP_SHEET, TILE_SHEET, INTERNET_SHEET]);
-    expect([SWITCH_SHEET, AP_SHEET, TILE_SHEET, INTERNET_SHEET]).toEqual([
+    expect(networkFeature.overSheets).toEqual([SWITCH_SHEET, AP_SHEET, TILE_SHEET, INTERNET_SHEET, CONNECTIONS_SHEET]);
+    expect([SWITCH_SHEET, AP_SHEET, TILE_SHEET, INTERNET_SHEET, CONNECTIONS_SHEET]).toEqual([
       'network.switch',
       'network.ap',
       'network.tile',
       'network.internet',
+      'network.connections',
     ]);
     expect(networkFeature.detailSheet).toBeUndefined();
   });

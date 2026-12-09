@@ -464,6 +464,14 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'network.internet', 'hp-internet-detail hp-sheet .sheet');
     });
 
+    test('the Network connection map has no serious or critical finding', async ({house}) => {
+      tabletOnly(); // the phone's sheet is an outline of the same tree (spec 54, ticket 5)
+      await openTab(house, 'network');
+      await house.root().locator('#pane-network hp-network-map button.whole').click();
+      await expect(house.root().locator('hp-connection-map hp-connection-drawing g.node').first()).toBeVisible();
+      await scanDialog(house, 'network.connections', 'hp-connection-map hp-sheet .sheet');
+    });
+
     test('the Water heater sheet has no serious or critical finding', async ({house}) => {
       await openTab(house, 'energy');
       await house.root().locator('hp-energy-item[data-key="energy:load:wh"] hp-device-tile button.tap').click();
