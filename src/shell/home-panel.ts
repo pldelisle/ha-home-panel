@@ -171,7 +171,7 @@ import '../ui/device-tile.ts'; // defines <hp-device-tile>: no pane draws it unt
 import '../ui/pane-header.ts'; // defines <hp-pane-header>
 import './room-pane.ts'; // defines <hp-room-pane>
 import './room-page.ts'; // defines <hp-room-page>, the room view's page grid (spec 40, C12)
-import {parseView, roomColor, roomList, roomOrder, roomTab, visibleView, type Room} from './rooms.ts';
+import {parseView, roomColor, roomIcon, roomList, roomOrder, roomTab, visibleView, type Room} from './rooms.ts';
 import {SheetMediator} from './sheet-host.ts';
 import {HOUSE_SETTINGS_SHEET, LIBRARY_SHEET, WELCOME_SHEET} from './sheets.ts';
 import {ensureFonts} from '../ui/fonts.ts';
@@ -833,8 +833,23 @@ export class HomePanel extends LitElement {
 
   /** Whether the tablet's dock ends with More, the page of every section and the rooms (ADR 0074): the docked tablet, once the house has a room. The phone's bar always has it. */
   private get tabletMore(): boolean {
-    return this.roomCards && this.rooms.length > 0;
+    return this.roomCards && this.rooms.length > 0 && !this.sidebar;
   }
+
+  /** Whether the dock is the tablet's sidebar (ADR 0077): either side layout, drawn full height with its headings and the rooms, so it needs no More. */
+  private get sidebar(): boolean {
+    return this.sideDock && this.docked && !this.compact;
+  }
+
+  /** The sidebar shows the names (`side-labels`) or the icons alone (`side`). */
+  private get sidebarNames(): boolean {
+    return this.appearance.value.dock === 'side-labels';
+  }
+
+  // the sidebar's button that shows or hides the names: the Navigation setting between its two side places, kept per screen as the popup keeps it
+  private readonly onSidebarNames = (): void => {
+    this.settings.set('dock', this.sidebarNames ? 'side' : 'side-labels');
+  };
 
   /** The section shown, or null while a room view, a custom page or the More page is. */
   private get section(): FeatureKey | null {
@@ -2940,7 +2955,12 @@ export class HomePanel extends LitElement {
       {disabled: !this.tabOn('more'), checked: underMore},
     ]);
     const stopKey = stop === null ? null : ids[stop];
-    return html`<nav class="rail" id="rail">
+    // the tablet's sidebar (ADR 0077): a button that shows or hides the names, then a small heading over the sections and one over the rooms
+    const sidebar = this.sidebar;
+    const names = sidebar && this.sidebarNames;
+    return html`<nav class="rail" id="rail" ?data-sidebar=${sidebar}>
+      ${sidebar ? this.renderSidebarTop(names) : nothing}
+      ${sidebar ? this.renderSidebarHead('sections', t('nav.sections'), names) : nothing}
       <div
         class="rtabs"
         role="tablist"
@@ -3037,10 +3057,61 @@ export class HomePanel extends LitElement {
           ${ico('more', 24)}<span>${t('nav.more')}</span>
         </button>
       </div>
+      ${sidebar && this.rooms.length > 0 ? this.renderSidebarRooms(names) : nothing}
       <span id="dockquick" hidden>${t('dock.holdHint')}</span>
       <span id="dockhint" hidden>${t('arrange.dock.hint')}</span>
       <span id="dockhintpage" hidden>${t('pages.dock.hint')}</span>
     </nav>`;
+  }
+
+  // The sidebar's top row: the button that shows or hides the names, as the sidebar button of a Mac app's toolbar. It says what it does and whether the names show (`aria-pressed`).
+  private renderSidebarTop(names: boolean): TemplateResult {
+    const {t} = this.store;
+    const label = t(names ? 'nav.hideNames' : 'nav.showNames');
+    return html`<div class="sbtop">
+      <button
+        type="button"
+        class="sbnames"
+        id="sbnames"
+        aria-pressed=${names}
+        aria-label=${t('nav.names')}
+        title=${label}
+        @click=${this.onSidebarNames}
+      >
+        ${ico('sidebar', 20)}
+      </button>
+    </div>`;
+  }
+
+  // A small heading of the sidebar (Sections, Rooms), as Apple Home's Categories and Rooms. Without the names it is a hairline between the groups. It does not fold.
+  private renderSidebarHead(which: 'sections' | 'rooms', title: string, names: boolean): TemplateResult {
+    if (!names) return html`<div class="sbhead sbline" aria-hidden="true"></div>`;
+    return html`<h2 class="sbhead" id="sbhead-${which}">${title}</h2>`;
+  }
+
+  // The sidebar's rooms (ADR 0077), under their heading: a row each, its icon and its name, in the order the room cards have. A tap opens the room view; the open one is the current page.
+  private renderSidebarRooms(names: boolean): TemplateResult {
+    const {t} = this.store;
+    return html`${this.renderSidebarHead('rooms', t('nav.rooms'), names)}
+      <div class="sbrooms" id="sbrooms" role="group" aria-label=${t('nav.rooms')}>
+        ${repeat(
+          this.rooms,
+          room => room.areaId,
+          room => {
+            const open = this.room === room.areaId;
+            return html`<button
+              type="button"
+              class="rtab sbroom"
+              data-room=${room.areaId}
+              aria-current=${ifDefined(open ? 'page' : undefined)}
+              title=${room.name}
+              @click=${() => this.setTab(roomTab(room.areaId))}
+            >
+              ${ico(roomIcon(room.name), 24)}<span>${room.name}</span>
+            </button>`;
+          },
+        )}
+      </div>`;
   }
 
   // Whether a tab is on screen: the house shows it (and has answered) and the dock does not hide it, and on the phone the bar holds it; More is the phone's, and the docked tablet's once the house has a room.
