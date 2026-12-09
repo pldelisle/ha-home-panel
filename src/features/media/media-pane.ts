@@ -77,7 +77,7 @@ export class MediaPane extends LitElement {
     // a sheet exists only while it is open, so a closed one holds no player and no remote
     return html`<hp-sheet
         .open=${open}
-        .icon=${remote ? 'tv' : 'spk'}
+        .icon=${remote ? 'tv' : (player?.speaker.icon ?? 'spk')}
         .color=${'var(--c-home)'}
         .heading=${remote ? remote.tv.name : (player?.room ?? '')}
         .closeLabel=${t('media.close')}

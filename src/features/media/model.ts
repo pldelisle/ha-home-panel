@@ -9,7 +9,7 @@ import type {Names} from '../../core/i18n/names.ts';
 import type {Overlay} from '../../ui/overlay-store.ts';
 import {K} from './commands.ts';
 import type {MediaInputs, SpeakerInputs} from './inputs.ts';
-import {withoutWords} from '../../providers/media-players.ts';
+import {withoutWords, type SpeakerDevice} from '../../providers/media-players.ts';
 import type {TvInputs} from '../../providers/tv-source.ts';
 
 type Translate = Messages['t'];
@@ -75,8 +75,18 @@ export interface VolumeView {
   level: number;
 }
 
+/** A speaker's icon: the generic speaker's, or the one of the Apple player it is (ADR 0078). */
+export type SpeakerIcon = 'spk' | Exclude<SpeakerDevice, 'speaker'>;
+
+/** The icon of a speaker of this device: its own for a HomePod mini, a HomePod or an Apple TV, else the speaker's. */
+export const speakerIcon = (device: SpeakerDevice): SpeakerIcon => (device === 'speaker' ? 'spk' : device);
+
 export interface SpeakerView {
   id: string;
+  /** What the device is, by the registry: a HomePod mini, a HomePod, an Apple TV or a speaker. */
+  device: SpeakerDevice;
+  /** Its icon where no cover shows: the device's own. */
+  icon: SpeakerIcon;
   /** Its area's name, else its own name. */
   room: string;
   name: string;
@@ -120,8 +130,10 @@ export interface MediaTileView {
   /** `tv`, or the speaker's id. */
   key: string;
   kind: 'tv' | 'speaker';
+  /** What a speaker's device is (its drawing and its kind word); null for the television. */
+  device: SpeakerDevice | null;
   /** The tile's icon, and the badge of the sheet it opens. */
-  icon: 'tv' | 'spk';
+  icon: 'tv' | SpeakerIcon;
   title: string;
   /** The title of the sheet the tile opens. */
   sheetTitle: string;
@@ -214,6 +226,8 @@ export function speakerView(speaker: SpeakerInputs, {t, overlay, names}: MediaMo
   });
   return {
     id: speaker.id,
+    device: speaker.device,
+    icon: speakerIcon(speaker.device),
     room,
     name: speaker.name,
     playing,
@@ -309,6 +323,7 @@ function tvTile(tv: TvView, t: Translate): MediaTileView {
   return {
     key: 'tv',
     kind: 'tv',
+    device: null,
     icon: 'tv',
     title: tv.name,
     sheetTitle: tv.name,
@@ -335,12 +350,14 @@ function speakerTile(speaker: SpeakerView, t: Translate): MediaTileView {
   return {
     key: speaker.id,
     kind: 'speaker',
-    icon: 'spk',
+    device: speaker.device,
+    icon: speaker.icon,
     title: speaker.room,
     sheetTitle: t('media.speakers'),
     description: t('media.opensControls'),
     subLine: speaker.loaded ? `${speaker.title}${speaker.artist ? ` · ${speaker.artist}` : ''}` : speaker.subLine,
-    kindLabel: t('ui.tile.kind.speaker'),
+    // "HomePod mini", "HomePod", "Apple TV" or "Speaker"
+    kindLabel: t(`ui.tile.kind.${speaker.device}`),
     state: speaker.stateLabel,
     detail: speaker.loaded ? `${speaker.title}${speaker.artist ? ` · ${speaker.artist}` : ''}` : '',
     track: speaker.loaded,
