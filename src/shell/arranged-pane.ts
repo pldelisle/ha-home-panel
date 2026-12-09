@@ -692,6 +692,7 @@ export abstract class ArrangedPane extends LitElement {
     if (!grid || !env) return;
     // the names of the units are asked only while the page is edited, which is when they are given
     const units = this.editing ? this.layoutOf(env, this.layoutClass).units : [];
+    const released: HTMLElement[] = [];
     for (const unit of grid.children) {
       if (!(unit instanceof HTMLElement)) continue;
       const key = this.unitKey(unit);
@@ -709,6 +710,7 @@ export abstract class ArrangedPane extends LitElement {
         unit.removeAttribute('aria-label');
         unit.removeAttribute('aria-describedby');
         unit.removeAttribute('data-lifted');
+        released.push(unit);
       }
       for (const part of [...unit.children, ...(unit.shadowRoot?.children ?? [])]) {
         if (on) {
@@ -719,6 +721,7 @@ export abstract class ArrangedPane extends LitElement {
         } else if (this.inerted.delete(part)) part.removeAttribute('inert');
       }
     }
+    stopWobble(released, grid);
   }
 
   /** The selector of this pane's grid. */
@@ -754,4 +757,18 @@ export abstract class ArrangedPane extends LitElement {
       this.dispatchEvent(new SystemDataEvent(value));
     }
   }
+}
+
+/**
+ * The items let go of edit mode stop wobbling. WebKit (Safari, the Home Assistant app on an iPhone or an iPad) keeps an item's wobble running once the grid's `data-arranging` is gone, although its computed
+ * `animation-name` is `none` already: the tiles went on jiggling after Done. Only a change of the `animation` shorthand that is resolved drops it there, so each item is given `animation: none` for one style
+ * pass and the rules have it back after (Chromium had stopped it already, and nothing changes there). The next entry into edit mode starts the wobble over, as it should.
+ */
+function stopWobble(units: readonly HTMLElement[], grid: Element): void {
+  const kicked = units.filter(unit => unit.style.getPropertyValue('animation') === '');
+  if (kicked.length === 0) return;
+  for (const unit of kicked) unit.style.setProperty('animation', 'none');
+  // one style and layout pass for all of them, then the inline value goes again
+  void (grid as HTMLElement).offsetWidth;
+  for (const unit of kicked) unit.style.removeProperty('animation');
 }
