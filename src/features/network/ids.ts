@@ -1,4 +1,4 @@
-// networkIds, wifiIds, equipmentIds, mapIds, switchIds, deviceIds, healthTileIds, internetIds, dnsIds: the entity ids the Network page reads, so the store tells it only when one changes.
+// networkIds, wifiIds, equipmentIds, mapIds, switchIds, apIds, tileIds, deviceIds, healthTileIds, internetIds, dnsIds: the entity ids the Network page reads, so the store tells it only when one changes.
 // Pattern: the union of what the rules read, with no id twice, after the store's per-element subscription (ADR 0012); it takes the store's public members and walks the registries only, never the states: the store ticks on every
 // state change and the list must stay cheap.
 // Must not: read a state's value or the clock, import a feature or the shell, or name an entity id (the house does).
@@ -129,3 +129,30 @@ export function deviceIds({hass, config}: Pick<PanelStore, 'hass' | 'config'>): 
   const ids = healthIds(config);
   return [...new Set([...own, ...config.network.watch, ...COUNT_KEYS.map(key => ids[key])])];
 }
+
+/** The translation keys of the entities an access point's sheet reads: its state, the devices on it, its CPU and its memory. */
+const AP_SHEET_KEYS: ReadonlySet<string> = new Set([
+  'device_state',
+  'device_clients',
+  'device_cpu_utilization',
+  'device_memory_utilization',
+]);
+
+/**
+ * The ids the access point's sheet reads: each device's state, devices, CPU and memory, the enabled sensors of the integration that have no translation key (a device's uptime, which the provider finds by its class once the states are read), its firmware
+ * entities, and the bridge's airtime and retries (which need no registry). So one reading's change redraws the open sheet and nothing else. This reads the registries only, never a state.
+ */
+export function apIds({hass, config}: Pick<PanelStore, 'hass' | 'config'>): string[] {
+  if (!hass) return [];
+  const registries = registriesOf(hass);
+  const ids = healthIds(config);
+  const own = unifiIds(registries).filter(id => {
+    const key = registries.entities?.[id]?.translation_key;
+    if (id.startsWith('update.')) return true;
+    return key ? AP_SHEET_KEYS.has(key) : id.startsWith('sensor.');
+  });
+  return [...own, ...AP_KEYS.map(key => ids[key])];
+}
+
+/** The ids a Wi-Fi network's history sheet reads: the network's own device count, which the sheet names ("4 devices now") beside the chart. The chart's rows are the recorder's, through the cache, not an entity's states. */
+export const tileIds = (key: string | undefined): string[] => (key ? [key] : []);

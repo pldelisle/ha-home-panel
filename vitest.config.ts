@@ -27,6 +27,7 @@ export default defineConfig({
         'src/features/car/loader.ts', // a controller over the statistics cache, tested with a fake cache, store and host; the pane that mounts it is proven by the harness
         'src/features/car/map.ts', // the map's loader and mount over the frontend's helpers, tested with a fake page; the element that holds it is proven by the harness
         'src/features/network/map.ts', // the network map's layout and its sentence, pure functions over the equipment (spec 27); <hp-network-map> that draws them is proven by the harness
+        'src/features/network/{wifi-history,ap-sheet-model}.ts', // a Wi-Fi network's history (the series, the figures, the words and the chart's options) and an access point's sheet worded, pure functions (spec 27, Network 16); <hp-network-tile-history> and <hp-ap-sheet> that draw them are proven by the harness
         'src/features/network/internet-history.ts', // the Internet detail's sensors, series, options and sparkline, pure functions (spec 27, Network 15); the sheet and the card that draw them are proven by the harness
         'src/features/network/internet-loader.ts', // the Internet detail's loader over the statistics cache, tested with a fake cache; the sheet and the card that mount it are proven by the harness
         'src/features/security/{door-view,door-view-controller}.ts', // the door view's rule (pure) and its controller, tested with a fake store, host and timers (spec 32)

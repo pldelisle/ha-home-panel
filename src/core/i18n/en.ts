@@ -470,6 +470,33 @@ export const en = {
     '{n, plural, =0 {None with a weak signal} one {# with a weak signal} other {# with a weak signal}}',
   'network.devices.vpn': '{n, plural, =0 {No one on the VPN} one {# on the VPN} other {# on the VPN}}',
   'network.devices.dhcp': '{network} is running out of addresses ({share} used)',
+  // an access point's sheet (spec 27, Network 16): what it says about the access point and the words of its figures
+  'network.ap.devices': 'Devices',
+  'network.ap.airtimeRing': 'Airtime',
+  'network.ap.retries': 'Retries',
+  'network.ap.retriesValue': '{n} per 100 packets',
+  'network.ap.uptime': 'Uptime',
+  'network.ap.upFor':
+    '{unit, select, days {{n, plural, one {# day} other {# days}}} hours {{n, plural, one {# hour} other {# hours}}} other {{n, plural, one {# minute} other {# minutes}}}}',
+  'network.ap.model': 'Model',
+  'network.ap.firmware': 'Firmware',
+  'network.ap.firmware.current': 'Up to date',
+  'network.ap.firmware.waiting': 'Update available',
+  'network.ap.firmware.installing': 'Updating',
+  'network.ap.sub': '{state} · {devices}',
+  'network.ap.offline': 'This access point is not online, so its readings are left out.',
+  'network.ap.label': 'Access point {name}',
+  // a Wi-Fi network's history (Network 16): the count of its devices over a day, a week, a month and a year
+  'network.history.title': 'Devices on {name}, {range}',
+  'network.history.series': 'Devices',
+  'network.history.now': '{n, plural, one {# device now} other {# devices now}}',
+  'network.history.period': 'Over the period',
+  'network.history.low': 'Fewest devices',
+  'network.history.mean': 'Average',
+  'network.history.high': 'Most devices',
+  'network.history.loading': 'Loading history…',
+  'network.history.failed': 'History is not available right now.',
+  'network.history.label': 'History of {name}',
   // the 24-hour strip's sentence under each health tile (spec 27, Network 14): the worst stretch the area was unwell, and how many others there were
   'network.strip.problem':
     '{area}: down {span} at {time}{n, plural, =0 {} one {, and once more} other {, and # more times}}',
