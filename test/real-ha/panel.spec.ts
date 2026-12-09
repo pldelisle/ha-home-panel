@@ -2,7 +2,8 @@
 // Home, switches a light that Home Assistant then reports switched, round-trips the frontend's system data and says the version that was built.
 // It asserts little on purpose: everything else is tested through the fake `hass` of test/e2e/ and the pure functions (ADR 0005). It records
 // no baseline. The house is test/real-ha/house/configuration.yaml, made up; scripts/real-ha.mjs seeds it and writes .real-ha/state.json.
-// Must not: name a real person, address or device, or write anything to Home Assistant but the light and the one system-data key below.
+// Must not: name a real person, address or device, or write anything to Home Assistant but the light, the one system-data key below and the `welcomed`
+// the panel's own welcome sheet writes when it is closed.
 import {readFileSync} from 'node:fs';
 import {test as base, expect, type Locator, type Page} from '@playwright/test';
 
@@ -26,6 +27,8 @@ const LIGHT = 'light.kitchen_light';
 const ROOM = 'Kitchen';
 // a key no panel reads, so the round trip changes nothing the panel draws
 const NIGHTLY_KEY = 'home_panel_nightly';
+// the panel's own system-data key (src/core/system-data.ts), read to know whether the house was welcomed
+const PANEL_KEY = 'home_panel';
 
 // read once, when the file loads: without a seeded Home Assistant there is nothing to run against
 const ha = seeded();
@@ -59,10 +62,34 @@ const test = base.extend<{panel: Locator}>({
     // the panel's element, under Home Assistant's own shadow roots (Playwright's CSS reaches through open ones)
     const panel = page.locator('home-panel');
     await expect(panel.locator('#pane-home')).toBeVisible({timeout: 60_000});
+    await welcome(page, panel);
     await use(panel);
     expect(errors, 'no error was thrown in the panel').toEqual([]);
   },
 });
+
+/**
+ * A fresh house is welcomed once (spec 42, Install 14): the first admin to open it is shown the welcome sheet, which covers the page until Done
+ * is pressed, as a person would. The seeded house has no `welcomed` in its system data on its first run (a later local run against the same
+ * Home Assistant finds it), so the sheet is waited for only then, and closed the way a person closes it.
+ */
+async function welcome(page: Page, panel: Locator): Promise<void> {
+  const welcomed = await page.evaluate(async key => {
+    const hass = (
+      document.querySelector('home-assistant') as unknown as {
+        hass: {callWS: <T>(message: object) => Promise<T>};
+      }
+    ).hass;
+    const data = await hass.callWS<{value: {welcomed?: string} | null}>({type: 'frontend/get_system_data', key});
+    return data.value?.welcomed !== undefined;
+  }, PANEL_KEY);
+  if (welcomed) return;
+  const sheet = panel.locator('hp-welcome-sheet');
+  // it opens at the first quiet moment after the panel has read its data
+  await expect(sheet.getByRole('dialog')).toBeVisible({timeout: 30_000});
+  await sheet.getByRole('button', {name: 'Done'}).click();
+  await expect(sheet.getByRole('dialog')).toBeHidden();
+}
 
 /** What Home Assistant's REST API says of an entity now. */
 async function stateOf(page: Page, entityId: string): Promise<string> {
@@ -114,7 +141,7 @@ test("a write of the frontend's system data reads back the same", async ({page, 
 test("Settings says the panel's version, the one that was built", async ({panel}) => {
   await panel.locator('#gear').click();
   await expect(panel.locator('#setpop')).toBeVisible();
-  await expect(panel.locator('hp-settings-popup .ccv')).toHaveText(
+  await expect(panel.locator('hp-settings-popup .ccfoot .ccv')).toHaveText(
     new RegExp(`^Home panel v${pkg.version.replaceAll('.', '\\.')}\\b`),
   );
 });
