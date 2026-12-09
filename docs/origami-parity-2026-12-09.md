@@ -8,27 +8,27 @@ Is the panel at feature parity with [Origami](https://github.com/hazymorning/ori
 
 ## Part by part
 
-| Origami part | In the panel | Status |
-| --- | --- | --- |
-| Greeting with the next event and notifications | Greeting, idle clock, morning brief, Live Activity pill, header Status checks | Have |
-| Animated weather, next days on a tap | Weather hero, animated wallpapers, forecast, radar, sun and moon sheets | Have (more) |
-| Favourites that appear while needed | Smart stack and Live Activity pill | Have |
-| Room cards with a playing note or TV glyph | Room cards, spec 52 | Have |
-| Climate table of every room | Climate room list with live marks, spec 48 | Have |
-| Navigation bar with now playing | Dock with hold menus (spec 50), now playing | Have |
-| Menu that hides Home Assistant's header | The panel is its own page with its own header | Have |
-| Room pop-up: speaker, TV, lamps, scenes, temperature graph, thermostat, plugs | Room views with headings (ADR 0075), sheets with history | Have |
-| Climate pop-up: how the home feels, open windows while heating, last day | Climate at a glance, spec 48 | Have |
-| Lights pop-up with one key for the time of day | One lights key, spec 51 | Have |
-| Music pop-up: one player for every speaker, groups, group volume, sources | Speaker player, spec 53 | Have |
-| TV remote | TV remote sheet, spec 53 | Have |
-| Fan pop-up: speed, presets, oscillation, direction | Fan sheet | Have, **without the off timer** |
-| Favourites list: timers, calendar, shopping list, people home | Timer, calendar, to-do and people tiles | Have |
-| Server pop-up: repairs, updates, backups | Home Assistant health in Status checks, spec 49 | Have |
-| Server pop-up: processor, memory and disk graph | None | Left out on purpose (about the machine, not the house) |
-| Vacuum pop-up: start, pause, dock, suction, battery | Vacuum sheet | Have |
-| Vacuum pop-up: clean one room, the room it is in, map, parts to replace, bin | None (spec 31 put maps and rooms out of scope) | **Gap** |
-| Install from the Home Assistant Marketplace (HACS) | Epic #725, last step #744 open | **Gap (in progress)** |
+| Origami part                                                                  | In the panel                                                                  | Status                                                 |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Greeting with the next event and notifications                                | Greeting, idle clock, morning brief, Live Activity pill, header Status checks | Have                                                   |
+| Animated weather, next days on a tap                                          | Weather hero, animated wallpapers, forecast, radar, sun and moon sheets       | Have (more)                                            |
+| Favourites that appear while needed                                           | Smart stack and Live Activity pill                                            | Have                                                   |
+| Room cards with a playing note or TV glyph                                    | Room cards, spec 52                                                           | Have                                                   |
+| Climate table of every room                                                   | Climate room list with live marks, spec 48                                    | Have                                                   |
+| Navigation bar with now playing                                               | Dock with hold menus (spec 50), now playing                                   | Have                                                   |
+| Menu that hides Home Assistant's header                                       | The panel is its own page with its own header                                 | Have                                                   |
+| Room pop-up: speaker, TV, lamps, scenes, temperature graph, thermostat, plugs | Room views with headings (ADR 0075), sheets with history                      | Have                                                   |
+| Climate pop-up: how the home feels, open windows while heating, last day      | Climate at a glance, spec 48                                                  | Have                                                   |
+| Lights pop-up with one key for the time of day                                | One lights key, spec 51                                                       | Have                                                   |
+| Music pop-up: one player for every speaker, groups, group volume, sources     | Speaker player, spec 53                                                       | Have                                                   |
+| TV remote                                                                     | TV remote sheet, spec 53                                                      | Have                                                   |
+| Fan pop-up: speed, presets, oscillation, direction                            | Fan sheet                                                                     | Have, **without the off timer**                        |
+| Favourites list: timers, calendar, shopping list, people home                 | Timer, calendar, to-do and people tiles                                       | Have                                                   |
+| Server pop-up: repairs, updates, backups                                      | Home Assistant health in Status checks, spec 49                               | Have                                                   |
+| Server pop-up: processor, memory and disk graph                               | None                                                                          | Left out on purpose (about the machine, not the house) |
+| Vacuum pop-up: start, pause, dock, suction, battery                           | Vacuum sheet                                                                  | Have                                                   |
+| Vacuum pop-up: clean one room, the room it is in, map, parts to replace, bin  | None (spec 31 put maps and rooms out of scope)                                | **Gap**                                                |
+| Install from the Home Assistant Marketplace (HACS)                            | Epic #725, last step #744 open                                                | **Gap (in progress)**                                  |
 
 ## What the panel does not have yet, best first
 
