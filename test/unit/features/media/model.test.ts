@@ -55,6 +55,7 @@ const speaker = (over: Partial<SpeakerInputs> = {}): SpeakerInputs => ({
   id: 'media_player.kitchen',
   areaId: 'living_room',
   name: 'HomePod mini',
+  device: 'speaker',
   state: 'playing',
   available: true,
   features: PLAY | PAUSE | VOLUME_SET,
@@ -109,6 +110,8 @@ describe('the full test house, in English', () => {
     expect(vm.speakers).toEqual([
       {
         id: 'media_player.living_room_speaker',
+        device: 'speaker',
+        icon: 'spk',
         room: 'Living room',
         name: 'speaker',
         playing: true,
@@ -139,6 +142,7 @@ describe('the full test house, in English', () => {
       {
         key: 'tv',
         kind: 'tv',
+        device: null,
         icon: 'tv',
         title: 'Samsung TV',
         sheetTitle: 'Samsung TV',
@@ -161,6 +165,7 @@ describe('the full test house, in English', () => {
       {
         key: 'media_player.living_room_speaker',
         kind: 'speaker',
+        device: 'speaker',
         icon: 'spk',
         title: 'Living room',
         sheetTitle: 'Speakers',

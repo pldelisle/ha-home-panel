@@ -5,7 +5,15 @@
 import type {Overlay} from '../../ui/overlay-store.ts';
 import {K} from './commands.ts';
 import type {MediaInputs, SpeakerInputs} from './inputs.ts';
-import {speakerView, tvView, type MediaModelDeps, type SpeakerView, type TvView} from './model.ts';
+import {
+  speakerIcon,
+  speakerView,
+  tvView,
+  type MediaModelDeps,
+  type SpeakerIcon,
+  type SpeakerView,
+  type TvView,
+} from './model.ts';
 import type {RemoteKey, TvInputs} from '../../providers/tv-source.ts';
 
 // Home Assistant's `MediaPlayerEntityFeature` bits the player and the remote read
@@ -41,7 +49,8 @@ export interface PlayerView {
   /** The sheet's heading: the speaker's room. */
   room: string;
   /** The other speakers, for the switch menu; empty when the house has one. */
-  others: PlayerPeer[];
+  /** The other speakers the switch menu offers, each with its device's icon. */
+  others: (PlayerPeer & {icon: SpeakerIcon})[];
   /** The chip beside the heading while it plays in a group ("Office", "Office + 1"), else null; `groupWith` names every room for a screen reader. */
   groupChip: string | null;
   groupWith: string;
@@ -133,7 +142,11 @@ export function playerView(inputs: MediaInputs, id: string, deps: MediaModelDeps
     room: view.room,
     others: inputs.speakers
       .filter(candidate => candidate.id !== speaker.id)
-      .map(candidate => ({id: candidate.id, room: names.name(candidate.areaId, candidate.name)})),
+      .map(candidate => ({
+        id: candidate.id,
+        room: names.name(candidate.areaId, candidate.name),
+        icon: speakerIcon(candidate.device),
+      })),
     groupChip: grouped ? t('media.player.groupChip', {first: otherRooms[0], more: otherRooms.length - 1}) : null,
     groupWith: grouped ? t('media.player.groupWith', {rooms: otherRooms.join(', ')}) : '',
     grouped,
