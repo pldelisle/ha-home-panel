@@ -91,7 +91,7 @@ The by-hand install and the [updater](#update-from-home-assistant) take the late
        sidebar_title: Home panel
        sidebar_icon: mdi:home-analytics
        url_path: home-panel
-       module_url: /local/home-panel/home-panel.js?v=3.8.0
+       module_url: /local/home-panel/home-panel.js?v=3.9.0
    ```
 
 4. Restart Home Assistant. The panel shows up in the sidebar.
