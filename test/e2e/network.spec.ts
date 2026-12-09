@@ -752,9 +752,11 @@ test.describe('the 24-hour strip in each health tile', () => {
     const widths = await stripOf(house, INTERNET)
       .locator('span')
       .evaluateAll(els => els.map(el => el.getBoundingClientRect().width));
-    // twelve minutes of a day is under one percent of the strip, but is seen
+    // twelve minutes of a day is under one percent of the strip, but is seen. Measured against the whole strip, not the first stretch:
+    // the dip is at 3:10 on the house's clock, so the stretch before it runs from a day ago to 3:10 and is short in the early hours
+    const strip = widths.reduce((a, b) => a + b, 0);
     expect(widths[1]).toBeGreaterThanOrEqual(1);
-    expect(widths[1]).toBeLessThan(widths[0] / 20);
+    expect(widths[1]).toBeLessThan(strip / 20);
   });
 
   test('is in the tile, under its words, and the tile keeps its place in the grid', async ({house}) => {
