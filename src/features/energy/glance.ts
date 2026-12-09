@@ -10,6 +10,7 @@ import {bareReading} from '../../ui/reading.ts';
 import {LIVE_KW} from './flow-layout.ts';
 import {waterCycles, type EnergyHistoryData} from './history.ts';
 import {readEnergy} from './inputs.ts';
+import {registriesOf} from '../../core/registry.ts';
 import {DETAIL_SHEET, WATER_SHEET} from './sheets.ts';
 
 /** What the tiles read of the Energy history, when it is loaded; `now` cuts the water heater's last 24 hours. */
@@ -21,7 +22,7 @@ export interface GlanceDeps {
 /** The Energy tile: always there, "No reading" in the line's style while the grid reads nothing. Null only before the first states. */
 export function glance({hass, config, names, t, fmt}: GlanceStore, {history}: GlanceDeps): GlanceView | null {
   if (!hass) return null;
-  const {power: now, hilo} = readEnergy(hass.states, config, names);
+  const {power: now, hilo} = readEnergy(hass.states, config, names, registriesOf(hass));
   const kw = now.grid;
   const rate = t(`energy.rate.${hilo.tier}` as MessageKey);
   return {
@@ -47,9 +48,11 @@ export function waterGlance(
   {evenAbsent = false}: {evenAbsent?: boolean} = {},
 ): GlanceView | null {
   if (!hass) return null;
-  const {water} = readEnergy(hass.states, config, names);
+  const {water} = readEnergy(hass.states, config, names, registriesOf(hass));
   if (!water.present && !evenAbsent) return null;
-  const state = t((water.power ?? 0) > LIVE_KW ? 'energy.heating' : 'energy.idle');
+  // a water heater switched off says so, whatever its power sensor still reads
+  const off = water.switch !== null && !water.switch.on;
+  const state = t(off ? 'energy.water.off' : (water.power ?? 0) > LIVE_KW ? 'energy.heating' : 'energy.idle');
   return {
     key: 'water',
     icon: 'drop',
@@ -69,7 +72,7 @@ export function waterGlance(
  */
 export function moreWord({hass, config, names, t, fmt}: GlanceStore): string | null {
   if (!hass) return null;
-  const kw = readEnergy(hass.states, config, names).power.grid;
+  const kw = readEnergy(hass.states, config, names, registriesOf(hass)).power.grid;
   if (kw == null) return null;
   return t('energy.more.now', {power: power(fmt, kw * 1000)});
 }

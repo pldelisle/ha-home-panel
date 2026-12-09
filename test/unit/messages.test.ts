@@ -83,12 +83,15 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'media.volumeUpShort',
   'media.volume',
   'media.pause',
+  // the group chip is only its placeholders, and Navigation is the same word in Québec French (spec 53)
+  'media.player.groupChip',
+  'media.remote.navigation',
   // a number and a word that read the same in both: the port's and the SFP port's name, how many, and the screen reader's "Port 3, 1 Gb/s"
   'network.port',
   'network.sfp',
   'network.ports.count',
   'network.port.aria',
-  // the same word in both languages: the areas Internet and DNS, the line's join (a line, a middle dot and how long it has stood) and the Internet card's name and join (the speed test's result, a middle dot and when)
+  // the same word in both languages: the areas Internet and DNS, the line's join (a line, a middle dot and how long it has stood) and the Internet card's name and join (the speed test's result, a middle dot and when), and the Internet detail's chart title (a reading, a comma and its range)
   'network.health.internet',
   'network.health.dns',
   'network.health.aged',
@@ -97,6 +100,7 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'network.item.dns',
   // an access point's state and its devices, a middle dot between them
   'network.ap.sub',
+  'network.internet.chartTitle',
   'auto.short',
   'nav.sections',
   'settings.theme.auto',
@@ -148,7 +152,9 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'car.sessions.sessions',
   'car.sessions.date',
   'car.departure.line',
+  'car.departure.minute',
   // the same word in both languages: the areas Internet and DNS
+  'live.upkeep.updateLine',
   'live.check.health.internet',
   'live.check.health.dns',
   'automations.domain.script',
@@ -205,6 +211,7 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'devices.valve.position',
   'devices.timer.action.pause',
   'devices.alarm.code',
+  'houseSettings.section.upkeep',
   'houseSettings.group.hilo',
   'houseSettings.group.hydroQuebec',
   'houseSettings.rooms.item.climate.label',

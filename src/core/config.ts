@@ -17,6 +17,7 @@ import {
   optional,
   pattern,
   record,
+  size,
   string,
   Struct,
   unknown,
@@ -128,6 +129,17 @@ const doorCamera = block({
   seconds: optional(number()),
 });
 
+// the comfort ranges and the open time of Climate's bar (spec 48): the ends of the comfortable temperature and humidity (the house's unit; left out, the unit's default),
+// the minutes a door may stay open while the heat runs (1 to 60; left out, by the season), and the contacts never counted as an opening
+const comfort = block({
+  temperature_low: optional(number()),
+  temperature_high: optional(number()),
+  humidity_low: optional(number()),
+  humidity_high: optional(number()),
+  open_minutes: optional(number()),
+  ignore: optional(oneOrList(pattern(string(), /^binary_sensor\./))),
+});
+
 /** When the Morning brief's sleep window starts the evening before, without `morning_brief.sleep_from`: 22:00. */
 export const DEFAULT_SLEEP_FROM = 22;
 
@@ -139,6 +151,9 @@ export const DOOR_SECONDS = {min: 10, max: 120, default: 60} as const;
 
 /** A time of day as the config writes it, 8:00 or 20:00, with blanks around it allowed: a reminder's `at`, the Morning brief's `sleep_from`. */
 const TIME_OF_DAY = /^\s*\d{1,2}:\d{2}\s*$/;
+
+/** What the Lights key's Back on brings back (spec 51): the lights on when the house last went dark, or always the configured set. */
+export const BRING_BACKS = ['last', 'set'] as const;
 
 // `at` is a time of day, 8:00 or 20:00: the resolver has always read both, and read it trimmed
 const reminder = block({
@@ -209,6 +224,15 @@ export const panelConfig = block({
   scenes: optional(oneOrList(string())),
   modes: optional(oneOrList(string())),
   adaptive_lighting_areas: optional(dictionary(string())),
+  // the Lights key (spec 51, ADR 0072): which lights Back on brings back, how far back the memory looks, and a scene by time of day for rooms without Adaptive Lighting
+  lights_key: optional(
+    block({
+      bring_back: optional(enums(BRING_BACKS)),
+      lights: optional(oneOrList(pattern(string(), /^light\./))),
+      remember_hours: optional(size(number(), 1, 168)),
+      scenes: optional(oneOrList(block({at: pattern(string(), TIME_OF_DAY), scene: pattern(string(), /^scene\./)}))),
+    }),
+  ),
   split_light_areas: optional(oneOrList(string())),
   light_links: optional(oneOrList(lightLink)),
   idle_stack: optional(
@@ -231,6 +255,8 @@ export const panelConfig = block({
   ask: optional(ask),
   // the door view (spec 32): a door sensor paired with the camera the Home card plays when it opens; one pairing or a list
   door_cameras: optional(oneOrList(doorCamera)),
+  // the comfort ranges and the open time (spec 48): Climate's headline and its opening pill
+  comfort: optional(comfort),
   // the device tiles (spec 31): entity ids or globs (`switch.*_led`) left out, and entity ids shown that the default rule leaves out
   devices: optional(
     block({
@@ -257,6 +283,15 @@ export const panelConfig = block({
       figures: optional(oneOrList(ownFigure)),
       // the summary written by AI (Review 17): its AI Task entity, else the Ask sheet's, and words of the household's own added to what it is told
       summary: optional(block({entity: optional(pattern(string(), /^ai_task\./)), instructions: optional(string())})),
+    }),
+  ),
+  // Home Assistant's own health in the Status checks and the smart stack (spec 49): `enabled: false` leaves it out; a backup older than `backup_overdue_days` (1 to 60, 7 by default) is overdue;
+  // `update_platforms` are the integrations whose updates are Home Assistant's own software (`hassio`, `marketplace` and `hacs` by default): a device's firmware never counts
+  upkeep: optional(
+    block({
+      enabled: optional(boolean()),
+      backup_overdue_days: optional(number()),
+      update_platforms: optional(oneOrList(string())),
     }),
   ),
   // the Network tab (spec 27): the devices the house depends on, each an entity id (a UniFi tracker, or a binary sensor of the household's own), listed on the Devices card with whether it is online
@@ -323,12 +358,23 @@ export interface ResolvedConfig {
   lightLinks: LightLink[];
   splitLightAreas: string[];
   alAreas: Record<string, string>;
+  /** The Lights key (spec 51): what Back on brings back, how far back the memory looks, and the time-of-day scenes for rooms without Adaptive Lighting. */
+  lightsKey: {bringBack: 'last' | 'set'; lights: string[]; rememberMs: number; scenes: {at: number; scene: string}[]};
   /** null when there is no house picture. Both are set when it is not null (one falls back to the other). */
   house: {day: string | null; night: string | null} | null;
   /** Whether the house picture is also the wallpaper (`house`, the default) or the config turned that off (`none`); the picture stays on the Home card either way. */
   wallpaper: 'house' | 'none';
   /** The anomaly notes (spec 37): on unless `anomaly_notes: false`. */
   anomalyNotes: boolean;
+  /** Climate at a glance (spec 48): the comfort ranges' ends as written (null: the unit's default), the open time in minutes (null: by the season) and the contacts never counted as an opening. */
+  comfort: {
+    temperatureLow: number | null;
+    temperatureHigh: number | null;
+    humidityLow: number | null;
+    humidityHigh: number | null;
+    openMinutes: number | null;
+    ignore: string[];
+  };
   car: {name: string | null; color: string | null; battery_kwh: number | null};
   /** The `names:` block as written, or an empty record; the store's name resolver reads it. */
   names: Record<string, Record<string, string>>;
@@ -377,6 +423,8 @@ export interface ResolvedConfig {
   pins: PinSpec[];
   /** The Network tab's settings (spec 27): the watched devices' entity ids in the config's order, each once; empty without the block. */
   network: {watch: string[]};
+  /** Home Assistant's own health (spec 49): on by default, the days a backup may go without a success (7), and the integrations whose updates count (`UPKEEP_PLATFORMS`). */
+  upkeep: {enabled: boolean; backupOverdueDays: number; updatePlatforms: string[]};
 }
 /** One of the household's own figures (`review.figures`). */
 export interface OwnFigureSpec {
@@ -513,7 +561,9 @@ function problemOf(failure: Failure): ProblemAt {
             ? YEAR_STARTS.join(', ')
             : /^review\.figures(\[\d+\])?\.how$/.test(pathOf(at))
               ? FIGURE_HOWS.join(', ')
-              : ROOM_ICONS.join(', '),
+              : pathOf(at) === 'lights_key.bring_back'
+                ? BRING_BACKS.join(', ')
+                : ROOM_ICONS.join(', '),
     });
   if (failure.type === 'enums') return problemAt(at, 'config.wrongType', {expected: 'text', got: kindOf(value)});
   if (failure.type === 'pair') return problemAt(at, 'config.notAPair');
@@ -535,11 +585,18 @@ function findProblems(raw: Record<string, unknown>): ProblemAt[] {
         }),
       );
   });
-  problems.push(...doorCameraProblems(raw.door_cameras));
+  problems.push(...doorCameraProblems(raw.door_cameras), ...comfortProblems(raw.comfort));
   // a sleep window's start the pattern lets through that is no time of day (25:00, 7:60)
   const sleepFrom = isRecord(raw.morning_brief) ? raw.morning_brief.sleep_from : undefined;
   if (typeof sleepFrom === 'string' && TIME_OF_DAY.test(sleepFrom) && decimalHour(sleepFrom) === null)
     problems.push(problemAt(['morning_brief', 'sleep_from'], 'config.notATime', {got: sleepFrom}));
+  // a time-of-day scene whose `at` the pattern lets through that is no time of day
+  const keyScenes = isRecord(raw.lights_key) ? asList(raw.lights_key.scenes) : [];
+  keyScenes.forEach((entry, i) => {
+    const at = isRecord(entry) ? entry.at : undefined;
+    if (typeof at === 'string' && TIME_OF_DAY.test(at) && decimalHour(at) === null)
+      problems.push(problemAt(['lights_key', 'scenes', i, 'at'], 'config.notATime', {got: at}));
+  });
   // the entity keys are a list of names, not a schema: both spellings are accepted, nothing else
   if (isRecord(raw.entities))
     for (const key of Object.keys(raw.entities))
@@ -566,6 +623,46 @@ function doorCameraProblems(written: unknown): ProblemAt[] {
     if (seen.has(door)) problems.push(problemAt(at(i, 'door'), 'config.doorCameraDuplicate', {got: door}));
     seen.add(door);
   });
+  return problems;
+}
+
+/** The longest open time `comfort.open_minutes` may ask for, in minutes. */
+export const OPEN_MINUTES = {min: 1, max: 60} as const;
+
+/**
+ * What the schema cannot say of the comfort block, each with the value in its message: a pair whose low is not under its high (the high is dropped, and the pair
+ * is the default pair), a humidity outside 0 to 100, and an open time outside 1 to 60 minutes.
+ */
+function comfortProblems(written: unknown): ProblemAt[] {
+  if (!isRecord(written)) return [];
+  const problems: ProblemAt[] = [];
+  const number = (key: string): number | null => (typeof written[key] === 'number' ? written[key] : null);
+  for (const [kind, limit] of [
+    ['temperature', null],
+    ['humidity', [0, 100]],
+  ] as const) {
+    const low = number(`${kind}_low`);
+    const high = number(`${kind}_high`);
+    for (const [key, value] of [
+      [`${kind}_low`, low],
+      [`${kind}_high`, high],
+    ] as const)
+      if (limit && value !== null && !(value >= limit[0] && value <= limit[1]))
+        problems.push(
+          problemAt(['comfort', key], 'config.comfortHumidity', {path: `comfort.${key}`, got: String(value)}),
+        );
+    if (low !== null && high !== null && !(low < high) && !(limit && (low < limit[0] || high > limit[1])))
+      problems.push(
+        problemAt(['comfort', `${kind}_high`], 'config.comfortPair', {
+          path: `comfort.${kind}_high`,
+          low: String(low),
+          high: String(high),
+        }),
+      );
+  }
+  const minutes = number('open_minutes');
+  if (minutes !== null && !(minutes >= OPEN_MINUTES.min && minutes <= OPEN_MINUTES.max))
+    problems.push(problemAt(['comfort', 'open_minutes'], 'config.comfortMinutes', {got: String(minutes)}));
   return problems;
 }
 
@@ -716,6 +813,13 @@ const DEFAULT_BATTERY_LOW = 20;
 const batteryLowOf = (percent: number | undefined): number =>
   percent !== undefined && percent >= 1 && percent <= 99 ? percent : DEFAULT_BATTERY_LOW;
 
+/** The days a backup may go without a success before it is overdue (spec 49), and the integrations whose updates are Home Assistant's own software. */
+export const UPKEEP_OVERDUE_DAYS = 7;
+export const UPKEEP_PLATFORMS = ['hassio', 'marketplace', 'hacs'] as const;
+/** The days an automatic backup may go unsuccessful: the config's `upkeep.backup_overdue_days` when it is a whole number from 1 to 60, else 7. */
+const backupOverdueDaysOf = (days: number | undefined): number =>
+  days !== undefined && Number.isInteger(days) && days >= 1 && days <= 60 ? days : UPKEEP_OVERDUE_DAYS;
+
 /** The station as the resolver keeps it: the identifier as text (a number is one YAML wrote unquoted), false for none, else null. */
 const climateStationOf = (station: string | number | false | undefined): string | false | null => {
   if (typeof station === 'number') return Number.isFinite(station) ? String(station) : null;
@@ -803,9 +907,28 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
     ),
     splitLightAreas: asList(cfg.split_light_areas), // HA areas whose light groups each get their own tile
     alAreas: {...cfg.adaptive_lighting_areas},
+    lightsKey: {
+      bringBack: cfg.lights_key?.bring_back ?? 'last',
+      lights: asList(cfg.lights_key?.lights),
+      rememberMs: (cfg.lights_key?.remember_hours ?? 24) * 3_600_000,
+      scenes: asList(cfg.lights_key?.scenes)
+        .flatMap(({at, scene}) => {
+          const hour = decimalHour(at);
+          return hour === null ? [] : [{at: Math.round(hour * 60), scene}];
+        })
+        .sort((a, b) => a.at - b.at),
+    },
     house: house && house.day ? house : null,
     wallpaper: cfg.wallpaper === 'none' ? 'none' : 'house',
     anomalyNotes: cfg.anomaly_notes !== false,
+    comfort: {
+      temperatureLow: cfg.comfort?.temperature_low ?? null,
+      temperatureHigh: cfg.comfort?.temperature_high ?? null,
+      humidityLow: cfg.comfort?.humidity_low ?? null,
+      humidityHigh: cfg.comfort?.humidity_high ?? null,
+      openMinutes: cfg.comfort?.open_minutes ?? null,
+      ignore: [...new Set(asList(cfg.comfort?.ignore))],
+    },
     // a name (or an id) to one name per language; the name resolver in the core reads it
     names: cfg.names ?? {},
     climateStation: climateStationOf(cfg.climate_station),
@@ -813,6 +936,11 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
       hide: asList(cfg.devices?.hide),
       show: asList(cfg.devices?.show),
       batteryLow: batteryLowOf(cfg.devices?.battery_low),
+    },
+    upkeep: {
+      enabled: cfg.upkeep?.enabled !== false,
+      backupOverdueDays: backupOverdueDaysOf(cfg.upkeep?.backup_overdue_days),
+      updatePlatforms: cfg.upkeep?.update_platforms ? asList(cfg.upkeep.update_platforms) : [...UPKEEP_PLATFORMS],
     },
     review: {
       openMeteo: cfg.review?.open_meteo !== false,

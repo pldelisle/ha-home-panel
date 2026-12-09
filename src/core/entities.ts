@@ -47,6 +47,8 @@ export const DEFAULT_ENTITIES = {
   whP: null,
   whT: null,
   whE: null,
+  // the switch that turns the water heater on and off; unset = the one switch on its power sensor's device (providers/water-heater-switch.ts)
+  whS: null,
   evP: null,
   wbStatus: null,
   wbAmps: null,
@@ -158,6 +160,7 @@ export const ENTITY_ALIAS: Record<string, EntityKey> = {
   water_heater_power: 'whP',
   water_heater_temperature: 'whT',
   water_heater_energy: 'whE',
+  water_heater_switch: 'whS',
   ev_charger_power: 'evP',
   ev_charger_status: 'wbStatus',
   ev_charger_current: 'wbAmps',

@@ -1,7 +1,9 @@
 // The house's water heaters (spec 31, ticket B9): the `water_heater` entities the entity-kinds provider counts, and what each tile and sheet says.
 // Pattern: inputs read by a provider (ADR 0025) and pure view functions over them (ADR 0044), table-tested in Node. The tile says the tank's
 // temperature and its mode (49° · Eco), and a tap opens the sheet; the sheet offers the target, the mode and Away, each only when supported.
-// The energy water-heater power sensor is not one: Energy reads it, and only a `water_heater` entity is this kind. A held command (ADR 0023) shows its value at once.
+// The energy water-heater power sensor is not one: Energy reads it. A `water_heater` entity is this kind, and so is the switch of a water heater that has none (a load controller's,
+// water-heater-switch.ts): that one is read with the tank's sensors the config names, says Heating, Idle or Off, and its tap opens Energy's water heater sheet (the history and On and Off).
+// A held command (ADR 0023) shows its value at once.
 // Must not: send a command, read the clock or the DOM, or offer a control the water heater's `supported_features` does not name.
 import type {ResolvedConfig} from '../core/config.ts';
 import type {PanelHass} from '../core/hass.ts';
@@ -9,10 +11,11 @@ import type {MessageKey} from '../core/i18n/en.ts';
 import type {Translate} from '../core/i18n/messages.ts';
 import type {Names} from '../core/i18n/names.ts';
 import {registriesOf} from '../core/registry.ts';
-import {attributeOf, isAvailable, numberAttributeOf, textAttributeOf} from '../core/states.ts';
+import {attributeOf, isAvailable, kilowattsOf, numberAttributeOf, numberOf, textAttributeOf} from '../core/states.ts';
 import {deviceKeys} from '../providers/device-commands.ts';
 import {supports} from '../providers/device-features.ts';
 import {entityKinds} from '../providers/entity-kinds.ts';
+import {WATER_ON_KW} from '../providers/power.ts';
 import type {TileModel} from '../ui/device-tile-view.ts';
 import type {Overlay} from '../ui/overlay-store.ts';
 
@@ -37,6 +40,12 @@ export interface WaterHeaterInputs {
   /** Away mode, or null when the entity does not say. */
   away: boolean | null;
   can: {target: boolean; mode: boolean; away: boolean};
+  /** A switch drives it (no `water_heater` entity): its state is `on` or `off`, its tap opens Energy's sheet, and `heating` says what its power sensor reads. */
+  switched: boolean;
+  /** Its power sensor says it heats; null when it is not switched or has no power sensor. */
+  heating: boolean | null;
+  /** The other ids its tile reads: a switched water heater's temperature and power sensors. */
+  reads: string[];
 }
 
 /** The water heaters that count (entity-kinds), with their names, temperatures, modes and what they can do. */
@@ -48,6 +57,7 @@ export function readWaterHeaters(
   const {states} = hass;
   return entityKinds(states, registriesOf(hass), config).waterHeater.map(({id, areaId, nameOwner}) => {
     const entity = states[id];
+    if (id.startsWith('switch.')) return switchedHeater(states, config, {id, areaId, name: names.name(nameOwner)});
     const modes = attributeOf(states, id, 'operation_list');
     const away = textAttributeOf(states, id, 'away_mode');
     return {
@@ -68,21 +78,54 @@ export function readWaterHeaters(
         mode: supports.water_heater(entity, 'operationMode'),
         away: supports.water_heater(entity, 'awayMode'),
       },
+      switched: false,
+      heating: null,
+      reads: [],
     };
   });
+}
+
+/** A water heater driven by its switch: the switch's state, the tank's temperature and whether its power sensor says it heats; nothing to set but On and Off. */
+function switchedHeater(
+  states: PanelHass['states'],
+  {entities: {whT, whP}}: ResolvedConfig,
+  {id, areaId, name}: {id: string; areaId: string | null; name: string},
+): WaterHeaterInputs {
+  const entity = states[id];
+  const power = kilowattsOf(states, whP);
+  return {
+    id,
+    name,
+    areaId,
+    state: entity.state,
+    available: isAvailable(entity),
+    target: null,
+    current: numberOf(states, whT),
+    min: null,
+    max: null,
+    mode: entity.state,
+    modes: [],
+    away: null,
+    can: {target: false, mode: false, away: false},
+    switched: true,
+    heating: power === null ? null : power > WATER_ON_KW,
+    reads: [whT, whP].filter((read): read is string => !!read),
+  };
 }
 
 /** The water heaters of one area. */
 export const waterHeatersInArea = (heaters: readonly WaterHeaterInputs[], areaId: string): WaterHeaterInputs[] =>
   heaters.filter(heater => heater.areaId === areaId);
 
-/** The ids the water heaters read: each water heater. */
-export const waterHeaterIds = (heaters: readonly WaterHeaterInputs[]): string[] => heaters.map(heater => heater.id);
+/** The ids the water heaters read: each water heater, and a switched one's tank sensors. */
+export const waterHeaterIds = (heaters: readonly WaterHeaterInputs[]): string[] =>
+  heaters.flatMap(heater => [heater.id, ...heater.reads]);
 
 /** What the water heater shows now: Home Assistant's values, or what a command asked for while it is held. */
 export function shownWaterHeater(heater: WaterHeaterInputs, overlay: Overlay) {
   return {
-    mode: overlay(deviceKeys.mode(heater.id), heater.mode),
+    // a switched water heater's mode is its switch's state, held under the key its On and Off command holds it by
+    mode: overlay(heater.switched ? deviceKeys.state(heater.id) : deviceKeys.mode(heater.id), heater.mode),
     target: heater.target === null ? null : overlay(deviceKeys.temperature(heater.id), heater.target),
     away: heater.away === null ? null : overlay(deviceKeys.away(heater.id), heater.away),
   };
@@ -103,7 +146,18 @@ const shownTemperature = (heater: WaterHeaterInputs, target: number | null): num
 /** The state in words: the temperature and the mode ("49° · Eco"), or the mode alone with no temperature (Off). */
 function stateWord(heater: WaterHeaterInputs, mode: string, target: number | null, t: Translate): string {
   const temperature = shownTemperature(heater, target);
-  const word = modeWord(mode, t);
+  // a switched one is Off, or its tank's temperature and whether it heats now ("41° · Heating"); without a power sensor, On
+  const word = heater.switched
+    ? mode === 'off'
+      ? t('devices.waterHeater.off')
+      : t(
+          heater.heating === null
+            ? 'devices.waterHeater.on'
+            : heater.heating
+              ? 'devices.waterHeater.heating'
+              : 'devices.waterHeater.idle',
+        )
+    : modeWord(mode, t);
   return mode === 'off' || temperature === null ? word : t('devices.waterHeater.state', {n: temperature, mode: word});
 }
 

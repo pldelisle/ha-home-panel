@@ -1,0 +1,154 @@
+/*
+ * <hp-climate-rooms>'s own rules (the Climate list): a full-row glass card (`hp-glass`, `--shape-card`) of rows, one for each room, whose cells share their columns (a subgrid of the list), so the figures stand in
+ * columns as in a table. When the columns are wider than the card, the rows scroll sideways together (no scrollbar drawn; the phone's swipe between sections leaves it alone, `data-no-swipe`).
+ * A row is a 44 px button across the list: the comfort dot (sage in the ranges, the warning ink outside, faint for a thermostat that does not answer), the name, then the readings, each led by its trend's arrow
+ * or its own glyph; a reading outside its comfort range is a soft warning pill, and the setpoint a pill lit with the heat's wash while the room heats (the cool's while it cools).
+ * Its sizes are the panel's type scale (`--tx`). Material draws a tonal container, no glass.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+.rooms {
+  padding: 8px;
+  border-radius: var(--shape-card);
+  color: var(--fg);
+  font-family: var(--f-body);
+}
+:host([glass]) .rooms {
+  border-radius: var(--glass-radius-card, var(--shape-card));
+}
+.scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  /* a press that moves sideways scrolls the rows; one that moves up is the page's */
+  touch-action: pan-x pan-y;
+  /* a row's focus ring is not clipped by the scroller */
+  padding: 3px;
+  margin: -3px;
+}
+.scroll::-webkit-scrollbar {
+  display: none;
+}
+.rows {
+  display: grid;
+  /* the dot, the name, then the three readings, each column as wide as its widest cell as in a table; the room left over is an empty last column, so a row's press still spans the card */
+  grid-template-columns: auto minmax(5em, max-content) repeat(3, auto) 1fr;
+  column-gap: 10px;
+  row-gap: 2px;
+  min-width: 100%;
+  width: max-content;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+}
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--shape-chip);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .row:hover {
+    background: color-mix(in srgb, var(--fg) 6%, transparent);
+  }
+}
+.row:active {
+  background: color-mix(in srgb, var(--fg) 9%, transparent);
+}
+.row:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.dot.warn {
+  background: var(--warn);
+}
+.dot.off {
+  background: color-mix(in srgb, var(--fg3) 45%, transparent);
+}
+.name {
+  min-width: 0;
+  font-weight: 800;
+  font-size: calc(17px * var(--tx, 1));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 9px;
+  border-radius: var(--shape-pill);
+  font-family: var(--f-num);
+  font-weight: 700;
+  font-size: calc(16px * var(--tx, 1));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cell svg {
+  flex: none;
+  color: var(--fg3);
+}
+.cell.trend svg {
+  color: var(--fg2);
+}
+/* a reading outside its comfort range (spec 48): a soft pill in the warning ink */
+.cell.out {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: var(--t-warn);
+}
+.cell.out svg {
+  color: inherit;
+}
+.set.chip {
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+}
+.set.heat {
+  background: var(--tile-wash-heat);
+  color: var(--tone-ink-heat);
+}
+.set.cool {
+  background: var(--tile-wash-cool);
+  color: var(--tone-ink-cool);
+}
+.set.heat svg,
+.set.cool svg {
+  color: inherit;
+}
+/* ---- Material: a tonal container, no glass ---- */
+:host([design='material']) .rooms {
+  background: var(--card);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:host([design='material']) .name {
+  font-weight: 500;
+}
+:host([design='material']) .cell {
+  font-weight: 500;
+}

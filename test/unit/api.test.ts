@@ -618,6 +618,136 @@ describe('subscribeTodoItems', () => {
   });
 });
 
+describe('subscribeRepairs', () => {
+  const issue = (over: object) => ({
+    domain: 'demo',
+    issue_id: 'old_setting',
+    severity: 'warning',
+    created: '2026-12-01T12:00:00+00:00',
+    ignored: false,
+    dismissed_version: null,
+    ...over,
+  });
+
+  test('lists the repairs: ignored, dismissed and nameless ones are dropped, an unknown severity is a warning, created is in ms', async () => {
+    const unsubscribe = vi.fn(() => Promise.resolve());
+    const subscribeMessage = vi.fn(() => Promise.resolve(unsubscribe));
+    const {hass, api} = setup({connection: {subscribeMessage}});
+    hass.replies.set('repairs/list_issues', () => ({
+      issues: [
+        issue({}),
+        issue({issue_id: 'critical_one', severity: 'critical'}),
+        issue({issue_id: 'error_one', severity: 'error', created: undefined}),
+        issue({issue_id: 'odd', severity: 'urgent', created: 'not a date'}),
+        issue({issue_id: 'ignored', ignored: true}),
+        issue({issue_id: 'dismissed', dismissed_version: '2026.11.0'}),
+        issue({issue_id: undefined}),
+        issue({domain: undefined}),
+        null,
+      ],
+    }));
+    const cb = vi.fn();
+    const off = await api.subscribeRepairs(cb);
+    expect(hass.calls.ws).toEqual([{type: 'repairs/list_issues'}]);
+    expect(subscribeMessage).toHaveBeenCalledWith(expect.any(Function), {
+      type: 'subscribe_events',
+      event_type: 'repairs_issue_registry_updated',
+    });
+    expect(cb).toHaveBeenCalledTimes(1);
+    expect(cb.mock.calls[0][0]).toEqual([
+      {domain: 'demo', id: 'old_setting', severity: 'warning', created: Date.parse('2026-12-01T12:00:00Z')},
+      {domain: 'demo', id: 'critical_one', severity: 'critical', created: Date.parse('2026-12-01T12:00:00Z')},
+      {domain: 'demo', id: 'error_one', severity: 'error', created: 0},
+      {domain: 'demo', id: 'odd', severity: 'warning', created: 0},
+    ]);
+    off();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  test('reads a reply with no list as no repairs', async () => {
+    const {hass, api} = setup({connection: {subscribeMessage: () => Promise.resolve(() => undefined)}});
+    hass.replies.set('repairs/list_issues', () => null);
+    const cb = vi.fn();
+    await api.subscribeRepairs(cb);
+    expect(cb).toHaveBeenCalledWith([]);
+  });
+
+  test('lists again at each event and calls back', async () => {
+    let heard: () => void = () => undefined;
+    const subscribeMessage = vi.fn((cb: () => void) => {
+      heard = cb;
+      return Promise.resolve(() => undefined);
+    });
+    const {hass, api} = setup({connection: {subscribeMessage}});
+    let list = [issue({})];
+    hass.replies.set('repairs/list_issues', () => ({issues: list}));
+    const cb = vi.fn();
+    await api.subscribeRepairs(cb);
+    list = [];
+    heard();
+    await vi.waitFor(() => expect(cb).toHaveBeenCalledTimes(2));
+    expect(cb.mock.calls[1][0]).toEqual([]);
+    expect(hass.calls.ws).toHaveLength(2);
+  });
+
+  test('a list that answers after a newer one is dropped: the last list wins', async () => {
+    let heard: () => void = () => undefined;
+    const subscribeMessage = vi.fn((cb: () => void) => {
+      heard = cb;
+      return Promise.resolve(() => undefined);
+    });
+    const {hass, api} = setup({connection: {subscribeMessage}});
+    const answers: Array<(v: unknown) => void> = [];
+    let first = true;
+    hass.replies.set('repairs/list_issues', () => {
+      if (first) {
+        first = false;
+        return {issues: []};
+      }
+      return new Promise(resolve => answers.push(resolve));
+    });
+    const cb = vi.fn();
+    await api.subscribeRepairs(cb);
+    heard();
+    heard();
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]({issues: [issue({issue_id: 'newer'})]});
+    await vi.waitFor(() => expect(cb).toHaveBeenCalledTimes(2));
+    answers[0]({issues: [issue({issue_id: 'older'})]});
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(cb).toHaveBeenCalledTimes(2);
+    expect((cb.mock.calls[1][0] as Array<{id: string}>).map(i => i.id)).toEqual(['newer']);
+  });
+
+  test('a list that fails again is warned about and the subscription goes on; a first list that fails rejects', async () => {
+    let heard: () => void = () => undefined;
+    const subscribeMessage = vi.fn((cb: () => void) => {
+      heard = cb;
+      return Promise.resolve(() => undefined);
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const {hass, api} = setup({connection: {subscribeMessage}});
+    let fail = false;
+    hass.replies.set('repairs/list_issues', () => {
+      if (fail) return Promise.reject(Object.assign(new Error('no luck'), {code: 'unknown_error'}));
+      return {issues: []};
+    });
+    const cb = vi.fn();
+    await api.subscribeRepairs(cb);
+    fail = true;
+    heard();
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledWith(expect.stringContaining('no luck')));
+    expect(cb).toHaveBeenCalledTimes(1);
+    await expect(api.subscribeRepairs(vi.fn())).rejects.toMatchObject({message: 'no luck'});
+    warn.mockRestore();
+  });
+
+  test('rejects when the hass has no connection', async () => {
+    const {api} = setup();
+    await expect(api.subscribeRepairs(vi.fn())).rejects.toThrow(/no live connection/);
+  });
+});
+
 describe('runService', () => {
   test('forwards the domain, the service and the data', async () => {
     const {hass, api} = setup();
@@ -1009,6 +1139,7 @@ describe('before Home Assistant has handed over a hass', () => {
     await expect(api.subscribeForecast('weather.home', 'daily', vi.fn())).rejects.toThrow('not connected');
     await expect(api.calendarEvents('calendar.family', START, END)).rejects.toThrow('not connected');
     await expect(api.subscribeTodoItems('todo.x', vi.fn())).rejects.toThrow('not connected');
+    await expect(api.subscribeRepairs(vi.fn())).rejects.toThrow('not connected');
   });
 });
 

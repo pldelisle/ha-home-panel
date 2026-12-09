@@ -404,3 +404,24 @@ describe('a setpoint and its level', () => {
     expect(levelSetpoint(0.5, 5, 30, 0)).toBe(17.5);
   });
 });
+
+describe('marks and a line (spec 48)', () => {
+  const marked = literal({
+    marks: [{text: 'Warmest'}, {text: 'Battery 15%', tone: 'warn'}],
+    line: '38%',
+  });
+
+  test('pass through under Liquid Glass and Material', () => {
+    for (const glass of [true, false]) {
+      const model = climateTileModel(marked, undefined, {t, fmt: depsOf(fullHouse, 'en').fmt, glass});
+      expect(model.marks).toEqual(marked.marks);
+      expect(model.line).toBe('38%');
+    }
+  });
+
+  test('a tile without them has neither', () => {
+    const model = climateTileModel(literal({}));
+    expect(model).not.toHaveProperty('marks');
+    expect(model).not.toHaveProperty('line');
+  });
+});

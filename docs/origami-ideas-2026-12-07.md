@@ -20,6 +20,8 @@ What the panel can still learn from [Origami](https://github.com/hazymorning/ori
 | 6   | **One lights key**                    | When every light is off, the Lights bar's key turns the lights back on in their adaptive look (or the scene the household names for the time of day); once one is on, it turns them all off. Scene tiles show their colours and mark the one used last. It never fights Adaptive Lighting.                   | Lights bar and scenes | 51   |
 | 7   | **What is playing, on the room card** | A room card shows a small music note while a speaker in that room plays, and a TV glyph while its TV is on.                                                                                                                                                                                                  | Room cards            | 52   |
 
+Idea 4 is spec 49 ([docs/specs/49-home-assistant-health.md](specs/49-home-assistant-health.md), #1040).
+
 ### Notes on each
 
 1. **Comfort ranges are not anomalies.** The anomaly notes (spec 37) say "warmer than usual for this room". The headline says "too humid for comfort". Both can show; the headline wins the bar's first line. The ranges are options with defaults, in °C and in °F.

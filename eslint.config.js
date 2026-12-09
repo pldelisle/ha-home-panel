@@ -49,6 +49,8 @@ export default defineConfig(
       'test/e2e/__screenshots__/',
       'playwright-report/',
       'test-results/',
+      'playwright-report-visual-webkit/', // the webkit job's tabs matrix run (visual-webkit) writes its own
+      'test-results-visual-webkit/',
       '.claude/', // agent worktrees hold their own copies of the repository
       'graphify-out/',
       'custom_components/home_panel/frontend/', // a copy of dist/, made by npm run integration:link

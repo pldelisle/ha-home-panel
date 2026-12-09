@@ -43,6 +43,8 @@ import {forShadow} from '../../ui/styles/host.ts';
 const DEFAULT_RANGE: Range = 'day';
 /** The parts whose sheet leads with the car's quick actions: the car itself and the tiles of the lock, the charging switch and this charge. */
 const ACTION_PARTS: ReadonlySet<TrendPart> = new Set<TrendPart>(['hero', 'lock', 'charging', 'session']);
+// the parts whose sheet has no history: the departure sheet is the list of times to set, as Ford's app has it, not a chart of the switch (owner, 2026-12-08)
+const NO_TREND: ReadonlySet<TrendPart> = new Set<TrendPart>(['departure']);
 
 /** The sheets' range tabs, worded by `t`. */
 const rangeTabs = (t: Translate): RangeTab[] =>
@@ -215,14 +217,22 @@ export class CarPane extends LitElement {
       ${
         this.detailOpen && detail
           ? html`<div slot="sub">${detail.sub}</div>
-              <hp-range-tabs
-                slot="tabs"
-                .ranges=${rangeTabs(t)}
-                .value=${this.range}
-                @range-change=${this.onRange}
-              ></hp-range-tabs>
+              ${
+                NO_TREND.has(part)
+                  ? nothing
+                  : html`<hp-range-tabs
+                      slot="tabs"
+                      .ranges=${rangeTabs(t)}
+                      .value=${this.range}
+                      @range-change=${this.onRange}
+                    ></hp-range-tabs>`
+              }
               <div class="blocks">
-                ${this.renderActions(part)}${this.renderTrend(part)}${this.renderBlocks(part, view, detail)}
+                ${this.renderActions(part)}${NO_TREND.has(part) ? nothing : this.renderTrend(part)}${this.renderBlocks(
+                  part,
+                  view,
+                  detail,
+                )}
               </div>`
           : nothing
       }
@@ -289,9 +299,7 @@ export class CarPane extends LitElement {
       case 'tires':
         return html`<hp-car-status .view=${detail.status} .only=${'tires'}></hp-car-status>`;
       case 'departure':
-        return html`<div class="inner rows">
-          <div class="list"><hp-car-departure .inputs=${this.inputs}></hp-car-departure></div>
-        </div>`;
+        return html`<div class="inner rows"><hp-car-departure .inputs=${this.inputs}></hp-car-departure></div>`;
       case 'odometer':
       case 'numbers':
         return html`<hp-car-status .view=${detail.status} .only=${'rows'}></hp-car-status

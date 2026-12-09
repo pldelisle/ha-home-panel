@@ -1,5 +1,5 @@
 // <hp-status-popup>: the Status popup under the header: one card per running activity, then the Status block (the checks' rows and the phrases of what is fine).
-// Pattern: humble object (Meszaros, xUnit Test Patterns) placing `liveModel`'s popup in the legacy `renderAttention()`'s markup; it is the shell's popup box
+// Pattern: humble object (Meszaros, xUnit Test Patterns) placing `liveModel`'s popup in the legacy `renderAttention()`'s markup; an item with a page of Home Assistant's is a link, in the top window, as the Security page's Add UniFi Protect is (`camera-card.ts`); it is the shell's popup box
 // (`.pop`, the shell opens and closes it as the popup `live.status`, before the settings in Escape's order) and wears `la` while it holds cards, as the legacy box did.
 // An item that carries a `go` (the network's, spec 28) is a button: it asks the shell to close the popup (`SheetDismissEvent`, as an activity card's Open does) and then for the tab (`TabSelectEvent`, ADR 0017: the feature asks, it never imports the shell).
 // Must not: read an entity or the clock but through `LiveReading`, word a string, import the shell, or open or close itself (the shell binds `open` and `hidden`).
@@ -14,6 +14,7 @@ import ownCss from './status-popup.element.css?inline';
 import {STATUS_SHEET} from './sheets.ts';
 import {SheetDismissEvent, TabSelectEvent} from '../../ui/events.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
+import {ico} from '../../ui/icons.ts';
 import {common, list} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 
@@ -63,9 +64,15 @@ export class StatusPopup extends LitElement {
     </div>`;
   }
 
-  private row({level, title, line, go}: CheckItem) {
+  // a row that leads to a page of Home Assistant's own is a link (spec 49), one that asks for a tab is a button (spec 28), the rest is words only
+  private row({level, title, line, href, go}: CheckItem) {
     const body = html`<span class="ic acc ${level}" style="--acc:var(--${level})">!</span>
       <div><b>${title}</b><span>${line}</span></div>`;
+    if (href)
+      return html`<a class="arow link" href=${href} target="_top">
+        ${body}
+        <span class="go">${ico('chev', 18)}</span>
+      </a>`;
     if (!go) return html`<div class="arow">${body}</div>`;
     return html`<button type="button" class="arow" data-go=${go.tab} @click=${() => this.onGo(go.tab)}>
       ${body}

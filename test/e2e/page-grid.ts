@@ -1,13 +1,10 @@
 // The page grid's kit page (kit.mjs) as a spec sees it: open it over the made-up house, at a number of columns.
 import type {Locator} from '@playwright/test';
-import {expect, type House} from './fixtures';
+import {expect, gotoKit, type House} from './fixtures';
 
 /** Loads the harness with the page grid's kit page over the panel and waits until its grids have drawn their twelve boxes each. */
 export async function openGridKit(house: House): Promise<Locator> {
-  const url = new URL(house.page.url());
-  url.searchParams.set('house', 'bare');
-  url.searchParams.set('kit', 'grid');
-  await house.page.goto(url.pathname + url.search);
+  await gotoKit(house, 'grid');
   const kit = house.root().locator('#kit');
   await expect(kit).toBeVisible();
   await expect(kit.locator('hp-page-grid:not([data-extra])')).toHaveCount(3);

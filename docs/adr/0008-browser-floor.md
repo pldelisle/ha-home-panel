@@ -1,6 +1,6 @@
 # 0008: Browser floor: Safari and iOS 26 and current Chrome, Edge, Firefox (the es2025 target)
 
-Status: accepted (2026-11-08)
+Status: accepted (2026-11-08); the consequence about what CI checks amended (2026-12-07) by [0066](0066-ci-runs-webkit-beside-chromium.md): CI also runs WebKit
 
 ## Context
 
@@ -15,6 +15,7 @@ The browser floor is Safari 26 and iOS 26, and current Chrome, Edge and Firefox.
 - The stylesheet is minified without a prefix inventory, and the class-field helper chunk is gone from the output.
 - Browsers older than the floor are not supported, including an older iPad Safari that an unattended wall tablet may still run. Nothing in the build tries to run there.
 - The floor is wider than what CI checks: Playwright runs Chromium. WebKit was run against the behaviour suites by hand for #69, and no Firefox run is recorded. The Liquid Glass lens stays Chromium-only as before.
+  **Amended (2026-12-07, spec 39, [0066](0066-ci-runs-webkit-beside-chromium.md)):** since spec 39, CI also runs the behaviour suites and the tabs' screenshots in Playwright's WebKit, in the `webkit` job beside `test` and `visual`. That build shares WebKit's layout, style and script engines with Safari, not Apple's compositor, so it does not draw `backdrop-filter` (#1006). No Firefox run is recorded. The Liquid Glass lens stays Chromium-only, and a real iPad is still checked by hand before a release that changes glass. Since 2026-12-08 (#585) the `test` check waits for the `webkit` job's behaviour suites; its screenshots stay a warning, as the Chromium ones do.
 - "Current" Chrome, Edge and Firefox is a moving target, and raising the `es2025` target again needs a reason.
 - Source CSS and JavaScript may use ES2025 features and modern CSS without keeping fallbacks or a prefix inventory for older browsers.
 

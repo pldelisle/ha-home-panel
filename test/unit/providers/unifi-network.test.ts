@@ -2,7 +2,15 @@
 // how a port, a latency line, a Wi-Fi network and a tracker are read. Houses of literal entities with made-up names, at the hass seam.
 import {describe, expect, test} from 'vitest';
 import {houseOf, readingOf, storeOf, type Player} from '../features/media/support.ts';
-import {unifiDeviceStateIds, unifiIds, unifiNetwork} from '../../../src/providers/unifi-network.ts';
+import {
+  unifiDeviceStateIds,
+  unifiIds,
+  unifiNetwork,
+  unifiUpdateIds,
+  unifiUpdates,
+  wanLatency,
+  wanLatencyIds,
+} from '../../../src/providers/unifi-network.ts';
 
 type House = ReturnType<typeof houseOf>;
 type Device = {
@@ -404,6 +412,20 @@ describe('line latency', () => {
       {line: 'backup', target: 'cloudflare', id: 'sensor.l4', ms: null},
     ]);
   });
+
+  test('the header and the stack read the latency alone: its ids, and the same rows without the rest of the integration', () => {
+    const {registries, states} = readingOf(house);
+    expect(wanLatencyIds(registries)).toEqual([
+      'sensor.l1',
+      'sensor.l2',
+      'sensor.l3',
+      'sensor.l4',
+      'sensor.l5',
+      'sensor.l6',
+    ]);
+    expect(wanLatency(states, registries)).toEqual(read(house)?.latency);
+    expect(wanLatency({}, {entities: {}})).toEqual([]);
+  });
 });
 
 describe('Wi-Fi networks, wired clients, trackers and firmware', () => {
@@ -451,6 +473,19 @@ describe('Wi-Fi networks, wired clients, trackers and firmware', () => {
       {id: 'update.ap_firmware', device: 'ap', available: false, installing: false},
       {id: 'update.loose_firmware', device: '', available: false, installing: false},
     ]);
+  });
+
+  test('the firmware alone: the same rows, and the ids a reader of them follows', () => {
+    const {states, registries} = readingOf(house);
+    expect(unifiUpdates(states, registries)).toEqual(read(house)?.updates);
+    expect(unifiUpdateIds(registries)).toEqual([
+      'update.hub_firmware',
+      'update.switch_firmware',
+      'update.ap_firmware',
+      'update.loose_firmware',
+    ]);
+    expect(unifiUpdates({}, {entities: {}})).toEqual([]);
+    expect(unifiUpdateIds({entities: {}})).toEqual([]);
   });
 
   test('the equipment’s own trackers are not clients', () => {

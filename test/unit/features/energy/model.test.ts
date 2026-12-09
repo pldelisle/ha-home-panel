@@ -246,6 +246,47 @@ describe('the water heater', () => {
     expect(vm.water.name).toBe('Tank');
   });
 
+  test('without a switch there is no On and Off', () => {
+    expect(modelOf(inputsOf()).water.switch).toBeNull();
+  });
+
+  // a load controller's tank: its switch turns it on and off
+  const switched = (on: boolean, available = true): EnergyInputs => {
+    const inputs = inputsOf();
+    return {...inputs, water: {...inputs.water, switch: {id: 'switch.tank', on, available}}};
+  };
+
+  test('switched on: the sheet’s row is on and says so; the state is the power’s', () => {
+    const vm = modelOf(switched(true));
+    expect(vm.water.switch).toEqual({
+      id: 'switch.tank',
+      on: true,
+      enabled: true,
+      heading: 'Tank',
+      line: 'On. The tank keeps its water hot.',
+      label: 'Water heater power',
+    });
+    expect(vm.water.state).toEqual({heating: true, text: 'Heating · 1.2\u00a0kW'});
+  });
+
+  test('switched off: Off on the card and the phone’s row, whatever the power sensor still says; in French too', () => {
+    const vm = modelOf(switched(false));
+    expect(vm.water.state).toEqual({heating: false, text: 'Off'});
+    expect(vm.water.switch).toMatchObject({on: false, line: 'Off. The water cools until you turn it back on.'});
+    expect(vm.tiles.find(tile => tile.key === 'water')).toMatchObject({sub: 'Off', on: false});
+    const fr = modelOf(switched(false), null, 'fr');
+    expect(fr.water.state.text).toBe('Éteint');
+    expect(fr.water.switch).toMatchObject({line: 'Éteint. L’eau refroidit jusqu’à ce que vous le rallumiez.'});
+  });
+
+  test('a switch that does not answer is shown, off and disabled', () => {
+    expect(modelOf(switched(false, false)).water.switch).toMatchObject({
+      on: false,
+      enabled: false,
+      line: 'Not responding',
+    });
+  });
+
   test('the 24 hours: the chart, its legend and the line with the two sentences, once the history is there', () => {
     const vm = modelOf(inputsOf(), history());
     expect(vm.water.chart).not.toBeNull();

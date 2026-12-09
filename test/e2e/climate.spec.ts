@@ -3,11 +3,15 @@
 // controls, the chart) and the history (the chart first, then the heatmap). The test house has four thermostats (Bedroom 20.8 and Living room 20.0 heating, Garage 21.2 and Office 20.4 idle, all at 21 degrees) and no heat pump, which
 // the later tests add.
 import AxeBuilder from '@axe-core/playwright';
-import {test, expect, expectCall, phoneOnly, tabletOnly, type House} from './fixtures';
+import {test, expect, expectCall, phoneOnly, slowerInWebKit, tabletOnly, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 import {callData, callsMessage} from './lights';
+import {openRoom} from './rooms-nav';
 
 test.use({houseOpts: {cfg: FULL_CFG}});
+
+// a tile's tap is its whole face; the thermostat's stepper and its humidity line sit across the middle (spec 48), so a click goes to the corner, which is the tap and nothing else
+const CORNER = {position: {x: 16, y: 16}};
 
 // the page: the bar over the grid of items; the sheets are `<hp-climate-pane>`'s, beside it
 const page = (house: House) => house.root().locator('#pane-climate hp-dashboard-pane');
@@ -67,7 +71,8 @@ const barLayout = (house: House) =>
     const box = root.querySelector('.chipbox')!;
     return {
       height: Math.round(host.getBoundingClientRect().height),
-      name: mid(root.querySelector('h1')),
+      // the name block: the sub-line (the Comfort headline) sits under the h1, so the h1 alone is above the row's middle
+      name: mid(root.querySelector('.who')),
       chips: [...root.querySelectorAll('.chip')].map(mid),
       pill: mid(host.querySelector('hp-live-pill')!.shadowRoot!.querySelector('button')),
       range: mid(tab),
@@ -127,11 +132,49 @@ test.describe('the page, on a tablet', () => {
     await expect(bar(house).locator('.chipbox')).not.toHaveAttribute('tabindex', /./);
   });
 
+  test('the bar’s sub-line names the room that needs a look, or says the house is comfortable', async ({house}) => {
+    const sub = bar(house).locator('.sub');
+    await expect(sub).toHaveText('The house is comfortable.');
+    await house.setState('climate.bedroom', {attributes: {current_humidity: 64}});
+    await expect(sub).toHaveText('Bedroom is humid, 64%');
+    await house.setState('climate.bedroom', {attributes: {current_humidity: 47}});
+    await expect(sub).toHaveText('The house is comfortable.');
+  });
+
+  test('the rooms’ tiles carry the marks, and the office its humidity', async ({house}) => {
+    const marks = (room: string) => tileHost(house, room).locator('.tmark');
+    await expect(marks('garage')).toHaveText(['Warmest']);
+    await expect(marks('living_room')).toHaveText(['Coolest']);
+    await expect(marks('bedroom')).toHaveText(['Most humid']);
+    await expect(marks('office')).toHaveText(['Driest']);
+    await expect(tileHost(house, 'office').locator('.line')).toHaveText('38%');
+    await expect(tile(house, 'office')).toHaveAccessibleName(/Driest/);
+    // a battery that is low is a mark in the warning ink, and the house's own tile has none
+    await house.setState('climate.office', {attributes: {battery_level: 15}});
+    const battery = marks('office').filter({hasText: 'Battery 15%'});
+    await expect(battery).toHaveCount(1);
+    // the battery's mark is in the warning ink and the Driest one is not
+    const ink = (locator: ReturnType<typeof marks>) => locator.evaluate(el => getComputedStyle(el).color);
+    const dry = await ink(marks('office').filter({hasText: 'Driest'}));
+    expect(await ink(battery)).not.toBe(dry);
+    expect(await ink(battery)).toBe('rgb(178, 124, 67)');
+    await expect(itemOf(house, 'climate:house').locator('.tmark')).toHaveCount(0);
+  });
+
+  test('a room view’s thermostat tile has no marks', async ({house}) => {
+    await openRoom(house, 'living_room');
+    const living = house.root().locator('#pane-room #hroom > [data-key="thermostat:living_room"]');
+    await expect(living.locator('hp-device-tile')).toBeVisible();
+    await expect(living.locator('.tmark')).toHaveCount(0);
+  });
+
   test('the tiles say what the list said: a room’s setpoint, its reading and its power, and the house’s figures', async ({
     house,
   }) => {
     await expect(tile(house, 'house')).toHaveAccessibleName(/^Whole house, 20\.6/);
-    await expect(tile(house, 'bedroom')).toHaveAccessibleName('Bedroom, 20.8°, setpoint 21°, Heating · 1.2 kW');
+    await expect(tile(house, 'bedroom')).toHaveAccessibleName(
+      'Bedroom, 20.8°, setpoint 21°, Heating · 1.2 kW, Most humid, 47%',
+    );
     await expect(tileHost(house, 'bedroom').locator('.kind')).toHaveText('Heating · 1.2 kW');
     await expect(tileHost(house, 'office').locator('.kind')).toHaveText('Holding 21°');
     await expect(tile(house, 'garage')).toHaveAccessibleName(/^Garage, 2\d\.\d°, setpoint 21°, /);
@@ -149,6 +192,8 @@ test.describe('the page, on a tablet', () => {
 
   // every tile and card opens a sheet that leads with history where it has one: the history's first block is its chart, a room's detail holds its chart beside the controls
   test('a tap on each kind of item opens its sheet, and the history sheets open on a chart', async ({house}) => {
+    // eight sheets opened and closed, each action waiting for the page to hold still: in WebKit on the runner a click takes one to two seconds, measured, the page being drawn in software (about 35 s in all, 5 in Chromium)
+    slowerInWebKit(3, 'eight sheets, a click of one to two seconds each');
     const historyFirst = async (key: string, title: string | RegExp, selector: string) => {
       await page(house).locator(`hp-climate-item[data-key="${key}"] ${selector}`).click();
       await expect(sheet(house)).toHaveAttribute('open', '');
@@ -166,7 +211,7 @@ test.describe('the page, on a tablet', () => {
     await historyFirst('climate:history', 'House average', 'hp-chart-card button.tap');
     await historyFirst('climate:all', 'House average', 'button.all-head');
     // a room's tile opens its detail: the chart with the gauge and the controls
-    await tile(house, 'bedroom').click();
+    await tile(house, 'bedroom').click(CORNER);
     await expect(sheet(house)).toHaveAttribute('open', '');
     await expect(detail(house).locator('h3')).toHaveText('Bedroom');
     await expect(charts(house)).toBeVisible();
@@ -177,7 +222,7 @@ test.describe('the page, on a tablet', () => {
   test('the history sheet has the chart, then every room’s heatmap and, for the house, the controls that set every room', async ({
     house,
   }) => {
-    await tile(house, 'house').click();
+    await tile(house, 'house').click(CORNER);
     await expect(sheet(house).locator('.legend')).toContainText('House average');
     await expect(sheet(house).locator('.legend')).toContainText('Outside');
     await expect(sheet(house).locator('hp-chart .apexcharts-canvas')).toHaveCount(2);
@@ -190,7 +235,7 @@ test.describe('the page, on a tablet', () => {
   test('a room’s detail holds the dial, its quick buttons and chart, and the heatmap is the history’s', async ({
     house,
   }) => {
-    await item(house, 'office').click();
+    await item(house, 'office').click(CORNER);
     await expect(sheet(house)).toHaveAttribute('full-screen', '');
     await expect(detail(house).locator('h3')).toHaveText('Office');
     await expect(detail(house).locator('hp-dial [role="slider"]')).toHaveAttribute('aria-valuenow', '21');
@@ -206,7 +251,7 @@ test.describe('the page, on a tablet', () => {
     test.use({houseOpts: {cfg: FULL_CFG, design: 'material'}});
 
     test('a room’s detail holds its controls and chart, with the gauge', async ({house}) => {
-      await item(house, 'office').click();
+      await item(house, 'office').click(CORNER);
       await expect(sheet(house)).not.toHaveAttribute('full-screen', '');
       await expect(detail(house).locator('h3')).toHaveText('Office');
       await expect(controls(house).locator('hp-stepper')).toBeVisible();
@@ -232,7 +277,7 @@ test.describe('the page, on a tablet', () => {
       /^History, last 7 days/,
     );
     await expect(itemOf(house, 'climate:figure:span').locator('button.tap')).toHaveAccessibleName(/^Heating, 7 days, /);
-    await tile(house, 'house').click();
+    await tile(house, 'house').click(CORNER);
     await expect(sheet(house).locator('.legend')).toContainText('last 7 days');
     await expect(heatmap(house).locator('h3')).toHaveText('Every room, every 6 hours');
     // the sheet's own tabs choose the page's range, as the bar's do
@@ -244,7 +289,7 @@ test.describe('the page, on a tablet', () => {
     house,
   }) => {
     await expect(itemOf(house, 'climate:figure:span').locator('.state')).toHaveText(/^\d+ kWh$/);
-    await item(house, 'bedroom').click();
+    await item(house, 'bedroom').click(CORNER);
     await expect(tileFigures(house).first()).toHaveText(/^\d+\.\d–\d+\.\d°$/);
     await expect(tileFigures(house).last()).toHaveText(/^\d+\.\dkWh$/);
   });
@@ -252,7 +297,7 @@ test.describe('the page, on a tablet', () => {
   test('a setpoint change redraws the room’s tile and the open detail, and gives zero mutations in the security pane', async ({
     house,
   }) => {
-    await item(house, 'bedroom').click();
+    await item(house, 'bedroom').click(CORNER);
     await expect(detail(house).locator('h3')).toHaveText('Bedroom');
     await house.mutations.reset();
     await house.setState('climate.bedroom', {attributes: {temperature: 23, current_temperature: 22.5}});
@@ -335,7 +380,9 @@ test.describe('on a phone', () => {
     await expect(tileHost(house, 'office')).not.toHaveAttribute('active', '');
     await expect(tileHost(house, 'office')).toHaveAttribute('washed', '');
     await expect(tileHost(house, 'office').locator('.kind')).toHaveText('Holding 21°');
-    await expect(tile(house, 'bedroom')).toHaveAccessibleName('Bedroom, 20.8°, setpoint 21°, Heating · 1.2 kW');
+    await expect(tile(house, 'bedroom')).toHaveAccessibleName(
+      'Bedroom, 20.8°, setpoint 21°, Heating · 1.2 kW, Most humid, 47%',
+    );
     await expect(sheet(house)).toHaveCount(0);
   });
 
@@ -384,7 +431,7 @@ test.describe('on a phone', () => {
   });
 
   test('a tile opens the sheet on its room, with the dial, and Close closes it', async ({house}) => {
-    await tile(house, 'bedroom').click();
+    await tile(house, 'bedroom').click(CORNER);
     await expect(sheet(house)).toHaveAttribute('open', '');
     await expect(sheet(house).locator('hp-pane-header h2, [slot="title"]').first()).toBeVisible();
     await expect(detail(house).locator('h3')).toHaveText('Bedroom');
@@ -406,7 +453,7 @@ test.describe('on a phone', () => {
 
   // the dial sets a room's setpoint on the phone, so the Setpoint stepper is not drawn there: the quick buttons and the dial are the room's controls
   test('the sheet has the quick buttons and no Setpoint stepper: the dial is the setpoint', async ({house}) => {
-    await tile(house, 'bedroom').click();
+    await tile(house, 'bedroom').click(CORNER);
     await expect(controls(house).locator('.quick button')).toHaveText(['Off', '19°', '20°', '21°', '22°']);
     await expect(controls(house).locator('hp-stepper')).toHaveCount(0);
   });
@@ -414,7 +461,7 @@ test.describe('on a phone', () => {
   test('ArrowUp on the dial raises the setpoint by half a degree, at once, and one call follows once the keys stop', async ({
     house,
   }) => {
-    await tile(house, 'bedroom').click();
+    await tile(house, 'bedroom').click(CORNER);
     const dial = detail(house).locator('hp-dial [role="slider"]');
     await dial.focus();
     await house.page.keyboard.press('ArrowUp');
@@ -428,7 +475,7 @@ test.describe('on a phone', () => {
   });
 
   test('Home and End take the dial to the ends of its scale', async ({house}) => {
-    await tile(house, 'bedroom').click();
+    await tile(house, 'bedroom').click(CORNER);
     const dial = detail(house).locator('hp-dial [role="slider"]');
     await dial.focus();
     await house.page.keyboard.press('End');
@@ -448,7 +495,7 @@ test.describe('on a phone', () => {
   test('dragging the dial shows the value under the finger at once, holds it against a state change, and sends one call after the finger rests', async ({
     house,
   }) => {
-    await tile(house, 'bedroom').click();
+    await tile(house, 'bedroom').click(CORNER);
     const dial = detail(house).locator('hp-dial [role="slider"]');
     const box = (await detail(house).locator('hp-dial svg').boundingBox())!;
     // the pointer at a setpoint of the 5 to 30 scale: 270 degrees round from 135, at some way out from the centre
@@ -480,7 +527,7 @@ test.describe('on a phone', () => {
 
   // a dial taken out of the page and put back, with the finger down, is not still being dragged: a move reaching it says nothing
   test('a dial put back after a drag was under way is not dragged by the next move', async ({house}) => {
-    await tile(house, 'bedroom').click();
+    await tile(house, 'bedroom').click(CORNER);
     const box = (await detail(house).locator('hp-dial svg').boundingBox())!;
     await house.page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.1);
     await house.page.mouse.down();
@@ -528,7 +575,7 @@ test.describe('on a phone', () => {
   });
 
   test('the sheet holds the controls and chart, for the room, and its range tabs', async ({house}) => {
-    await tile(house, 'office').click();
+    await tile(house, 'office').click(CORNER);
     await expect(controls(house).locator('.quick button')).toHaveCount(5);
     await expect(charts(house)).toBeVisible();
     // the heatmap is the tablet's: the sheet holds the room's chart alone
@@ -549,7 +596,7 @@ test.describe('on a phone', () => {
 
   // the state is plain text with a dot since #393, so no rule of the audit is left out
   test('the sheet has no serious or critical accessibility finding', async ({house}) => {
-    await tile(house, 'bedroom').click();
+    await tile(house, 'bedroom').click(CORNER);
     await expect(charts(house)).toBeVisible();
     const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
     const found = violations
@@ -559,7 +606,7 @@ test.describe('on a phone', () => {
   });
 
   test('Home’s Climate tile opens the sheet on the house, whichever room the tab last showed', async ({house}) => {
-    await tile(house, 'office').click();
+    await tile(house, 'office').click(CORNER);
     await sheet(house).locator('.close').click();
     await house.tab('home');
     await house.root().locator('#hhome [data-opens="climate.detail"]').click();
@@ -600,7 +647,7 @@ test.describe('with a heat pump, on a tablet', () => {
     ]);
     await expect(tile(house, 'hp')).toHaveAccessibleName(/^Heat pump, 19\.5°, setpoint 22°, /);
     await expect(tileHost(house, 'hp').locator('.kind')).not.toContainText('now');
-    await item(house, 'hp').click();
+    await item(house, 'hp').click(CORNER);
     await expect(detail(house).locator('h3')).toHaveText('Heat pump');
     await expect(detail(house).locator('.big .status')).toHaveText('Heating to 22°');
     await expect(detail(house).locator('.tile .k')).toHaveText(['Range, 24 h', 'Last update']);
@@ -619,7 +666,7 @@ test.describe('with a heat pump, on a tablet', () => {
       attributes: {current_temperature: 19.5, temperature: 22},
     });
     await house.tab('climate');
-    await item(house, 'hp').click();
+    await item(house, 'hp').click(CORNER);
     // a day starts after the unit's first reading: the line covers the range, and its figure reads off it
     await expect(detail(house).locator('.tile .v').first()).toHaveText(/^19\.0–20\.5°$/);
     await expect(detail(house).locator('.note')).not.toContainText('Home Assistant keeps');
@@ -678,7 +725,7 @@ test.describe('with a heat pump, on a tablet', () => {
       attributes: {current_temperature: 19.5, temperature: 22},
     });
     await house.tab('climate');
-    await item(house, 'hp').click();
+    await item(house, 'hp').click(CORNER);
     await expect(detail(house).locator('.legend')).toContainText('Heat pump');
     await expect(charts(house)).toBeVisible();
     await expect(detail(house).locator('hp-chart .apexcharts-series')).toHaveCount(3);
@@ -693,7 +740,7 @@ test.describe('with a heat pump, on a tablet', () => {
       attributes: {current_temperature: 19.5, temperature: 22, min_temp: 16, max_temp: 30},
     });
     await house.tab('climate');
-    await tile(house, 'hp').click();
+    await tile(house, 'hp').click(CORNER);
     await expect(controls(house).locator('hp-stepper'), 'the dial is the target on a phone').toHaveCount(0);
     const dial = detail(house).locator('hp-dial [role="slider"]');
     await expect(dial).toHaveAttribute('aria-valuemin', '16');
@@ -732,7 +779,7 @@ test.describe('the heat pump’s controls, on a tablet', () => {
     tabletOnly();
     await house.setState('climate.heat_pump', UNIT);
     await house.tab('climate');
-    await item(house, 'hp').click();
+    await item(house, 'hp').click(CORNER);
   });
 
   test('its mode group sends the mode, shows it at once and says it in lower case', async ({house}) => {
@@ -894,7 +941,7 @@ test.describe('a heat pump with seven modes, on a tablet', () => {
     tabletOnly();
     await house.setState('climate.heat_pump', SEVEN);
     await house.tab('climate');
-    await item(house, 'hp').click();
+    await item(house, 'hp').click(CORNER);
   });
 
   test.describe('under Liquid Glass', () => {
@@ -969,7 +1016,7 @@ test.describe('a heat pump with seven modes under Material, on a phone', () => {
     phoneOnly();
     await house.setState('climate.heat_pump', {...SEVEN, state: 'auto'});
     await house.tab('climate');
-    await tile(house, 'hp').click();
+    await tile(house, 'hp').click(CORNER);
     const modes = controls(house).locator('hp-seg').first();
     const more = modes.getByRole('button', {name: /^More modes/});
     await expect(more).toHaveAccessibleDescription('Selected: Auto');
@@ -999,7 +1046,7 @@ test.describe('a room’s and the house’s controls, on a tablet', () => {
   test('a quick button sends its setpoint and Off is the frost guard; the dial’s keys send one call', async ({
     house,
   }) => {
-    await item(house, 'bedroom').click();
+    await item(house, 'bedroom').click(CORNER);
     const quick = controls(house).locator('.quick button');
     const dial = detail(house).locator('hp-dial [role="slider"]');
     await expect(quick.filter({hasText: '21°'})).toHaveAttribute('aria-pressed', 'true');
@@ -1018,7 +1065,7 @@ test.describe('a room’s and the house’s controls, on a tablet', () => {
 
   test('a thermostat that is unavailable says so and has no control', async ({house}) => {
     await house.setState('climate.garage', {state: 'unavailable'});
-    await item(house, 'garage').click();
+    await item(house, 'garage').click(CORNER);
     await expect(controls(house)).toContainText('This thermostat is unavailable');
     await expect(controls(house).locator('hp-stepper, .quick')).toHaveCount(0);
   });
@@ -1079,7 +1126,7 @@ test.describe('a room’s and the house’s controls, on a tablet', () => {
     expect(await kind(/^Set all to/).evaluate(el => getComputedStyle(el).getPropertyValue('--btn-tone'))).toBe(
       '#e0643a',
     );
-    await item(house, 'bedroom').click();
+    await item(house, 'bedroom').click(CORNER);
     const quick = controls(house).locator('.quick button');
     await expect(quick.filter({hasText: '21°'})).toHaveClass(/btn-tint/);
     await expect(quick.filter({hasText: '19°'})).toHaveClass(/btn-clear/);
@@ -1126,7 +1173,7 @@ test.describe('a room’s and the house’s controls, on a tablet', () => {
     test('five taps on + are one climate.set_temperature, at the last value, and the value shows at once', async ({
       house,
     }) => {
-      await item(house, 'bedroom').click();
+      await item(house, 'bedroom').click(CORNER);
       const stepper = controls(house).locator('hp-stepper[aria-label="Setpoint"]');
       await expect(stepper.locator('.sv b')).toHaveText('21.0°');
       for (let tap = 0; tap < 5; tap++) await stepper.getByRole('button', {name: 'Raise setpoint'}).click();
@@ -1138,7 +1185,7 @@ test.describe('a room’s and the house’s controls, on a tablet', () => {
     });
 
     test('a quick button sends its setpoint, Off is the frost guard, and a step up from off is 15', async ({house}) => {
-      await item(house, 'bedroom').click();
+      await item(house, 'bedroom').click(CORNER);
       const quick = controls(house).locator('.quick button');
       await expect(quick.filter({hasText: '21°'})).toHaveAttribute('aria-pressed', 'true');
       await quick.filter({hasText: 'Off'}).click();
@@ -1177,7 +1224,7 @@ test.describe('the picture of a heating tile', () => {
     test('the sheet of a room has no Picture row in its body: the choice is behind a gear in its header', async ({
       house,
     }) => {
-      await tile(house, 'bedroom').click();
+      await tile(house, 'bedroom').click(CORNER);
       await expect(controls(house)).toBeVisible();
       await expect(controls(house).locator('.clbl', {hasText: 'Picture'})).toHaveCount(0);
       await expect(controls(house).locator('hp-seg')).toHaveCount(0);
@@ -1195,7 +1242,7 @@ test.describe('the picture of a heating tile', () => {
     test('the gear opens the choice, a tap saves it for every screen, redraws the tile, closes the menu and gives the focus back', async ({
       house,
     }) => {
-      await tile(house, 'bedroom').click();
+      await tile(house, 'bedroom').click(CORNER);
       await gear(house).click();
       await expect(gear(house)).toHaveAttribute('aria-expanded', 'true');
       await expect(menu(house)).toBeVisible();
@@ -1221,7 +1268,7 @@ test.describe('the picture of a heating tile', () => {
     test('the keys work: Enter opens the menu on the choice, the arrows move, Escape closes it, the focus returns, and the sheet stays', async ({
       house,
     }) => {
-      await tile(house, 'bedroom').click();
+      await tile(house, 'bedroom').click(CORNER);
       await gear(house).focus();
       await house.page.keyboard.press('Enter');
       await expect(menu(house)).toBeVisible();
@@ -1246,7 +1293,7 @@ test.describe('the picture of a heating tile', () => {
     });
 
     test('the sheet with the menu open has no serious or critical accessibility finding', async ({house}) => {
-      await tile(house, 'bedroom').click();
+      await tile(house, 'bedroom').click(CORNER);
       await gear(house).click();
       await expect(menu(house)).toBeVisible();
       const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
@@ -1256,7 +1303,7 @@ test.describe('the picture of a heating tile', () => {
     test('a save merges into what the house has now: a picture another screen chose meanwhile stays', async ({
       house,
     }) => {
-      await tile(house, 'bedroom').click();
+      await tile(house, 'bedroom').click(CORNER);
       await gear(house).click();
       await expect(options(house).first()).toHaveAttribute('aria-checked', 'true');
       // another screen saves the office's picture after this one read the house's value
@@ -1274,7 +1321,7 @@ test.describe('the picture of a heating tile', () => {
     });
 
     test('the house’s sheet has no gear, and no Picture row', async ({house}) => {
-      await tile(house, 'house').click();
+      await tile(house, 'house').click(CORNER);
       await expect(pane(house).locator('hp-climate-controls')).toBeVisible();
       await expect(gear(house)).toHaveCount(0);
       await expect(pane(house).locator('hp-climate-controls .clbl', {hasText: 'Picture'})).toHaveCount(0);
@@ -1286,7 +1333,7 @@ test.describe('the picture of a heating tile', () => {
 
     test('the gear is “Réglages” and its menu is the image’s', async ({house}) => {
       await house.tab('climate');
-      await tile(house, 'bedroom').click();
+      await tile(house, 'bedroom').click(CORNER);
       await pane(house).getByRole('button', {name: 'Réglages'}).click();
       await expect(pane(house).getByRole('menu', {name: 'Image'}).getByRole('menuitemradio')).toHaveText([
         'Plinthe',
@@ -1302,7 +1349,7 @@ test.describe('the picture of a heating tile', () => {
 
     test('the gear is there too, and a choice saves', async ({house}) => {
       await house.tab('climate');
-      await tile(house, 'bedroom').click();
+      await tile(house, 'bedroom').click(CORNER);
       await expect(controls(house).locator('hp-seg')).toHaveCount(0);
       await gear(house).click();
       await expect(options(house)).toHaveText(['Baseboard', 'Convector', 'Radiator', 'Thermostat']);
@@ -1325,7 +1372,7 @@ test.describe('the picture of a heating tile', () => {
         attributes: {hvac_action: 'heating', current_temperature: 19.5, temperature: 22, min_temp: 16, max_temp: 30},
       });
       await house.tab('climate');
-      await item(house, 'hp').click();
+      await item(house, 'hp').click(CORNER);
       await expect(detail(house).locator('h3')).toHaveText('Heat pump');
       await expect(gear(house)).toHaveCount(0);
     });
@@ -1344,7 +1391,7 @@ test.describe('the picture of a heating tile', () => {
       await house.tab('climate');
       await expect(tileHost(house, 'bedroom')).toHaveAttribute('object', 'radiator');
       await expect(tileHost(house, 'office')).toHaveAttribute('object', 'baseboard');
-      await tile(house, 'bedroom').click();
+      await tile(house, 'bedroom').click(CORNER);
       await expect(controls(house)).toBeVisible();
       await expect(gear(house)).toHaveCount(0);
       await expect(controls(house).locator('.clbl', {hasText: 'Picture'})).toHaveCount(0);
@@ -1372,7 +1419,7 @@ test.describe('the climate sheet’s two columns', () => {
   }) => {
     tabletOnly();
     await house.tab('climate');
-    await tile(house, 'bedroom').click();
+    await tile(house, 'bedroom').click(CORNER);
     await expect(charts(house)).toHaveCount(1);
     const {width, dial, quick, figures, chart, head} = await sides(house);
     expect(dial.x + dial.width).toBeLessThanOrEqual(width / 2 + 24);
@@ -1410,7 +1457,7 @@ test.describe('the climate sheet’s two columns', () => {
       tabletOnly();
       await house.page.setViewportSize(size);
       await house.tab('climate');
-      await tile(house, 'bedroom').click();
+      await tile(house, 'bedroom').click(CORNER);
       await expect(charts(house)).toHaveCount(1);
       const {width, dial, quick, figures} = await sides(house);
       expect(dial.x + dial.width).toBeLessThanOrEqual(width / 2 + 24);
@@ -1427,7 +1474,7 @@ test.describe('the climate sheet’s two columns', () => {
     tabletOnly();
     await house.page.setViewportSize({width: 768, height: 1024});
     await house.tab('climate');
-    await tile(house, 'bedroom').click();
+    await tile(house, 'bedroom').click(CORNER);
     await expect(charts(house)).toHaveCount(1);
     const {width, dial, quick, figures, chart} = await sides(house);
     expect(dial.width).toBeGreaterThanOrEqual(480);
@@ -1444,7 +1491,7 @@ test.describe('the climate sheet’s two columns', () => {
     tabletOnly();
     await house.page.setViewportSize({width: 768, height: 1024});
     await house.tab('climate');
-    await tile(house, 'bedroom').click();
+    await tile(house, 'bedroom').click(CORNER);
     const close = (await sheet(house).getByRole('button', {name: 'Close'}).boundingBox())!;
     const gearBox = (await pane(house).getByRole('button', {name: 'Settings'}).boundingBox())!;
     expect(Math.abs(gearBox.y - close.y)).toBeLessThan(4);
@@ -1459,7 +1506,7 @@ test.describe('the climate sheet’s two columns', () => {
   }) => {
     tabletOnly();
     await house.tab('climate');
-    await tile(house, 'bedroom').click();
+    await tile(house, 'bedroom').click(CORNER);
     await expect(detail(house).locator('.cdet')).toHaveClass(/split/);
     await sheet(house)
       .locator('.panel')
@@ -1488,7 +1535,7 @@ test.describe('the climate sheet’s two columns', () => {
     tabletOnly();
     await house.page.setViewportSize({width: 1180, height: 600});
     await house.tab('climate');
-    await tile(house, 'bedroom').click();
+    await tile(house, 'bedroom').click(CORNER);
     await expect(charts(house)).toHaveCount(1);
     const before = (await detail(house).locator('hp-dial .dial').boundingBox())!;
     await detail(house).locator('.note').scrollIntoViewIfNeeded();
@@ -1501,7 +1548,7 @@ test.describe('the climate sheet’s two columns', () => {
   test('on a phone: one column, the dial first and the figures and the chart under it', async ({house}) => {
     phoneOnly();
     await house.tab('climate');
-    await tile(house, 'bedroom').click();
+    await tile(house, 'bedroom').click(CORNER);
     await expect(charts(house)).toHaveCount(1);
     const {dial, quick, figures, chart} = await sides(house);
     expect(dial.width).toBeLessThanOrEqual(262);
@@ -1516,7 +1563,7 @@ test.describe('the climate sheet’s two columns', () => {
     test('on a tablet: one column, the gauge, the figures and the chart under the controls', async ({house}) => {
       tabletOnly();
       await house.tab('climate');
-      await tile(house, 'bedroom').click();
+      await tile(house, 'bedroom').click(CORNER);
       await expect(detail(house).locator('.cdet')).not.toHaveClass(/split/);
       const quick = (await controls(house).locator('.quick').boundingBox())!;
       const figures = (await detail(house).locator('.tiles').boundingBox())!;
@@ -1553,7 +1600,7 @@ test.describe('the dial’s knob and arc, on a phone', () => {
   const open = async (house: House, key: string) => {
     phoneOnly();
     await house.tab('climate');
-    await tile(house, key).click();
+    await tile(house, key).click(CORNER);
     await expect(dial(house).locator('[role="slider"]')).toBeVisible();
   };
   // the setpoint under a pointer, as the drag tests above place it: 270 degrees round from 135 on the 5 to 30 scale
@@ -1740,7 +1787,7 @@ test.describe('a room’s anomaly note, on both shapes', () => {
     await expect(page(house).locator('hp-device-tile .tnote')).toHaveCount(1);
     // four tiles and a sheet ask the one window, which the cache answers once
     expect(await roomMeans(house)).toBe(1);
-    await tile(house, 'office').click();
+    await tile(house, 'office').click(CORNER);
     const note = detail(house).locator('hp-note.anote');
     await expect(note).toHaveText(WARMER);
     await expect(note.locator('[aria-live], [tabindex], button')).toHaveCount(0);
@@ -1767,7 +1814,7 @@ test.describe('anomaly notes on a usual day, and turned off', () => {
     await expect(tileHost(house, 'office').locator('.kind')).toBeVisible();
     await expect.poll(() => roomMeans(house)).toBe(1);
     await expect(page(house).locator('hp-device-tile .tnote')).toHaveCount(0);
-    await tile(house, 'office').click();
+    await tile(house, 'office').click(CORNER);
     await expect(detail(house).locator('h3')).toHaveText('Office');
     await expect(detail(house).locator('hp-note')).toHaveCount(0);
   });
@@ -1784,11 +1831,191 @@ test.describe('anomaly notes on a usual day, and turned off', () => {
     test('no line and no read of the rooms’ daily means', async ({house}) => {
       await house.tab('climate');
       await expect(tileHost(house, 'office').locator('.kind')).toBeVisible();
-      await tile(house, 'office').click();
+      await tile(house, 'office').click(CORNER);
       await expect(detail(house).locator('h3')).toHaveText('Office');
       await expect(page(house).locator('hp-device-tile .tnote')).toHaveCount(0);
       await expect(detail(house).locator('hp-note')).toHaveCount(0);
       expect(await roomMeans(house)).toBe(0);
+    });
+  });
+});
+
+// spec 48: a door, window or opening contact left open while the heating it belongs to runs; the pill beside the bar's chips counts the minutes
+describe_opening();
+function describe_opening() {
+  const DOOR = 'binary_sensor.front_door';
+  const pill = (house: House) => page(house).locator('hp-climate-opening');
+  const open = (house: House, minutes: number) => house.setStateSince(DOOR, {state: 'on'}, minutes * 60_000);
+
+  test.describe('an opening while the heat runs', () => {
+    test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
+    test.beforeEach(async ({house}) => {
+      tabletOnly();
+      await house.tab('climate');
+    });
+
+    test('the full house has no pill, and a door open less than the open time says nothing', async ({house}) => {
+      await expect(pill(house).locator('.chip')).toHaveCount(0);
+      expect(await barLayout(house).then(l => l.chips)).toHaveLength(3);
+      // the outside is 4.2°, so the open time is 5 minutes
+      await open(house, 4);
+      await expect(pill(house).locator('.chip')).toHaveCount(0);
+    });
+
+    test('says how long the door has been open, then that it was closed, then nothing', async ({house}) => {
+      await open(house, 4);
+      await house.clock.fastForward(61_000);
+      await expect(pill(house).locator('.chip')).toHaveText('Front door open 5 min while the heat runs');
+      await expect(pill(house)).toHaveAttribute('data-state', 'open');
+      await expect(pill(house).locator('[aria-live], [role="status"]')).toHaveCount(0);
+      await house.setStateSince(DOOR, {state: 'off'}, 0);
+      await expect(pill(house).locator('.chip')).toHaveText('Last door closed just now');
+      await house.clock.fastForward(3 * 60_000);
+      await expect(pill(house).locator('.chip')).toHaveText('Last door closed 3 min ago');
+      await house.clock.fastForward(7 * 60_000);
+      await expect(pill(house).locator('.chip')).toHaveCount(0);
+      expect(house.calls).toEqual([]);
+    });
+
+    test('has no serious or critical accessibility finding with the pill shown', async ({house}) => {
+      await open(house, 12);
+      await expect(pill(house).locator('.chip')).toHaveText('Front door open 12 min while the heat runs');
+      const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+      expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+    });
+
+    test('a door open while its room is idle and no room heats says nothing', async ({house}) => {
+      for (const room of ['living_room', 'bedroom']) {
+        await house.setState(`climate.${room}`, {attributes: {hvac_action: 'idle'}});
+        await house.setState(`sensor.${room}_power`, {state: '0'});
+      }
+      await open(house, 12);
+      await expect(pill(house).locator('.chip')).toHaveCount(0);
+    });
+  });
+
+  test.describe('with the front door ignored', () => {
+    test.use({houseOpts: {cfg: {...FULL_CFG, comfort: {ignore: [DOOR]}}, time: AFTERNOON}});
+    test('it is never counted', async ({house}) => {
+      tabletOnly();
+      await house.tab('climate');
+      await open(house, 12);
+      await expect(pill(house).locator('.chip')).toHaveCount(0);
+    });
+  });
+
+  test.describe('with a longer open time', () => {
+    test.use({houseOpts: {cfg: {...FULL_CFG, comfort: {open_minutes: 15}}, time: AFTERNOON}});
+    test('a door open 12 minutes says nothing, and 15 says so', async ({house}) => {
+      tabletOnly();
+      await house.tab('climate');
+      await open(house, 12);
+      await expect(pill(house).locator('.chip')).toHaveCount(0);
+      await house.clock.fastForward(3 * 60_000 + 1_000);
+      await expect(pill(house).locator('.chip')).toHaveText('Front door open 15 min while the heat runs');
+    });
+  });
+}
+
+// The rooms as one list (a person's view of the page, `dashboard.list`): the toggle at the bar's end draws the thermostat tiles as one card of rows where the first tile was, saves the choice in the person's own user data,
+// and a row opens the same detail sheet a tile does. The layout the house saved is never written by it.
+test.describe('the rooms as a list', () => {
+  const toggle = (house: House) => bar(house).locator('hp-view-toggle button');
+  const list = (house: House) => page(house).locator('hp-climate-rooms');
+  const rows = (house: House) => list(house).locator('button.row');
+  const views = (house: House) =>
+    house.ws
+      .filter(m => m.type === 'frontend/set_user_data')
+      .map(m => (m.value as {views?: Record<string, string>}).views);
+  const gridKeys = (house: House) =>
+    house
+      .root()
+      .locator(`${GRID} > [data-key]`)
+      .evaluateAll(els => els.map(el => el.getAttribute('data-key')));
+
+  test.beforeEach(async ({house}) => {
+    await house.tab('climate');
+  });
+
+  test('the toggle draws the rooms as one list where the tiles were, saved as the person’s own, and back again', async ({
+    house,
+  }) => {
+    await expect(toggle(house)).toHaveAccessibleName('Show as a list');
+    await expect(toggle(house)).toHaveAttribute('aria-pressed', 'false');
+    await toggle(house).click();
+    await expect(toggle(house)).toHaveAttribute('aria-pressed', 'true');
+    expect(await gridKeys(house)).toEqual([
+      'climate:house',
+      'climate:rooms',
+      'climate:all',
+      ...ORDER.filter(key => key.startsWith('climate:figure:')),
+      'climate:history',
+    ]);
+    await expect(list(house)).toHaveAttribute('data-size', 'row');
+    await expect(rows(house)).toHaveCount(4);
+    await expect(list(house).locator('.name')).toHaveText(['Bedroom', 'Garage', 'Living room', 'Office']);
+    await expect.poll(() => views(house).at(-1)).toEqual({climate: 'list'});
+    expect(house.ws.filter(m => m.type === 'frontend/set_system_data')).toEqual([]);
+    await toggle(house).click();
+    await expect(toggle(house)).toHaveAttribute('aria-pressed', 'false');
+    expect(await itemKeys(house)).toEqual(ORDER);
+    await expect.poll(() => views(house).at(-1)).toEqual({});
+  });
+
+  test('a row says the room, its readings and its setpoint, lit while it heats, and opens the room’s detail', async ({
+    house,
+  }) => {
+    await toggle(house).click();
+    const bedroom = rows(house).first();
+    await expect(bedroom).toHaveAccessibleName(
+      /^Bedroom, 20\.8°(, (rising|falling))?, humidity 47%(, (rising|falling))?, set to 21\.0°, heating$/,
+    );
+    await expect(bedroom.locator('.set')).toHaveClass(/\bheat\b/);
+    await expect(rows(house).nth(1).locator('.set')).not.toHaveClass(/\bheat\b/);
+    expect((await bedroom.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await rows(house).nth(3).click();
+    await expect(sheet(house)).toBeVisible();
+    await expect(detail(house).getByRole('heading', {name: 'Office'})).toBeVisible();
+  });
+
+  test('the rows scroll sideways together when they are wider than the card', async ({house}) => {
+    phoneOnly();
+    await toggle(house).click();
+    const sizes = await list(house).evaluate(host => {
+      const scroll = host.shadowRoot!.querySelector<HTMLElement>('.scroll')!;
+      return {scroll: scroll.scrollWidth, client: scroll.clientWidth, swipe: scroll.hasAttribute('data-no-swipe')};
+    });
+    expect(sizes.scroll).toBeGreaterThan(sizes.client);
+    expect(sizes.swipe).toBe(true);
+  });
+
+  test('edit mode arranges the tiles, and the toggle is gone while it does', async ({house}) => {
+    await toggle(house).click();
+    await expect(list(house)).toBeVisible();
+    await house.root().locator('#gear').click();
+    await house.root().locator('[data-edit]').click();
+    await expect(page(house)).toHaveAttribute('editing');
+    await expect(list(house)).toHaveCount(0);
+    await expect(bar(house).locator('hp-view-toggle')).toHaveCount(0);
+    expect(await itemKeys(house)).toEqual(ORDER);
+  });
+
+  test('has no serious or critical accessibility finding with the list shown', async ({house}) => {
+    await toggle(house).click();
+    await expect(rows(house)).toHaveCount(4);
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+  });
+
+  test.describe('in Québec French', () => {
+    test.use({houseOpts: {cfg: FULL_CFG, lang: 'fr'}});
+
+    test('the toggle and a row speak French', async ({house}) => {
+      await expect(toggle(house)).toHaveAccessibleName('Afficher en liste');
+      await toggle(house).click();
+      await expect(rows(house).first()).toHaveAccessibleName(
+        /^.+, 20,8°.*humidité 47.{1,2}%.*réglé à 21,0°, en chauffe$/,
+      );
     });
   });
 });

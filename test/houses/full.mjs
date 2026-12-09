@@ -59,6 +59,9 @@ b.add('lock.charger_lock', 'unlocked');
       min_temp: 5,
       max_temp: 30,
       friendly_name: areas[k].name,
+      // spec 48: the bedroom's thermostat reads its humidity, the office's its battery (an attribute, so the batteries list is unchanged)
+      ...(k === 'bedroom' && {current_humidity: 47}),
+      ...(k === 'office' && {battery_level: 64}),
     },
     {area_id: k, platform: 'demo'},
   );
@@ -166,9 +169,19 @@ b.add(
   {
     device_class: 'tv',
     source: 'Netflix',
+    // two inputs and four apps: the remote's input control and its app chips (spec 53)
+    source_list: ['TV', 'HDMI', 'Netflix', 'YouTube', 'Prime Video', 'Disney+'],
     friendly_name: 'Living room TV',
-    supported_features: 16 | 32 | 4 | 1 | 8 | 128 | 256,
+    supported_features: 16 | 32 | 4 | 1 | 8 | 128 | 256 | 1024 | 2048,
   },
+  {platform: 'samsungtv', area_id: 'living_room', device_id: 'tv1'},
+  {id: 'tv1', area_id: 'living_room', name: 'Living room TV'},
+);
+// the television's remote: the remote sheet's arrows, OK, Back and Home send through it (spec 53)
+b.add(
+  'remote.living_room_tv',
+  'on',
+  {friendly_name: 'Living room TV'},
   {platform: 'samsungtv', area_id: 'living_room', device_id: 'tv1'},
   {id: 'tv1', area_id: 'living_room', name: 'Living room TV'},
 );
@@ -180,7 +193,10 @@ b.add(
     media_title: 'Test tone',
     media_artist: 'Nobody',
     volume_level: 0.35,
-    supported_features: 16 | 32 | 4 | 1 | 16384,
+    // shuffle and repeat, which the player draws (spec 53)
+    shuffle: false,
+    repeat: 'off',
+    supported_features: 16 | 32 | 4 | 1 | 16384 | 32768 | 262144,
   },
   {platform: 'cast', area_id: 'living_room'},
 );
@@ -704,6 +720,50 @@ b.add('sensor.network_dhcp', 46, {
   ],
 });
 
+// Home Assistant's own health (spec 49): the backup integration's four sensors and three updates of its own software, all healthy; the UniFi gateway's firmware above is `on` and must not count.
+// The rows are the integrations' own shape: `platform: 'backup'` with a `translation_key` for each sensor, and `platform: 'hassio'` or `'marketplace'` for the updates.
+const BACKUP = {id: 'ha_backup', name: 'Backup'};
+const backup = translation_key => ({platform: 'backup', device_id: 'ha_backup', translation_key});
+b.add(
+  'sensor.backup_backup_manager_state',
+  'idle',
+  {device_class: 'enum', friendly_name: 'Backup Backup Manager state'},
+  backup('backup_manager_state'),
+  BACKUP,
+);
+b.add(
+  'sensor.backup_last_successful_automatic_backup',
+  fromNow(-20 * 3600e3),
+  {device_class: 'timestamp', friendly_name: 'Backup Last successful automatic backup'},
+  backup('last_successful_automatic_backup'),
+);
+b.add(
+  'sensor.backup_last_attempted_automatic_backup',
+  fromNow(-20 * 3600e3),
+  {device_class: 'timestamp', friendly_name: 'Backup Last attempted automatic backup'},
+  backup('last_attempted_automatic_backup'),
+);
+b.add(
+  'sensor.backup_next_scheduled_automatic_backup',
+  nextAt(4, 45),
+  {device_class: 'timestamp', friendly_name: 'Backup Next scheduled automatic backup'},
+  backup('next_scheduled_automatic_backup'),
+);
+const own = (platform, title, installed, latest) => [
+  {
+    title,
+    installed_version: installed,
+    latest_version: latest,
+    skipped_version: null,
+    in_progress: false,
+    friendly_name: `${title} Update`,
+  },
+  {platform},
+];
+b.add('update.home_assistant_core_update', 'off', ...own('hassio', 'Home Assistant Core', '2026.12.0', '2026.12.0'));
+b.add('update.studio_code_server_update', 'off', ...own('hassio', 'Studio Code Server', '6.0.1', '6.0.1'));
+b.add('update.home_panel_update', 'off', ...own('marketplace', 'Home panel', '3.3.1', '3.3.1'));
+
 export const {states, entities, devices} = b.data;
 export {areas};
 export const {config, user, users, services} = bare;
@@ -785,4 +845,19 @@ export const automations = [
     },
   },
 ];
-export const house = {states, entities, devices, areas, automations, calendars, todos, config, user, users, services};
+/** The repairs Home Assistant has waiting (`repairs/list_issues`, spec 49): none in a healthy house. */
+export const repairs = [];
+export const house = {
+  states,
+  entities,
+  devices,
+  areas,
+  automations,
+  calendars,
+  todos,
+  repairs,
+  config,
+  user,
+  users,
+  services,
+};

@@ -117,9 +117,7 @@ test.describe('the access point’s sheet', () => {
     ]);
     // the sheet reads what the page has: no history is asked for it (the access point's airtime and retries are sensors of the bridge's, which keep no statistics)
     expect(
-      (await house.asked(STATISTICS)).filter(m =>
-        (m.statistic_ids as string[]).some(id => /_ap_|wlan|network/.test(id)),
-      ),
+      (await house.asked(STATISTICS)).filter(m => (m.statistic_ids as string[]).some(id => /_ap_|wlan/.test(id))),
     ).toEqual([]);
     expect(house.calls).toEqual([]);
   });

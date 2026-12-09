@@ -3,6 +3,7 @@
 // `deps.t` and every number through `deps.fmt`, takes a held setpoint or mode from `deps.overlay` (ADR 0023), and delegates the drawings to the pure geometry of
 // dial-geometry.ts and gauge-geometry.ts. Each rule is the legacy panel's own (`climateSummary`, `climInfo`, `renderClimateHead`, `renderClimateControls`), which #244 to #248 deleted.
 // Must not: import the DOM, Lit or the shell, read the clock, hold text the household reads (a catalog key says it), or decide the frost guard's commands (commands.ts does).
+import {extremes} from '../../core/extremes.ts';
 import {capitalWords, DASH} from '../../core/figures.ts';
 import type {HeaterPicture} from '../../core/ha.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
@@ -527,13 +528,8 @@ function houseHead(
   const {t, fmt} = deps;
   const {rooms} = inputs;
   const house = items[0];
-  const read = rooms
-    .flatMap(room =>
-      room.temperature === null ? [] : [{key: room.key, name: roomName(room, deps), temperature: room.temperature}],
-    )
-    .sort((a, b) => b.temperature - a.temperature);
-  const warmest = read[0];
-  const coolest = read[read.length - 1];
+  const read = rooms.map(room => ({key: room.key, name: roomName(room, deps), temperature: room.temperature}));
+  const {highest: warmest, lowest: coolest} = extremes(read, room => room.temperature);
   // a tile with a reading leads to that room's chart; one without (no room reads) is a plain tile
   const named = (room: typeof warmest, label: MessageKey): DetailTile => {
     const tile: DetailTile = {

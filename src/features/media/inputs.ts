@@ -45,7 +45,27 @@ export interface SpeakerInputs extends Speaker {
   picture: string | null;
   /** The volume, from 0 to 1, or null when the player has no volume. */
   volume: number | null;
+  /** Shuffle is on; null when the player does not say. */
+  shuffle: boolean | null;
+  /** `off`, `all` or `one`; null when the player does not say. */
+  repeat: 'off' | 'all' | 'one' | null;
+  /** The players it plays with (`group_members`), itself included; empty when it plays alone or does not say. */
+  groupMembers: string[];
+  /** The source it plays from, or null. */
+  source: string | null;
+  /** The sources it can play from (`source_list`); empty when it gives none. */
+  sources: string[];
 }
+
+/** A list attribute's strings, or an empty list. */
+const textsOf = (states: HassEntities, id: string, name: string): string[] => {
+  const value: unknown = states[id]?.attributes[name];
+  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
+};
+
+/** The repeat mode a player reports, or null. */
+const repeatOf = (value: unknown): SpeakerInputs['repeat'] =>
+  value === 'off' || value === 'all' || value === 'one' ? value : null;
 
 export interface MediaInputs {
   tv: TvInputs | null;
@@ -72,6 +92,12 @@ export function readMedia(
       album: textAttributeOf(states, speaker.id, 'media_album_name'),
       picture: textAttributeOf(states, speaker.id, 'entity_picture'),
       volume: numberAttributeOf(states, speaker.id, 'volume_level'),
+      shuffle:
+        typeof states[speaker.id].attributes.shuffle === 'boolean' ? !!states[speaker.id].attributes.shuffle : null,
+      repeat: repeatOf(states[speaker.id].attributes.repeat),
+      groupMembers: textsOf(states, speaker.id, 'group_members'),
+      source: textAttributeOf(states, speaker.id, 'source'),
+      sources: textsOf(states, speaker.id, 'source_list'),
     })),
   };
 }

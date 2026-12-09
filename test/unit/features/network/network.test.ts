@@ -46,6 +46,7 @@ import {
 import {networkBrief, networkModel, switchSheetModel} from '../../../../src/features/network/model.ts';
 import {
   AP_SHEET,
+  INTERNET_SHEET,
   SWITCH_SHEET,
   TILE_SHEET,
   apKeyOf,
@@ -1024,7 +1025,7 @@ describe('the kinds', () => {
 });
 
 describe('the descriptor', () => {
-  test('is the thirteenth subject: a teal Wi-Fi button under More on a phone, with the bar and the page of a dashboard and the switch sheet over the screen', () => {
+  test('is the thirteenth subject: a teal Wi-Fi button under More on a phone, with the bar and the page of a dashboard and the switch sheet and the Internet detail over the screen', () => {
     expect(networkFeature).toMatchObject({
       key: 'network',
       title: 'network.title',
@@ -1032,8 +1033,13 @@ describe('the descriptor', () => {
       color: 'var(--m-teal)',
       phoneBar: false,
     });
-    expect(networkFeature.overSheets).toEqual([SWITCH_SHEET, AP_SHEET, TILE_SHEET]);
-    expect([SWITCH_SHEET, AP_SHEET, TILE_SHEET]).toEqual(['network.switch', 'network.ap', 'network.tile']);
+    expect(networkFeature.overSheets).toEqual([SWITCH_SHEET, AP_SHEET, TILE_SHEET, INTERNET_SHEET]);
+    expect([SWITCH_SHEET, AP_SHEET, TILE_SHEET, INTERNET_SHEET]).toEqual([
+      'network.switch',
+      'network.ap',
+      'network.tile',
+      'network.internet',
+    ]);
     expect(networkFeature.detailSheet).toBeUndefined();
   });
 
@@ -1047,24 +1053,28 @@ describe('the descriptor', () => {
       }) as unknown as FeatureEnv;
     // the switch sheet is always there, told which device (or none); the access point's sheet and the history are there only while open
     const values = (open: Record<string, string>) => {
-      const [sw, ap, tile] = networkFeature.dashboard!.sheets!(hosted(open)).values;
+      const [sw, ap, tile, internet] = networkFeature.dashboard!.sheets!(hosted(open)).values;
       const inner = (value: unknown) => (value as {values?: unknown[]}).values?.[0];
       return [
         sw,
         ap === undefined || typeof ap === 'symbol' ? null : inner(ap),
         tile === undefined || typeof tile === 'symbol' ? null : inner(tile),
+        internet,
       ];
     };
-    expect(values({[SWITCH_SHEET]: 'u_sw'})).toEqual(['u_sw', null, null]);
-    expect(values({})).toEqual([undefined, null, null]);
-    expect(values({[AP_SHEET]: 'u_ap1'})).toEqual([undefined, 'u_ap1', null]);
+    expect(values({[SWITCH_SHEET]: 'u_sw'})).toEqual(['u_sw', null, null, false]);
+    expect(values({})).toEqual([undefined, null, null, false]);
+    expect(values({[AP_SHEET]: 'u_ap1'})).toEqual([undefined, 'u_ap1', null, false]);
     expect(values({[TILE_SHEET]: 'sensor.wlan_family_clients'})).toEqual([
       undefined,
       null,
       'sensor.wlan_family_clients',
+      false,
     ]);
+    // the Internet detail is open only when asked for
+    expect(values({[INTERNET_SHEET]: ''})).toEqual([undefined, null, null, true]);
     // a request with no key draws nothing of its own
-    expect(values({[AP_SHEET]: ''})).toEqual([undefined, null, null]);
+    expect(values({[AP_SHEET]: ''})).toEqual([undefined, null, null, false]);
     // the pane is the same sheets
     expect(networkFeature.pane(hosted({[SWITCH_SHEET]: 'u_sw'})).values?.[0]).toBe('u_sw');
   });

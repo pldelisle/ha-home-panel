@@ -1,7 +1,7 @@
 // sceneTiles: the Home scenes row, from the test house and from literal scenes; the expected lines are literals, in both languages.
 import {describe, expect, test} from 'vitest';
 import {K, SCENE_RAN_MS} from '../../../../src/features/media/commands.ts';
-import {hasScenes, sceneIcon, sceneTiles} from '../../../../src/features/media/scenes.ts';
+import {hasScenes, sceneTiles} from '../../../../src/features/media/scenes.ts';
 import {OverlayStore} from '../../../../src/ui/overlay-store.ts';
 import {entity, type FakeHass} from '../../fake-hass.ts';
 import {NOW, depsOf, fullHouse, houseOf, readingOf, type Language} from './support.ts';
@@ -40,6 +40,8 @@ describe('the test house', () => {
         active: false,
         pressed: undefined,
         disabled: false,
+        swatches: [],
+        last: false,
       },
       {
         id: 'scene.dinner',
@@ -50,6 +52,8 @@ describe('the test house', () => {
         active: false,
         pressed: undefined,
         disabled: false,
+        swatches: [],
+        last: false,
       },
       {
         id: 'input_boolean.kids_bedtime',
@@ -60,6 +64,8 @@ describe('the test house', () => {
         active: false,
         pressed: 'false',
         disabled: false,
+        swatches: [],
+        last: false,
       },
     ]);
   });
@@ -105,8 +111,29 @@ describe('a scene', () => {
   test('says when it last ran, in minutes, in English and in French', () => {
     expect(line('en', 'scene.a')).toBe('Last 1 min ago');
     expect(line('fr', 'scene.a')).toBe('Il y a 1 min');
-    expect(line('en', 'scene.e')).toBe('Last just now');
-    expect(line('fr', 'scene.e')).toBe("À l'instant");
+  });
+
+  test('marks the latest of the scenes that have run as used last, and words it so', () => {
+    expect(line('en', 'scene.e')).toBe('Used last just now');
+    expect(line('fr', 'scene.e')).toBe("Utilisée à l'instant");
+    const used = tilesOf(house, 'en').filter(tile => tile.last);
+    expect(used.map(tile => tile.id)).toEqual(['scene.e']);
+  });
+
+  test('says Done, not Used last, for a scene just run', () => {
+    expect(line('en', 'scene.e', holding({[K.ran('scene.e')]: true}))).toBe('Done');
+  });
+
+  test('passes the looks it is given through to their scene, and no other', () => {
+    const {states, registries} = readingOf(house);
+    const looks = {'scene.a': [{color: 'rgb(255 167 87)', level: 0.7, on: true}]};
+    const tiles = sceneTiles(states, registries, {scenes: [], modes: []}, nothingHeld, {
+      ...depsOf(house, 'en'),
+      now: NOW,
+      looks,
+    });
+    expect(tiles.find(t => t.id === 'scene.a')?.swatches).toEqual(looks['scene.a']);
+    expect(tiles.find(t => t.id === 'scene.c')?.swatches).toEqual([]);
   });
 
   test('says the date of a run that is a day old or more', () => {
@@ -152,6 +179,26 @@ describe('a scene', () => {
   });
 });
 
+describe('Used last', () => {
+  test('is not marked with one scene that has run, as the test house has', () => {
+    expect(tilesOf(fullHouse, 'en').filter(tile => tile.last)).toEqual([]);
+  });
+
+  test('is marked on the later of two scenes of the test house', () => {
+    const {states, registries} = readingOf(fullHouse);
+    const later = {
+      ...states,
+      'scene.movie_night': {...states['scene.movie_night'], state: new Date(NOW - 3600e3).toISOString()},
+    };
+    const tiles = sceneTiles(later, registries, {scenes: [], modes: []}, nothingHeld, {
+      ...depsOf(fullHouse, 'en'),
+      now: NOW,
+    });
+    expect(tiles.find(t => t.last)?.id).toBe('scene.movie_night');
+    expect(tiles.find(t => t.id === 'scene.movie_night')?.subLine).toBe('Used last 1 h ago');
+  });
+});
+
 describe('a mode', () => {
   const house = houseOf(
     [],
@@ -186,22 +233,6 @@ describe('a mode', () => {
   test('shows the value the overlay holds, until Home Assistant agrees', () => {
     const held = holding({[K.on('input_boolean.off')]: true});
     expect(tilesOf(house, 'en', {modes}, held)[1]).toMatchObject({subLine: 'On', active: true, pressed: 'true'});
-  });
-});
-
-describe('sceneIcon', () => {
-  test.each([
-    ['scene.night_mode', 'moon'],
-    ['scene.bedtime', 'moon'],
-    ['scene.movie_night', 'tv'],
-    ['scene.film', 'tv'],
-    ['scene.dinner', 'dinner'],
-    ['scene.souper', 'dinner'],
-    ['scene.away', 'exit'],
-    ['scene.leaving', 'exit'],
-    ['scene.relax', 'house'],
-  ])('%s is %s', (id, icon) => {
-    expect(sceneIcon(id)).toBe(icon);
   });
 });
 

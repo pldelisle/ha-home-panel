@@ -42,7 +42,7 @@ Every section is optional. A section shows only when its entities exist, so a ho
 
 ## Install
 
-**What it needs.** Home Assistant 2025.8 or later. A browser at Safari 26 or iOS 26, or a current Chrome, Edge or Firefox: the JavaScript is built for ES2025 (Safari 26, Chrome 136, Firefox 138), and older browsers are not supported.
+**What it needs.** Home Assistant 2025.8 or later. A browser at Safari 26 or iOS 26, or a current Chrome, Edge or Firefox: the JavaScript is built for ES2025 (Safari 26, Chrome 136, Firefox 138), and older browsers are not supported. CI runs the tests in Chromium and in WebKit (Playwright's build, the engine of Safari and iOS).
 That leaves out many older wall tablets today, an iPad that cannot update to iPadOS 26 among them: the panel does not open there. Try the device's browser on the [latest release](../../releases/latest) before you mount it on the wall.
 
 There are two ways to install it. **With HACS** is the one to pick unless you have a reason: no file to copy, no YAML, and each release is offered as an update. **By hand** is the zip and a `panel_custom:` block. Use one or the other, not both.
@@ -91,7 +91,7 @@ The by-hand install and the [updater](#update-from-home-assistant) take the late
        sidebar_title: Home panel
        sidebar_icon: mdi:home-analytics
        url_path: home-panel
-       module_url: /local/home-panel/home-panel.js?v=3.3.0
+       module_url: /local/home-panel/home-panel.js?v=3.5.0
    ```
 
 4. Restart Home Assistant. The panel shows up in the sidebar.
@@ -132,6 +132,19 @@ Everything else is set in **House settings**, under the gear (admins only): name
 The options can also be written in YAML, as a `config:` block under the `panel_custom:` panel of a by-hand install; [examples/configuration.yaml](examples/configuration.yaml) lists every option with a comment, and the sections below use its names.
 The panel reads one source at a time: the options saved in House settings when there are some, else the YAML block. Under a YAML block, House settings shows it read-only with **Import and edit here**; its menu offers **Copy as YAML** and **Return to YAML** once the options are saved.
 On Energy and Climate a tile says in one line when yesterday stood out from its own month ("Used 3.1 kWh more than usual yesterday."): the water heater, the heating for a day that cold, the rest of the home, a room's temperature. The panel computes it from the recorder's statistics, no reading leaves the house, and a Hilo challenge day is never judged ([spec 37](docs/specs/37-anomaly-notes.md)); `anomaly_notes: false` turns the lines off.
+
+Climate also says what needs a look. The `comfort:` block sets what comfortable means in your house: the ends of the temperature (in your house's unit) and of the humidity, how many minutes a door or window may stay open while the heat runs, and the contacts never counted as an opening. Every key is optional ([spec 48](docs/specs/48-climate-at-a-glance.md)):
+
+```yaml
+comfort:
+  temperature_low: 19 # default 19 (66 in a house in °F)
+  temperature_high: 25 # default 25 (77 in °F)
+  humidity_low: 35 # percent; default 35
+  humidity_high: 60 # percent; default 60
+  open_minutes: 5 # 1 to 60; default 3, 5 or 10 by the outside temperature
+  ignore: [binary_sensor.bedroom_door] # never counted as an opening; default none
+```
+
 The house picture is also the wallpaper behind every pane under Liquid Glass, blurred and veiled; `wallpaper: none` keeps it on the weather card and takes it away from behind the panes. Settings has a Blur choice, Live, Light or Off, for a tablet that struggles with live blur.
 Under the greeting, Home says how the house is in a sentence, such as "All good. Car at 64%, doors closed, 2 lights on.", naming first what needs attention; `home_sentence: false` (or Home sentence, off, in House settings) turns it off, and the line under the greeting counts the items that need attention instead.
 On a tablet, the first touch of the morning (5:00 to noon) opens the Morning brief: today's weather, the temperatures, the car's charge, a Hilo challenge, the first events and the sunset, then what happened while you slept (each door's openings, who came or left, the car's finished charge, the water heater's heating, the lowest outside temperature). It shows once a morning per screen, closes by itself after 30 seconds, and a Morning brief card in the smart stack opens it again until noon; `morning_brief: {enabled: false}` turns it off and `sleep_from` moves the start of the night it tells ([spec 34](docs/specs/34-morning-brief.md)).
@@ -177,6 +190,18 @@ Two rooms can be linked so that one switch, brightness slider or colour slider m
         - lights: [light.living_room_lamps, light.tv_lamps]
           switch: input_boolean.living_room_lights_linked
         - [office, hallway]
+```
+
+The **Lights key** in the Lights bar is **All off** while a light is on and **Back on** while every light is off. Back on turns on the lights that were on when the house last went dark (read from Home Assistant's recorder, so every screen gives the same answer and nothing is stored), and it turns them on bare: a `light.turn_on` with the lights and nothing else, one call per Adaptive Lighting switch, so Adaptive Lighting picks the brightness and colour for the hour and no light is marked as set by hand. It never calls an `adaptive_lighting` or `switch` service. Every option is optional:
+
+```yaml
+      lights_key:
+        bring_back: last        # last (default): the lights on when the house went dark; set: always the lights below
+        lights: [light.living_room_lamps, light.kitchen_island]   # a group counts as its lights
+        remember_hours: 24      # 1 to 168: how far back the memory looks
+        scenes:                 # optional, for rooms without Adaptive Lighting only; none by default
+          - {at: '06:00', scene: scene.morning}
+          - {at: '18:00', scene: scene.evening}
 ```
 
 ### Which devices the panel shows
@@ -341,6 +366,19 @@ The **Devices** card says how many devices are connected and lists the devices t
           - binary_sensor.energy_gateway_ping
 ```
 
+### Home Assistant's own health
+
+For an admin, the Status checks (behind the attention pill) also say when Home Assistant itself needs a look, and nothing else: **repairs waiting** (red when one is critical; one you ignored in Settings, Repairs does not count), **updates to install** (naming up to three) and **Backup overdue** or **Last backup failed**. When all is well, they say "Home Assistant up to date" and "Backups up to date". Only Home Assistant's own software counts: Home Assistant Core, Operating System, Supervisor, the apps and the Marketplace's projects; a device's firmware never does. A house with no automatic backup set up is told nothing about backups. Nobody who is not an admin sees any of it, and the panel never asks Home Assistant for the repairs for them. The panel switches nothing: it never installs, fixes or backs up.
+
+The panel finds the updates by the integration that made them and the backup by the backup integration's own sensors, so there is nothing to configure; the block below only changes the defaults, and House settings has the same three fields under Home Assistant.
+
+```yaml
+      upkeep:
+        enabled: true # false: no repairs, updates or backup in the Status checks
+        backup_overdue_days: 7 # a backup older than this is overdue (1 to 60)
+        update_platforms: [hassio, marketplace, hacs] # the integrations whose updates are Home Assistant's own
+```
+
 ## Optional: the home health bridge
 
 If you run a [Prometheus](https://prometheus.io) monitoring stack with health rules (`home:scope_state` for each area and `home:attention_age_seconds` for each issue), a Home Assistant package can bring them to the panel as sensors: one for each of Internet, DNS, Pi-hole and UniFi, and one for the issues being watched. It also brings what the panel needs to tell whether the internet works: whether real websites answer over IPv4 and IPv6, the response time to two public targets, the speed now, which internet lines are up and their failover priority (from UnPoller), the last speed test, your plan's speed and the drops of the month. The Network page draws them as the Internet card, and the DNS card shows how many lookups the ad blocker stopped in the last 24 hours and how fast DNS answers (the package reads them from your ad blocker's exporter, whose job it calls `pihole`; change that in the package if yours differs). The package also brings the Wi-Fi's health from UnPoller: how busy each access point's airtime is (the panel draws it as a ring on the access point's tile), how many packets each access point resends, how many devices have a weak signal, how many people are on the VPN and how full each network's DHCP pool is. The Devices card says the weak signals and the VPN users, and names a network whose pool is 80 percent full or more. The panel joins an access point to the package's rows by its MAC address, else by the name your UniFi controller gives the device (not a name you gave it in Home Assistant).
@@ -399,6 +437,7 @@ Anyone can arrange the panel: what each page shows, in which order, and how big.
 | -------------------------------------------------- | ---------------------------------------------- |
 | ![Home in edit mode](docs/arrange-edit-tablet.png) | ![The library](docs/arrange-library-phone.png) |
 
+- **Hold a dock icon for quick actions.** Hold a dock icon for half a second (or right-click it, or press the menu key or Shift+F10 on it) and a small menu opens at the icon: on Lights, **All off** and your scenes (up to four, in the order of your `scenes:` option); on Media, **Pause** for what is playing and **Play** for what is paused. A tap still opens the page, and the other icons have no menu. It is off in edit mode, on a look-only screen and on the idle clock.
 - **Hold to edit.** Hold a finger on a tile, a card or the ground of a page for about a second. The tiles wobble (they take a dashed outline instead when your device asks for Reduce Motion) and a bar appears above the dock with **Add**, **Undo**, **Reset this page** and **Done**. There is a way in with no hold too: **Edit this page** in the Settings popup (the gear), a right click, or the menu key. Edit mode ends with Done, with Escape, when you go to another section, when the panel goes to its idle clock, or after three minutes without a touch. Nothing is lost by leaving: every change was saved as you made it.
 - **What can be arranged.** Home, each room's page, the Lights, Climate, Automations and Devices tabs and the pages you make yourself (below). The other tabs (Energy, Car and so on) stay as the panel composes them; you can only take their button out of the dock.
 - **Order.** Drag a tile where you want it and the others make room. Without a drag, a tile has a menu (the round button at its top right) with **Move earlier** and **Move later**, and a tile you have focused with the keyboard moves with the arrow keys.
@@ -438,6 +477,10 @@ npm run test:visual:docker           # compares every tab with its screenshot ba
 npm run test:visual:update           # records new baselines, inside Docker
 npm run test:visual:container        # the same two, through Apple's `container` CLI (container system start)
 npm run test:visual:update:container
+npm run test:visual:webkit:docker    # the tabs matrix in WebKit, compared with its own baselines, inside Docker
+npm run test:visual:webkit:update    # records them, inside Docker
+npm run test:visual:webkit:container # the same two, through `container`
+npm run test:visual:webkit:update:container
 ```
 
 If `npm run format:check` still fails after one `npm run format`, run `npm run format` again: Prettier settles some chains on the second pass.
@@ -455,6 +498,7 @@ The test server listens on port 4173 unless `E2E_PORT` names another, so several
 `npm run test:visual` runs the screenshot project against the baselines in `test/e2e/__screenshots__/`, and only ever inside the Playwright image
 (Linux arm64, as in CI): compare with `test:visual:docker` or `test:visual:container` (Apple's `container`, after `container system start`), rewrite with
 `test:visual:update` or `test:visual:update:container`. Baselines are only ever regenerated through the Docker or container script, never on the bare host.
+The WebKit baselines are the tabs matrix only, live under `test/e2e/__screenshots__/webkit/`, and are recorded only in the image too (a Mac's own WebKit draws text differently); CI's `webkit` job compares them.
 The scripts build `dist/` on your machine and only run Playwright inside Linux, because Vite's native bundler is installed for your platform, not for Linux's.
 
 The three pictures at the top of this file (`docs/tablet-home.png`, `docs/phone-home.png`, `docs/tablet-climate-dark.png`) are taken from the made-up house by `npm run readme:shots`, which runs `test/e2e/readme-shots.spec.ts` inside the same Playwright image, so the fonts and the edges match the baselines. Run it after a release that changes how Home or Climate look, and commit the three files it rewrites.

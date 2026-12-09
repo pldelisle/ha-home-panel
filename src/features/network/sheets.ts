@@ -1,4 +1,4 @@
-// The ids of the sheets Network asks the shell for, and the reader of what a card asks to show, for the card, the pane and the registry.
+// The ids of the sheets Network asks the shell for, and the reader of what a card asks to show, for the cards, the pane and the registry.
 // Pattern: named constants for the `<owner>.<name>` ids of ADR 0021, so a sheet is asked for by a name the compiler checks, and a reader that turns the sheet host's `unknown` detail back into the key a card named.
 // Must not: hold anything but ids and their readers, or be imported by the shell for more than naming a sheet.
 
@@ -21,3 +21,5 @@ export const switchKeyOf = keyOf;
 export const apKeyOf = keyOf;
 /** The entity id of the Wi-Fi network whose history the sheet shows, or undefined for any other detail. */
 export const tileKeyOf = keyOf;
+/** The Internet detail: how fast the internet answered, how fast it carried and the speed tests, over a day, a week, a month and a year, in a sheet over the screen on every shape. It needs no detail: there is one internet. */
+export const INTERNET_SHEET = 'network.internet';

@@ -112,7 +112,7 @@ test.describe('on a phone', () => {
     // the room's reading stays large; Off is the status line, and the tile's name says the setpoint is Off
     await expect(tile.locator('.state')).toHaveText('20.4°');
     await expect(tile.locator('.kind')).toHaveText('Off');
-    await expect(tile.locator('button.tap')).toHaveAccessibleName('Office, 20.4°, setpoint Off, Off');
+    await expect(tile.locator('button.tap')).toHaveAccessibleName('Office, 20.4°, setpoint Off, Off, Driest, 38%');
     await expect(tile).not.toHaveAttribute('washed', '');
     await expect(tile.locator('.wash.fill')).toHaveCount(0);
     await expect(tile.getByRole('slider')).toHaveCount(0);
@@ -143,7 +143,9 @@ test.describe('on a phone', () => {
   });
 
   test('a tap still opens the tile’s sheet', async ({house}) => {
-    await tileOf(grid(house), 'bedroom').locator('button.tap').click();
+    await tileOf(grid(house), 'bedroom')
+      .locator('button.tap')
+      .click({position: {x: 16, y: 16}});
     await expect(sheets(house).locator('hp-sheet')).toHaveAttribute('open', '');
     await expect(sheets(house).locator('hp-climate-detail h3')).toHaveText('Bedroom');
   });
@@ -290,7 +292,9 @@ test.describe('the detail’s target stepper, on a tablet, under Material', () =
     tabletOnly();
     await house.setState('climate.living_room', {attributes: {target_temp_step: 1}});
     await house.tab('climate');
-    await tileOf(grid(house), 'living_room').locator('button.tap').click();
+    await tileOf(grid(house), 'living_room')
+      .locator('button.tap')
+      .click({position: {x: 16, y: 16}});
     const controls = sheets(house).locator('hp-sheet hp-climate-detail hp-climate-controls');
     const stepper = controls.locator('hp-stepper[aria-label="Setpoint"]');
     await expect(stepper.locator('.sv b')).toHaveText('21.0°');
@@ -306,7 +310,9 @@ test.describe('the dial, on a phone', () => {
     phoneOnly();
     await house.tab('climate');
     await house.setState('climate.bedroom', {attributes: {temperature: 20, target_temp_step: 1}});
-    await tileOf(grid(house), 'bedroom').locator('button.tap').click();
+    await tileOf(grid(house), 'bedroom')
+      .locator('button.tap')
+      .click({position: {x: 16, y: 16}});
     const dial = sheets(house).locator('hp-sheet hp-dial [role="slider"]');
     await dial.focus();
     await house.page.keyboard.press('ArrowUp');
@@ -321,7 +327,9 @@ test.describe('the full-screen sheet, on a phone', () => {
   test('open, set with the dial, scroll to the history, and close by dragging down', async ({house}) => {
     phoneOnly();
     await house.tab('climate');
-    await tileOf(grid(house), 'bedroom').locator('button.tap').click();
+    await tileOf(grid(house), 'bedroom')
+      .locator('button.tap')
+      .click({position: {x: 16, y: 16}});
     const sheet = sheets(house).locator('hp-sheet');
     await expect(sheet).toHaveAttribute('open', '');
     await sheet.locator('.panel').evaluate(p => Promise.all(p.getAnimations().map(a => a.finished)));
@@ -466,7 +474,9 @@ test.describe('the full-screen sheet, on a tablet', () => {
     house,
   }) => {
     await house.tab('climate');
-    await tileOf(grid(house), 'bedroom').locator('button.tap').click();
+    await tileOf(grid(house), 'bedroom')
+      .locator('button.tap')
+      .click({position: {x: 16, y: 16}});
     const sheet = sheetOf(house);
     await expect(sheet).toHaveAttribute('open', '');
     await expect(sheet).toHaveAttribute('full-screen', '');
@@ -495,8 +505,10 @@ test.describe('the full-screen sheet, on a tablet', () => {
   });
 
   test('another sheet keeps its tablet panel: no grabber, and not the width of the screen', async ({house}) => {
-    await house.root().locator('#roomstab').click();
-    const other = house.root().locator('hp-rooms-sheet hp-sheet');
+    await house.root().locator('#gear').click();
+    await house.root().locator('[data-edit]').click();
+    await house.root().locator('.editadd').click();
+    const other = house.root().locator('hp-library-sheet hp-sheet');
     await expect(other).toHaveAttribute('open', '');
     await expect(other).not.toHaveAttribute('full-screen', '');
     await expect(other.locator('.grab')).toBeHidden();

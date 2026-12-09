@@ -1,18 +1,11 @@
 /*
- * <hp-media-pane>'s own rules: the element holds only the dashboard's sheet, which is fixed to the screen, so it takes no box of its own; the history's chart and the controls under it are the kit's inner cards.
- * Moved from the old tablet pane's two cards and the phone's tiles, which the dashboard replaced (spec 44); `.hint` and the cards' own rules went with them.
+ * <hp-media-pane>'s own rules: the element holds only the dashboard's sheet, which is fixed to the screen, so it takes no box of its own; the sheet's body is the player or the remote (spec 53), each straight on the sheet, with no card of its own round it.
+ * Moved from the old tablet pane's two cards and the phone's tiles, which the dashboard replaced (spec 44); the history's rules went with the history (spec 53).
  */
 :host {
   display: contents;
 }
-/* the history's chart, then the controls under it, sixteen pixels apart as the sheet's inner cards are */
-hp-sheet .inner + .inner {
-  margin-top: 16px;
-}
-.hist .muted {
-  color: var(--fg2);
-}
-/* the controls are the pod's or the box's own card: the inner card is only their place */
+/* the controls sit on the sheet's glass: only a margin round them */
 .controls {
-  padding: 14px;
+  padding: 4px 2px 12px;
 }

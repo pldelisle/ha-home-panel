@@ -1,6 +1,7 @@
 // The Network page with an issue each (spec 27, Network 9): the four health tiles with one Problem (the internet can't be reached) and one Warning (websites are slow to look up), on the tablet, light, in English and in French.
+// Network 15 adds the Internet detail: the sheet over the screen with its three charts on the day, on the tablet and on the phone, light, in English.
 // Network 16 (#295) adds the access point's sheet (Hall AP: its state and devices, its airtime ring and its lines) and a Wi-Fi network's history (Family's day: the tabs, the chart and the three figures), over the page, the same way.
-// The house is the made-up full house; what the tiles say is network.spec.ts's, what the sheets say network-ap-sheets.spec.ts's.
+// The house is the made-up full house; what the tiles say is network.spec.ts's, what the sheets say network-sheets.spec.ts's and network-ap-sheets.spec.ts's.
 // Baselines live in test/e2e/__screenshots__/visual/network.spec.ts/ and are recorded only inside the Playwright image (Docker or `container`: npm run test:visual:update). None is committed with this
 // ticket: they are recorded elsewhere, so the `visual` job reports them missing until then.
 import {test, expect, fontsLoaded} from '../fixtures';
@@ -69,5 +70,22 @@ for (const lang of ['en', 'fr'] as const)
       await expect(history.locator('.tile .v')).toHaveCount(3);
       await settled(house);
       await expect(house.page).toHaveScreenshot(`network-tile-history-tablet-light-${lang}.png`);
+    });
+  });
+
+for (const viewport of ['tablet', 'phone'] as const)
+  test.describe(`the Internet detail, ${viewport}, light, en`, () => {
+    test.use({
+      viewport: VIEWPORTS[viewport],
+      houseOpts: {cfg: FULL_CFG, theme: 'light', time: AFTERNOON, frozen: true},
+    });
+
+    test('the day', async ({house}) => {
+      await fontsLoaded(house);
+      await house.tab('network');
+      await house.root().locator('hp-internet-card[data-key="network:internet"] button.tap').click();
+      await expect(house.root().locator('hp-internet-detail hp-chart .apexcharts-canvas')).toHaveCount(3);
+      await settled(house);
+      await expect(house.page).toHaveScreenshot(`network-internet-${viewport}-light-en.png`);
     });
   });

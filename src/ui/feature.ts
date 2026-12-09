@@ -4,6 +4,7 @@
 // Lives in the kit so a feature can type its descriptor without importing the shell (ADR 0017); the registry is the shell's.
 // Must not: hold state, import a feature or the shell's elements, or draw: `pane` only returns a template.
 import type {TemplateResult} from 'lit';
+import type {Command} from '../core/commands.ts';
 import type {HeaterPicture, LightType, PanelSystemData} from '../core/ha.ts';
 import type {MessageKey} from '../core/i18n/en.ts';
 import type {Item as LayoutItem, KindRules, LayoutClass, Size} from '../core/layout.ts';
@@ -38,7 +39,7 @@ export interface FeatureEnv {
   sheetDetail(id: string): unknown;
   /** The area of the room view shown (ADR 0039), or null while a section is: a feature draws its tiles for that room only. */
   readonly room: string | null;
-  /** The rooms of the house, by area and name, sorted by name (ADR 0039): Home's room cards or its Rooms row draw them, the dock's Rooms entry and the phone's More page list them. */
+  /** The rooms of the house, by area and name, sorted by name (ADR 0039): Home's room cards or its Rooms row draw them, the More page of the phone's bar and the tablet's dock lists them. */
   readonly rooms: readonly {readonly areaId: string; readonly name: string}[];
   /** Whether Home shows its rooms as room cards under the scenes row, and no chips row: the Liquid Glass design on a screen that is not a phone (ADR 0043). The phone and Material keep the chips row. */
   readonly roomCards: boolean;
@@ -139,6 +140,14 @@ export interface RoomPart {
    * as one wide block, and moves, removes and names it whole. Absent means every item stands alone.
    */
   units?(env: FeatureEnv, areaId: string, cls: LayoutClass): readonly (readonly string[])[];
+  /**
+   * Whether the part draws its own category headings (Security's Alarm, Locks, Cameras, Doors & motion): the room's page then draws no heading over its block (ADR 0075). Absent means the page heads it with the subject's title.
+   */
+  headed?: boolean;
+  /**
+   * The words at the end of a category's heading row in the room (ADR 0075), "1 of 5 on", for the room's items of one `slot` (null for the subject's block), or null for none. Absent means the subject's `reading`, if it has one.
+   */
+  summary?(env: FeatureEnv, areaId: string, slot: RoomSlot | null): string | null;
   /** Whether the room part shows; absent means it follows the tab's `available`. Devices draws its rooms before it has a tab (spec 31). */
   shown?(env: FeatureEnv): boolean;
   /** A short reading for the room's header ("21°", "45 %"), or null; Climate fills it, the Air ticket will. */
@@ -247,6 +256,22 @@ export interface Dashboard {
    * class's layout away, `shadow` saves an empty one of its own (which resolves to the defaults, the old order no longer read), `none` writes nothing. Absent means the shell's `resetPlan` over the saved layouts.
    */
   resetPlan?(data: PanelSystemData, cls: LayoutClass): 'none' | 'remove' | 'shadow';
+  /**
+   * A second way to see the page's own things, which each person chooses for themselves (their user data's `views`): `tiles`, the layout as it is, or `list`, the items whose key starts with `prefix` drawn as one
+   * full-row item `key` (a kind of this feature's `items`) where the first of them was (`listed`, core/page-view.ts). The bar then carries the choice. The layout saved is never changed by it, and edit mode
+   * arranges the tiles. Absent means the page has only its tiles.
+   */
+  list?: {prefix: string; key: string};
+}
+
+/** One entry of a dock button's menu (spec 50): what it says, its icon and the calls it sends, built by the feature's own command tables (ADR 0023). */
+export interface DockAction {
+  /** Stable, for tests: `lights.allOff`, `scene.<entity_id>`, `media.pause.<entity_id>`, `media.play.<entity_id>`. */
+  id: string;
+  /** Worded, in the house's language. */
+  label: string;
+  icon: IconName;
+  commands: readonly Command[];
 }
 
 export interface FeatureDescriptor {
@@ -267,6 +292,8 @@ export interface FeatureDescriptor {
    * reader. Absent means never (spec 31: an alarm going off, a leak).
    */
   alert?: (env: FeatureEnv) => string | null;
+  /** The page's quickest actions, offered by a hold on its dock button (spec 50, ADR 0071), now; an empty list or absent means a hold shows no menu. */
+  dockActions?: (env: FeatureEnv) => readonly DockAction[];
   /** The word under the section in More; absent or null means none. */
   summary?: (env: FeatureEnv) => string | null;
   /**

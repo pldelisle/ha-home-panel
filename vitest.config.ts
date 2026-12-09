@@ -17,6 +17,7 @@ export default defineConfig({
         'src/providers/**/*.ts',
         'src/features/*/{ids,inputs,model,rules,tiles,history,scenes,commands,colour,flow-layout,water-chart,charts,sankey-layout,schedule,checks,order,layout,state,traces,sentences,timeline-layout,graph,mermaid-def,outcome,reason,outcome-text,activities,done,cards,moon,sheet-chart,sheet-days,sheet-data,sun-sheet,moon-sheet,rotation,card-cache,glance,catalog,period,plan,instructions,evaluate,meter,compare,degree-days,sources,weather,energy,costs,uses,rhythm,outside,indoor,inside,year,appliances,appliance-words,storage,storage-words,utilities,gas,utility-words,figures,figure-words,observations,summary,about,seen,notes,rings,rings-layout}.ts', // the pure files; the elements are proven by the harness
         'src/features/stack/loader.ts', // the same, for the smart stack's Energy-today filler
+        'src/features/stack/outage-history.ts', // the smart stack's "Internet back" history, a controller over the statistics cache tested with a fake cache, store and host
         'src/features/ask/scope.ts', // the Ask scope's pure functions (spec 36): the resolver, the scoped catalog, the opening plan and the scoped suggestions
         'src/features/ask/loader.ts', // the Ask sheet's controller over the AI Task and the statistics cache, tested with a fake API client, cache and host; the sheet that mounts it is proven by the harness
         'src/features/live/loader.ts', // a controller over the statistics cache through the kit's WindowedHistory, tested with a fake cache, store and host
@@ -27,15 +28,18 @@ export default defineConfig({
         'src/features/car/map.ts', // the map's loader and mount over the frontend's helpers, tested with a fake page; the element that holds it is proven by the harness
         'src/features/network/map.ts', // the network map's layout and its sentence, pure functions over the equipment (spec 27); <hp-network-map> that draws them is proven by the harness
         'src/features/network/{wifi-history,ap-sheet-model}.ts', // a Wi-Fi network's history (the series, the figures, the words and the chart's options) and an access point's sheet worded, pure functions (spec 27, Network 16); <hp-network-tile-history> and <hp-ap-sheet> that draw them are proven by the harness
+        'src/features/network/internet-history.ts', // the Internet detail's sensors, series, options and sparkline, pure functions (spec 27, Network 15); the sheet and the card that draw them are proven by the harness
+        'src/features/network/internet-loader.ts', // the Internet detail's loader over the statistics cache, tested with a fake cache; the sheet and the card that mount it are proven by the harness
         'src/features/security/{door-view,door-view-controller}.ts', // the door view's rule (pure) and its controller, tested with a fake store, host and timers (spec 32)
         'src/features/climate/sender.ts', // a controller over the overlay and the runner, tested with fakes and a fake clock; its two elements are proven by the harness
+        'src/features/climate/{trends,room-list}.ts', // the Climate list's trends and rows, pure functions over the inputs and the recorder's means; <hp-climate-rooms> is proven by the harness
         'src/features/climate/notes-loader.ts', // the rooms' anomaly notes over the kit's WindowedHistory, tested with a fake cache, store and host; the elements that mount it are proven by the harness
         'src/devices/calendar-agenda.ts', // a controller over the API client, tested with a fake client, store and host; the sheet that mounts it is proven by the harness
         'src/devices/{locks,covers,switches,fans,vacuums,todos,calendars,leaks,batteries,pins,pin-history,alarms,timers,humidifiers,water-heaters,valves,overview,reads}.ts', // the device layer's pure models (spec 31); its elements are proven by the harness
         'src/ui/{ranges,seg-keys,entity-picker-keys,picker-options,steps,thin-axis,toast-schedule,tile-slide,device-tile-view,object-keys,detent,haptics,ask-about-view}.ts', // the kit's pure files; its elements are proven by the harness
         'src/ui/commands.ts', // the command layer: the runner, the store and its controller are tested with fakes (ADR 0023)
         'src/ui/overlay-store.ts',
-        'src/ui/controllers/{optimistic,armed,windowed-history,system-data,ask-about-press}.ts',
+        'src/ui/controllers/{optimistic,armed,windowed-history,system-data,ask-about-press,frame-resize}.ts',
         'src/ui/styles/host.ts',
         'src/ui/styles/glass-properties.ts',
         'src/shell/features.ts',
@@ -90,12 +94,16 @@ export default defineConfig({
         'src/features/ask/scope.ts': {statements: 100},
         'src/features/live/loader.ts': {statements: 100},
         'src/features/stack/loader.ts': {statements: 100},
+        'src/features/stack/outage-history.ts': {statements: 100},
         'src/features/car/loader.ts': {statements: 100},
         'src/features/car/map.ts': {statements: 100},
+        'src/features/network/internet-history.ts': {statements: 100},
+        'src/features/network/internet-loader.ts': {statements: 100},
         'src/features/security/door-view.ts': {statements: 100, branches: 100},
         'src/features/security/door-view-controller.ts': {statements: 100},
         'src/features/climate/sender.ts': {statements: 100},
         'src/features/climate/notes-loader.ts': {statements: 100},
+        'src/features/climate/{trends,room-list}.ts': {statements: 100},
         'src/devices/calendar-agenda.ts': {statements: 100},
         'src/devices/{locks,covers,switches,fans,vacuums,humidifiers,water-heaters,valves,alarms,timers,todos,calendars,leaks,batteries,pins,pin-history,overview,reads}.ts':
           {
@@ -117,6 +125,7 @@ export default defineConfig({
         'src/ui/controllers/windowed-history.ts': {statements: 100},
         'src/ui/controllers/system-data.ts': {statements: 100},
         'src/ui/controllers/ask-about-press.ts': {statements: 100, branches: 100},
+        'src/ui/controllers/frame-resize.ts': {statements: 100},
         'src/ui/styles/host.ts': {statements: 100},
         'src/ui/styles/glass-properties.ts': {statements: 100},
         'src/shell/drift.ts': {statements: 100},
