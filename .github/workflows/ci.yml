@@ -112,14 +112,14 @@ jobs:
   # pull request, and only while the repository variable MAC_RUNNER is `on`: set it to anything else when the Macs are away.
   # One job on the Mac the route job chose (none when it chose GitHub), never split: two shards cost the fast Mac 21 minutes against 16 for the whole
   # suite. The fast Mac runs one worker per core of its Colima VM (100%); the slower one runs four, its performance
-  # cores (with eight it took 41 minutes for half the suite and 43 tests timed out), and gets a longer limit.
+  # cores (with eight it took 41 minutes for half the suite and 43 tests timed out), and gets a longer limit (60 and 120 minutes since the suite passed 5,000 tests).
   e2e-mac:
     name: e2e (mac)
     needs: [lint, route]
     # `!cancelled()` and lint's own result, so that a route job that failed does not skip the suite: it then takes the fast Mac
     if: ${{ !cancelled() && needs.lint.result == 'success' && needs.route.outputs.runner != 'github' && vars.MAC_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ${{ needs.route.outputs.runner || 'home-panel' }}
-    timeout-minutes: ${{ needs.route.outputs.runner == 'mac-air' && 90 || 45 }}
+    timeout-minutes: ${{ needs.route.outputs.runner == 'mac-air' && 120 || 60 }}
     env:
       WORKERS: ${{ needs.route.outputs.runner == 'mac-air' && '4' || '100%' }}
     steps:
