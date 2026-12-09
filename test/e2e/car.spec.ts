@@ -1,8 +1,8 @@
 // The Car dashboard (spec 44, Dashboards 7; spec 21 for what the sheets hold): a bar (`<hp-header-bar>`, the page's one h1) with the chips that say where the car is, then the page grid of `<hp-car-item>`s: by default the car (its status
 // icons and charging line), the charger, this charge, the car's numbers, where the car is parked on a map, the tires and the charging history as daily bars (docs/car-dashboard-ideas-reddit-2026-12-03.md). Most tests are on a house that
 // saved the earlier layout, which kept the lock, the charging switch and the odometer as tiles (`KEPT`): a saved layout keeps its tiles, and they are still kinds. A tap on a tile or a card opens its sheet, which `<hp-car-pane>` draws: the part's history as a chart first, then
-// what the old detail held for it (the summary and the actions, the charger, the tires, the departure, the status rows) and the charging history's own sheet. The quick actions stay on the tiles and nothing the old tab did is gone.
-// The test house has a car at 64 percent with 280 km of range, parked at home (its tracker's coordinates near the house's), locked and charging, a limit of 90 percent, and a Wallbox that says Charging (32 A of 6 to 40, unlocked); it has no departure switch until a test adds one.
+// what the old detail held for it (the summary and the actions, the charger, the tires, the status rows) and the charging history's own sheet. The quick actions stay on the tiles and nothing the old tab did is gone.
+// The test house has a car at 64 percent with 280 km of range, parked at home (its tracker's coordinates near the house's), locked and charging, a limit of 90 percent, and a Wallbox that says Charging (32 A of 6 to 40, unlocked).
 import AxeBuilder from '@axe-core/playwright';
 import type {Locator} from '@playwright/test';
 import {test, expect, expectCall, chromiumOnly, phoneOnly, tabletOnly, type House} from './fixtures';
@@ -11,7 +11,7 @@ import {setDesign, setTheme} from './settings-controls';
 
 /** The default page, with nothing saved. */
 const ORDER = ['car:hero', 'car:charger', 'car:session', 'car:numbers', 'car:map', 'car:tires', 'car:history'];
-/** A layout saved before the default changed: every tile but the departure (the test house has no departure switch until a test adds one). */
+/** A layout saved before the default changed: it kept the lock, the charging switch and the odometer as tiles. */
 const KEPT_ORDER = [
   'car:hero',
   'car:charger',
@@ -416,7 +416,8 @@ test.describe('a house with less', () => {
     await expect(bar(house).getByRole('heading', {level: 1, name: 'Car'})).toBeVisible();
   });
 
-  test('the charger and the departure have a tile only where the house has them', async ({house}) => {
+  test('the charger has a tile where the house has it, and there is no departure tile', async ({house}) => {
+    await house.setState('switch.fordpass_test_departuretimes', {state: 'on'});
     await house.tab('car');
     await expect(itemOf(house, 'departure')).toHaveCount(0);
     await expect(itemOf(house, 'charger')).toHaveCount(1);
@@ -706,13 +707,9 @@ test.describe('with sessions older than a month', () => {
 
 test.describe('the controls, in the sheets', () => {
   const IGNITION = 'switch.fordpass_test_ignition';
-  const DEPARTURE = 'switch.fordpass_test_departuretimes';
-  const SCHEDULE = 'sensor.fordpass_test_departureschedules';
 
   const actions = (house: House) => detail(house).locator('hp-car-actions');
   const charger = (house: House) => detail(house).locator('hp-charger-controls');
-  const departure = (house: House) => detail(house).locator('hp-car-departure');
-  const editor = (house: House) => departure(house).locator('dialog');
   const action = (house: House, name: string | RegExp) => actions(house).getByRole('button', {name});
   const toast = (house: House) => house.root().locator('#toast');
   /** the service calls the panel has sent that start with `prefix`: a command the panel did not send is not in the list */
@@ -723,7 +720,7 @@ test.describe('the controls, in the sheets', () => {
     await open(house, part);
     if (part === 'charger') await expect(charger(house).locator('h3')).toHaveText('Home charger');
   };
-  /** the switches, the select and the horn of a car whose integration has them: a remote start that is off, the departure times off */
+  /** the switches, the select and the horn of a car whose integration has them: a remote start that is off */
   const addComfort = async (house: House) => {
     await house.setState(IGNITION, {state: 'off'});
     await house.setState('switch.fordpass_test_rccdefrostfront', {state: 'off'});
@@ -732,7 +729,6 @@ test.describe('the controls, in the sheets', () => {
     await house.setState('select.fordpass_test_rcctemperature', {state: 'hi'});
     await house.setState('select.fordpass_test_rccseatfrontleft', {state: 'heated2'});
     await house.setState('button.fordpass_test_hafdefault', {state: 'unknown'});
-    await house.setState(DEPARTURE, {state: 'off'});
   };
 
   test('a tap on a switch row’s switch asks for one haptic; its track is the 56 by 28 well with a 44 px hit area', async ({
@@ -794,10 +790,9 @@ test.describe('the controls, in the sheets', () => {
     }
   });
 
-  test('a press dips an action and the departure list’s Add row to 0.97', async ({house}) => {
+  test('a press dips an action to 0.97', async ({house}) => {
     await house.page.emulateMedia({reducedMotion: 'no-preference'});
     await addComfort(house);
-    await house.setState(DEPARTURE, {state: 'on'});
     const dip = async (target: Locator) => {
       await target.scrollIntoViewIfNeeded();
       // with motion on the sheet is still sliding in: press where the target has come to rest, not where it was a frame ago
@@ -821,11 +816,6 @@ test.describe('the controls, in the sheets', () => {
     };
     await openTab(house, 'hero');
     await dip(actions(house).locator('button.act').first());
-    await house.page.keyboard.press('Escape');
-    // with motion on, the closing sheet's backdrop takes a tap until it has gone
-    await expect(detail(house).locator('.sheet')).toBeHidden();
-    await open(house, 'departure');
-    await dip(departure(house).locator('button.add'));
   });
 
   test('Material keeps its tonal 56 px action blocks', async ({house}) => {
@@ -984,21 +974,6 @@ test.describe('the controls, in the sheets', () => {
     await expect(dialog).toBeVisible();
   });
 
-  test('Escape in the editor opened in a phone’s sheet closes the editor alone, and the sheet stays', async ({
-    house,
-  }) => {
-    phoneOnly();
-    await house.setState(DEPARTURE, {state: 'on'});
-    await openTab(house, 'departure');
-    const sheet = detail(house).locator('.sheet');
-    await expect(sheet).toBeVisible();
-    await departure(house).locator('button.add').click();
-    await expect(editor(house)).toBeVisible();
-    await house.page.keyboard.press('Escape');
-    await expect(editor(house)).toBeHidden();
-    await expect(sheet).toBeVisible();
-  });
-
   test('a rejected unlock says why in a toast that stays, and the button goes back to Unlock', async ({house}) => {
     await openTab(house, 'hero');
     await action(house, /^Unlock/).click();
@@ -1010,198 +985,8 @@ test.describe('the controls, in the sheets', () => {
     expect(sent(house, 'lock.'), 'a failed call is not recorded').toEqual([]);
   });
 
-  const savedTimes = {
-    state: 'ok',
-    attributes: {
-      schedule: {
-        thursday: {timeOfDay: {hours: 12, minutes: 0}},
-        monday: {timeOfDay: {hours: 7, minutes: 15}},
-        friday: {timeOfDay: {hours: 7, minutes: 15}},
-      },
-    },
-  };
-  const wheel = (house: House) => editor(house).locator('hp-time-wheel');
-  const column = (house: House, name: string) => wheel(house).getByRole('spinbutton', {name});
-
-  // owner, 2026-12-08: the departure sheet is set the way Ford's app sets it, a list of times, not a chart of the switch
-  test('the departure sheet: the switch leads; on, the week as a calendar, a row for each saved time and Add; no history, no range tabs', async ({
-    house,
-  }) => {
-    await addComfort(house);
-    await house.setState(SCHEDULE, savedTimes);
-    await openTab(house, 'departure');
-    await expect(detail(house).locator('hp-car-trend')).toHaveCount(0);
-    await expect(detail(house).locator('hp-range-tabs')).toHaveCount(0);
-    // off: only the switch and what turning it on does
-    await expect(departure(house).locator('button.lrow.time')).toHaveCount(0);
-    await expect(departure(house).locator('button.add')).toHaveCount(0);
-    await expect(departure(house).locator('.week')).toHaveCount(0);
-    await expect(departure(house).locator('p.foot')).toHaveText('Turn on to set the times the car should be ready by.');
-    const toggle = departure(house).getByRole('switch', {name: 'All departure times'});
-    await toggle.click();
-    await expectCall(house, /^switch\.turn_on \{"entity_id":"switch\.fordpass_test_departuretimes"\}$/);
-    await expect(toggle).toHaveAttribute('aria-checked', 'true');
-    await expect(toast(house)).toHaveText('Departure times on');
-    expect(sent(house, 'fordpass.')).toEqual([]);
-    // on: the calendar, the times and Add
-    const days = departure(house).locator('.week .wday');
-    await expect(days.locator('.wname')).toHaveText(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
-    await expect(days.nth(0).locator('.wtime')).toHaveText(['7:15 am']);
-    await expect(days.nth(1).locator('.wtime')).toHaveCount(0);
-    await expect(days.nth(3).locator('.wtime')).toHaveText(['12:00 pm']);
-    const rows = departure(house).locator('button.lrow.time');
-    await expect(rows).toHaveCount(2);
-    await expect(rows.first().locator('b')).toHaveText('7:15 am');
-    await expect(rows.first().locator('small')).toHaveText('Mon, Fri');
-    await expect(rows.last().locator('b')).toHaveText('12:00 pm');
-    await expect(rows.last().locator('small')).toHaveText('Thursday');
-    await expect(rows.last()).toHaveAccessibleName('12:00 pm, Thursday: edit');
-    for (const row of await rows.all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await expect(departure(house).getByRole('button', {name: 'Add departure time'})).toBeVisible();
-  });
-
-  test('with the switch on and no time saved the list says so, and Add is there', async ({house}) => {
-    await house.setState(DEPARTURE, {state: 'on'});
-    await openTab(house, 'departure');
-    await expect(departure(house).locator('.empty')).toHaveText('No times saved');
-    await expect(departure(house).locator('.week')).toHaveCount(0);
-    await expect(departure(house).locator('button.add')).toBeVisible();
-  });
-
-  test('a row opens its editor at its time, Repeat and Cabin; Cancel sends nothing', async ({house}) => {
-    await house.setState(DEPARTURE, {state: 'on'});
-    await house.setState(SCHEDULE, savedTimes);
-    await openTab(house, 'departure');
-    await departure(house).locator('button.lrow.time').last().click();
-    await expect(editor(house)).toBeVisible();
-    await expect(editor(house).locator('h4')).toHaveText('Edit departure time');
-    await expect(column(house, 'Hour')).toHaveAttribute('aria-valuetext', '12');
-    await expect(column(house, 'Minute')).toHaveAttribute('aria-valuetext', '00');
-    await expect(column(house, 'AM or PM')).toHaveAttribute('aria-valuetext', 'PM');
-    await expect(editor(house).locator('.nav-row .val')).toHaveText('Thursday');
-    await expect(editor(house).locator('.pick .val')).toHaveText('Medium');
-    await expect(editor(house).getByRole('button', {name: 'Save'})).toBeEnabled();
-    await editor(house).getByRole('button', {name: 'Cancel'}).click();
-    await expect(editor(house)).toBeHidden();
-    expect(sent(house, 'fordpass.')).toEqual([]);
-  });
-
-  test('Repeat opens the days as a checkmark list in the same sheet; Back returns with the days in words, and Escape goes back too', async ({
-    house,
-  }) => {
-    await house.setState(DEPARTURE, {state: 'on'});
-    await openTab(house, 'departure');
-    await departure(house).locator('button.add').click();
-    await editor(house)
-      .getByRole('button', {name: /^Repeat/})
-      .click();
-    await expect(editor(house).locator('h4')).toHaveText('Repeat');
-    const day = (name: string) => editor(house).getByRole('checkbox', {name});
-    await expect(editor(house).getByRole('checkbox')).toHaveCount(7);
-    await expect(day('Every Monday')).toHaveAttribute('aria-checked', 'true');
-    await expect(day('Every Monday').locator('.chk svg')).toBeVisible();
-    await expect(day('Every Saturday')).toHaveAttribute('aria-checked', 'false');
-    await expect(day('Every Saturday').locator('.chk svg')).toHaveCount(0);
-    for (const name of ['Every Tuesday', 'Every Wednesday', 'Every Thursday']) await day(name).click();
-    await editor(house).getByRole('button', {name: 'Back'}).click();
-    await expect(editor(house).locator('h4')).toHaveText('New departure time');
-    await expect(editor(house).locator('.nav-row .val')).toHaveText('Mon, Fri');
-    await editor(house)
-      .getByRole('button', {name: /^Repeat/})
-      .click();
-    await house.page.keyboard.press('Escape');
-    await expect(editor(house)).toBeVisible();
-    await expect(editor(house).locator('h4')).toHaveText('New departure time');
-  });
-
-  test('Add saves from the first tap: 8:00 on weekdays, Medium; the wheel moves by key and one call goes in five-minute steps', async ({
-    house,
-  }) => {
-    await house.setState(DEPARTURE, {state: 'on'});
-    await openTab(house, 'departure');
-    await departure(house).locator('button.add').click();
-    const sheet = editor(house);
-    await expect(sheet.locator('h4')).toHaveText('New departure time');
-    await expect(sheet.getByRole('button', {name: 'Delete departure'})).toHaveCount(0);
-    await expect(sheet.locator('.nav-row .val')).toHaveText('Weekdays');
-    const save = sheet.getByRole('button', {name: 'Save'});
-    await expect(save).toBeEnabled();
-    await sheet.getByRole('combobox', {name: 'Cabin'}).selectOption('high');
-    await expect(sheet.locator('.pick .val')).toHaveText('Warm');
-    // 8:00 am to 9:05 am: the hour column down one, the minutes down one
-    await column(house, 'Hour').focus();
-    await house.page.keyboard.press('ArrowDown');
-    await column(house, 'Minute').focus();
-    await house.page.keyboard.press('ArrowDown');
-    await expect(column(house, 'Hour')).toHaveAttribute('aria-valuetext', '9');
-    await expect(column(house, 'Minute')).toHaveAttribute('aria-valuetext', '05');
-    await house.page.waitForTimeout(300);
-    expect(sent(house, 'fordpass.'), 'nothing is sent before Save').toEqual([]);
-    await save.click();
-    await expectCall(
-      house,
-      /^fordpass\.update_departure_schedule \{"hour":9,"minute":5,"schedule_days":\["monday","tuesday","wednesday","thursday","friday"\],"precondition_temperature":"high"\}$/,
-    );
-    await expect(toast(house)).toHaveText('Departure schedule saved: weekdays at 9:05 am');
-    await expect(sheet).toBeHidden();
-    expect(sent(house, 'fordpass.')).toHaveLength(1);
-  });
-
-  test('a time with no day waits: Repeat says Never, and Save says why', async ({house}) => {
-    await house.setState(DEPARTURE, {state: 'on'});
-    await openTab(house, 'departure');
-    await departure(house).locator('button.add').click();
-    await editor(house)
-      .getByRole('button', {name: /^Repeat/})
-      .click();
-    for (const name of ['Every Monday', 'Every Tuesday', 'Every Wednesday', 'Every Thursday', 'Every Friday'])
-      await editor(house).getByRole('checkbox', {name}).click();
-    await editor(house).getByRole('button', {name: 'Back'}).click();
-    await expect(editor(house).locator('.nav-row .val')).toHaveText('Never');
-    await expect(editor(house).getByRole('button', {name: 'Save'})).toBeDisabled();
-    await expect(editor(house).locator('.foot b')).toHaveText('Pick at least one day.');
-  });
-
-  test('a tap on a row of the wheel chooses it', async ({house}) => {
-    await house.setState(DEPARTURE, {state: 'on'});
-    await openTab(house, 'departure');
-    await departure(house).locator('button.add').click();
-    await column(house, 'AM or PM').locator('.it', {hasText: 'PM'}).click();
-    await expect(column(house, 'AM or PM')).toHaveAttribute('aria-valuetext', 'PM');
-    await expect(column(house, 'Hour')).toHaveAttribute('aria-valuetext', '8');
-  });
-
-  test('Delete departure saves the times left without the one deleted; the only time turns departures off', async ({
-    house,
-  }) => {
-    await house.setState(DEPARTURE, {state: 'on'});
-    await house.setState(SCHEDULE, savedTimes);
-    await openTab(house, 'departure');
-    await departure(house).locator('button.lrow.time').last().click();
-    await editor(house).getByRole('combobox', {name: 'Cabin'}).selectOption('off');
-    await editor(house).getByRole('button', {name: 'Delete departure'}).click();
-    await expectCall(
-      house,
-      /^fordpass\.update_departure_schedule \{"hour":7,"minute":15,"schedule_days":\["monday","friday"\],"precondition_temperature":"off"\}$/,
-    );
-    await expect(toast(house)).toHaveText('Departure time deleted');
-    await expect(editor(house)).toBeHidden();
-    await house.setState(SCHEDULE, {
-      state: 'ok',
-      attributes: {schedule: {monday: {timeOfDay: {hours: 7, minutes: 15}}}},
-    });
-    await expect(departure(house).locator('button.lrow.time')).toHaveCount(1);
-    await departure(house).locator('button.lrow.time').click();
-    // the cabin picked last is where the next editor starts, since Ford does not report it
-    await expect(editor(house).getByRole('combobox', {name: 'Cabin'})).toHaveValue('off');
-    await editor(house).getByRole('button', {name: 'Delete departure'}).click();
-    await expectCall(house, /^switch\.turn_off \{"entity_id":"switch\.fordpass_[^"]+_departuretimes"\}$/);
-    await expect(editor(house)).toBeHidden();
-  });
-
   test('the controls and their sheets have no serious or critical accessibility finding', async ({house}) => {
     await addComfort(house);
-    await house.setState(DEPARTURE, {state: 'on'});
     await openTab(house, 'hero');
     const scan = async () => {
       const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
@@ -1214,26 +999,16 @@ test.describe('the controls, in the sheets', () => {
     await house.page.keyboard.press('Escape');
     await open(house, 'charger');
     expect(await scan(), 'the charger’s sheet').toEqual([]);
-    await house.page.keyboard.press('Escape');
-    await open(house, 'departure');
-    expect(await scan(), 'the departure list').toEqual([]);
-    await departure(house).locator('button.add').click();
-    expect(await scan(), 'the departure editor').toEqual([]);
-    await editor(house)
-      .getByRole('button', {name: /^Repeat/})
-      .click();
-    expect(await scan(), 'the Repeat page').toEqual([]);
   });
 });
 
-// the quick actions stay on the tiles: a tap on the badge of the lock, the charging switch and the departure, and the charger's amps and lock, send what they sent and open no sheet
+// the quick actions stay on the tiles: a tap on the badge of the lock and the charging switch, and the charger's amps and lock, send what they sent and open no sheet
 test.describe('the quick actions, on the tiles', () => {
   const toast = (house: House) => house.root().locator('#toast');
   const sent = (house: House, prefix: string) => house.calls.filter(c => c.startsWith(prefix));
   const badge = (house: House, part: string) => itemOf(house, part).locator('button.badge-tap');
   const noSheet = (house: House) => expect(pane(house).locator('hp-sheet .sheet:visible')).toHaveCount(0);
   test.beforeEach(async ({house}) => {
-    await house.setState('switch.fordpass_test_departuretimes', {state: 'off'});
     await house.tab('car');
   });
 
@@ -1268,20 +1043,6 @@ test.describe('the quick actions, on the tiles', () => {
     await badge(house, 'charging').click();
     await expectCall(house, /^switch\.turn_on \{"entity_id":"switch\.charger_pause"\}$/);
     await noSheet(house);
-  });
-
-  test('the departure’s badge switches the departure times and opens no sheet; its tap opens the sheet', async ({
-    house,
-  }) => {
-    await expect(itemOf(house, 'departure')).toContainText('Off');
-    await badge(house, 'departure').click();
-    await expectCall(house, /^switch\.turn_on \{"entity_id":"switch\.fordpass_test_departuretimes"\}$/);
-    await expect(itemOf(house, 'departure')).toContainText('On');
-    await noSheet(house);
-    await open(house, 'departure');
-    await expect(
-      detail(house).locator('hp-car-departure').getByRole('switch', {name: 'All departure times'}),
-    ).toBeVisible();
   });
 
   test('the charger’s amps are on its tile, send their call and open no sheet', async ({house}) => {
@@ -1320,7 +1081,6 @@ test.describe('the quick actions, on the tiles', () => {
     for (const [part, name] of [
       ['lock', /Unlock/],
       ['charging', /Pause charging/],
-      ['departure', /Turn departure times on/],
     ] as const) {
       await expect(badge(house, part)).toHaveAccessibleName(name);
       expect((await badge(house, part).boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -1331,10 +1091,7 @@ test.describe('the quick actions, on the tiles', () => {
 test.describe('in French', () => {
   test.use({houseOpts: {cfg: FULL_CFG, sysdata: KEPT, time: AFTERNOON, lang: 'fr'}});
 
-  test('the bar, the tiles, the sheets and the editor say their words in French, and Save says why it waits', async ({
-    house,
-  }) => {
-    await house.setState('switch.fordpass_test_departuretimes', {state: 'off'});
+  test('the bar, the tiles and the sheets say their words in French', async ({house}) => {
     await house.tab('car');
     await expect(bar(house).getByRole('heading', {level: 1, name: 'Voiture'})).toBeVisible();
     await expect(bar(house).locator('.chip').filter({hasText: 'contact à'})).toHaveCount(1);
@@ -1361,26 +1118,6 @@ test.describe('in French', () => {
     await house.page.keyboard.press('Escape');
     await open(house, 'charging');
     await expect(trend(house).getByRole('region', {name: 'Puissance de charge'})).toBeVisible();
-    await house.page.keyboard.press('Escape');
-    await expect(itemOf(house, 'departure').locator('button.badge-tap')).toHaveAccessibleName(
-      'Activer les heures de départ',
-    );
-    await open(house, 'departure');
-    const departure = detail(house).locator('hp-car-departure');
-    await expect(departure.getByRole('switch', {name: 'Toutes les heures de départ'})).toBeVisible();
-    await expect(departure.locator('p.foot')).toHaveText(
-      'Activez pour régler les heures où la voiture doit être prête.',
-    );
-    await house.setState('switch.fordpass_test_departuretimes', {state: 'on'});
-    await departure.getByRole('button', {name: 'Ajouter une heure de départ'}).click();
-    const sheet = departure.locator('dialog');
-    await expect(sheet.locator('h4')).toHaveText('Nouvelle heure de départ');
-    // a 24-hour wheel: no column for the halves of the day
-    await expect(sheet.getByRole('spinbutton')).toHaveCount(2);
-    await expect(sheet.locator('.nav-row')).toContainText('Répéter');
-    await expect(sheet.locator('.nav-row .val')).toHaveText('En semaine');
-    await expect(sheet.locator('.pick .val')).toHaveText('Moyen');
-    await expect(sheet.getByRole('button', {name: 'Enregistrer'})).toBeEnabled();
   });
 
   test('a sheet whose history fails says so in French', async ({house}) => {

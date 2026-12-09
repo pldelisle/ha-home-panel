@@ -1,20 +1,11 @@
 // fordpass: how the car is found, and what it reads into: the charge and the plug, the range's fallback, the name, the tires in any unit, the doors,
-// Ford's messages with a malformed date, the last plug-in and the departure schedule. The test house gives today's answer as literals; literal houses
-// give the rules it does not exercise. `car-departure.spec.ts`'s malformed-data case is the twin of the two malformed-data tests below.
+// Ford's messages with a malformed date and the last plug-in. The test house gives today's answer as literals; literal houses
+// give the rules it does not exercise.
 import {describe, expect, test} from 'vitest';
 import {FULL_CFG} from '../../e2e/houses.ts';
 import {entity} from '../fake-hass.ts';
 import {fullHouse, houseOf, NOW, storeOf} from '../features/media/support.ts';
-import {
-  carEntityIds,
-  departureSchedule,
-  departureTimes,
-  findCar,
-  fordChargeEnd,
-  readCar,
-  tirePsi,
-  type CarRef,
-} from '../../../src/providers/fordpass.ts';
+import {carEntityIds, findCar, fordChargeEnd, readCar, tirePsi, type CarRef} from '../../../src/providers/fordpass.ts';
 
 type State = ReturnType<typeof entity>;
 
@@ -78,8 +69,6 @@ describe('the test house', () => {
       lastRefresh: NOW - 600e3,
       messages: [],
       lastPlug: null,
-      schedule: null,
-      departureOn: null,
     });
     expect(Object.values(car.tires).map(tire => tire.psi?.toFixed(1))).toEqual(['34.8', '35.0', '34.5', '34.7']);
   });
@@ -444,50 +433,6 @@ describe("Ford's malformed data", () => {
   });
 });
 
-describe('departureSchedule', () => {
-  const statesWith = (schedule: unknown) => ({
-    'sensor.fordpass_test_departureschedules': entity('sensor.fordpass_test_departureschedules', 'ok', {schedule}),
-  });
-
-  test('is the days Ford saved, in its order, with the first day’s time of day', () => {
-    expect(
-      departureSchedule(
-        statesWith({
-          monday: {timeOfDay: {hours: 8, minutes: 30}},
-          friday: {timeOfDay: {hours: 7, minutes: 0}},
-        }),
-        ref,
-      ),
-    ).toEqual({days: ['monday', 'friday'], hours: 8, minutes: 30});
-  });
-
-  test('a day with no time of day, or an hour that is no number, is midnight; a number as text is read', () => {
-    expect(departureSchedule(statesWith({monday: {}}), ref)).toEqual({days: ['monday'], hours: 0, minutes: 0});
-    expect(departureSchedule(statesWith({monday: 'soon'}), ref)).toEqual({days: ['monday'], hours: 0, minutes: 0});
-    expect(departureSchedule(statesWith({monday: {timeOfDay: {hours: 'x', minutes: '45'}}}), ref)).toEqual({
-      days: ['monday'],
-      hours: 0,
-      minutes: 45,
-    });
-  });
-
-  test('is null when Ford saved no days: an empty schedule, none, or something that is not one', () => {
-    expect(departureSchedule(statesWith({}), ref)).toBeNull();
-    expect(departureSchedule(statesWith(undefined), ref)).toBeNull();
-    expect(departureSchedule(statesWith(['monday']), ref)).toBeNull();
-    expect(departureSchedule({}, ref)).toBeNull();
-  });
-
-  test('is on the car: the switch is on, off or unread, and the control needs it read', () => {
-    const car = (state: string | null) =>
-      read(state === null ? [] : [entity('switch.fordpass_test_departuretimes', state)]);
-    expect(car('on')).toMatchObject({departureOn: true, departureAvailable: true});
-    expect(car('off')).toMatchObject({departureOn: false, departureAvailable: true});
-    expect(car('unavailable')).toMatchObject({departureOn: null, departureAvailable: false});
-    expect(car(null)).toMatchObject({departureOn: null, departureAvailable: false});
-  });
-});
-
 describe('the comfort controls', () => {
   test('each switch is on, off or unread; a lock reads as on when locked', () => {
     const car = read([
@@ -543,34 +488,5 @@ describe('fordChargeEnd', () => {
     expect(fordChargeEnd([{minutes: 90}], T)).toBe(T + 90 * 60_000);
     expect(fordChargeEnd([{at: T - 1000}], T)).toBeNull();
     expect(fordChargeEnd([], T)).toBeNull();
-  });
-});
-
-describe('departureTimes', () => {
-  const statesWith = (schedule: unknown) => ({
-    'sensor.fordpass_test_departureschedules': entity('sensor.fordpass_test_departureschedules', 'ok', {schedule}),
-  });
-
-  test('the days that leave at the same time are one time; the times run earliest first and each one’s days Monday first', () => {
-    expect(
-      departureTimes(
-        statesWith({
-          thursday: {timeOfDay: {hours: 12, minutes: 0}},
-          friday: {timeOfDay: {hours: 7, minutes: 15}},
-          monday: {timeOfDay: {hours: 7, minutes: 15}},
-        }),
-        ref,
-      ),
-    ).toEqual([
-      {hours: 7, minutes: 15, days: ['monday', 'friday']},
-      {hours: 12, minutes: 0, days: ['thursday']},
-    ]);
-  });
-
-  test('none when Ford saved none, or something that is not a schedule; a day with no time is midnight', () => {
-    expect(departureTimes(statesWith({}), ref)).toEqual([]);
-    expect(departureTimes(statesWith('soon'), ref)).toEqual([]);
-    expect(departureTimes({}, ref)).toEqual([]);
-    expect(departureTimes(statesWith({sunday: {}}), ref)).toEqual([{hours: 0, minutes: 0, days: ['sunday']}]);
   });
 });

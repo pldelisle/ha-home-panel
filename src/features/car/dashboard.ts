@@ -1,7 +1,7 @@
 // carBar, carLayout and the item keys: what Car is as a dashboard (spec 44, ADR 0047): the header bar's properties and the default items of the page, from the car and the charger of the house.
 // Pattern: pure functions over plain data at the language seam (ADR 0013; Bernhardt, functional core), the shape Climate's `dashboard.ts` set: `carBar(inputs, deps): HeaderBarView`, `carLayout(inputs): LayoutItem[]` and the keys
-// the item kinds (`kinds.ts`) are named by, every word through `deps.t`. By default the page is the car (`l`), the charger, this charge, the car's numbers, the map, the tires, the departure and the charging history (the lock, the charging switch and the odometer stay kinds); a house with no FordPass
-// car has none of them, and an item whose devices the house lacks (no Wallbox, no departure switch, no tire readings, no coordinates) is left out, so the page has no empty tile.
+// the item kinds (`kinds.ts`) are named by, every word through `deps.t`. By default the page is the car (`l`), the charger, this charge, the car's numbers, the map, the tires and the charging history (the lock, the charging switch and the odometer stay kinds); a house with no FordPass
+// car has none of them, and an item whose devices the house lacks (no Wallbox, no tire readings, no coordinates) is left out, so the page has no empty tile.
 // Must not: import Lit or the DOM, read an entity (`readCarFeature` does), read the clock, word a string but through `deps.t`, or know the shell: a feature never imports it (ADR 0017).
 import type {Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
@@ -21,7 +21,6 @@ export const PARTS = [
   'charging',
   'map',
   'tires',
-  'departure',
   'odometer',
   'history',
 ] as const;
@@ -64,7 +63,7 @@ export function carBar({car}: CarFeatureInputs, {t, fmt}: CarBarDeps): HeaderBar
   };
 }
 
-/** Whether the house has what each part shows: the car for the hero, the history and the odometer's reading, the Wallbox's entities, the door lock, the departure switch, the tires' readings and the tracker's coordinates for the map. */
+/** Whether the house has what each part shows: the car for the hero, the history and the odometer's reading, the Wallbox's entities, the door lock, the tires' readings and the tracker's coordinates for the map. */
 export function hasPart(part: CarPart, {car, charger}: CarFeatureInputs): boolean {
   if (!car) return false;
   switch (part) {
@@ -79,8 +78,6 @@ export function hasPart(part: CarPart, {car, charger}: CarFeatureInputs): boolea
       return charger.pause.id !== null;
     case 'tires':
       return Object.values(car.tires).some(tire => tire.psi !== null || tire.state !== null);
-    case 'departure':
-      return car.departureAvailable || car.schedule !== null;
     case 'odometer':
       return car.odometer !== null;
     case 'session':
@@ -104,7 +101,6 @@ const SIZES: Record<CarPart, Size> = {
   charging: 's',
   map: 'w',
   tires: 'w',
-  departure: 's',
   odometer: 's',
   history: 'w',
 };
@@ -113,20 +109,11 @@ const SIZES: Record<CarPart, Size> = {
  * The parts the page shows with nothing saved. The lock and the charging switch are the hero's chips and the odometer is a line of the numbers card, so the three are not drawn twice;
  * they stay kinds the library offers.
  */
-const DEFAULT_PARTS: readonly CarPart[] = [
-  'hero',
-  'charger',
-  'session',
-  'numbers',
-  'map',
-  'tires',
-  'departure',
-  'history',
-];
+const DEFAULT_PARTS: readonly CarPart[] = ['hero', 'charger', 'session', 'numbers', 'map', 'tires', 'history'];
 
 /**
  * The items of the page with nothing saved, the same for a phone, a tablet and a wide screen (a `w` and an `l` are the phone's full width): the car (`l`), the charger (`w`), this charge and the car's numbers (`s`),
- * where the car is parked on a map (`w`), the tires (`w`), the departure (`s`) and the charging history (`w`). A part the house has no devices for is left out (this charge too, while the cable is out),
+ * where the car is parked on a map (`w`), the tires (`w`) and the charging history (`w`). A part the house has no devices for is left out (this charge too, while the cable is out),
  * and a house with no car has none.
  */
 export function carLayout(inputs: CarFeatureInputs): Item[] {
