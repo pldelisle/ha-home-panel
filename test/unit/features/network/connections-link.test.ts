@@ -4,6 +4,7 @@ import {describe, expect, test} from 'vitest';
 import type {DeviceRegistryEntry, Registries} from '../../../../src/core/hass.ts';
 import {
   EXCLUDED_INTEGRATIONS,
+  coordinatorsOf,
   hubsOf,
   linkOf,
   linksOf,
@@ -305,5 +306,58 @@ describe('hubsOf', () => {
     expect(ids).not.toContain('lonely');
     expect(ids).not.toContain('ghost');
     expect(ids).toHaveLength(4);
+  });
+});
+
+describe('coordinatorsOf: a radio coordinator that has no entity', () => {
+  const coordinators = (house: House) => Object.fromEntries(coordinatorsOf(registriesOf(house), manifests));
+
+  test('a device with no entity that Zigbee or Z-Wave devices hang off is their coordinator', () => {
+    const house: House = {
+      devices: [
+        {id: 'stick', name: 'Den Zigbee stick'},
+        {id: 'bulb', name: 'Kitchen bulb', via_device_id: 'stick'},
+        {id: 'plug', name: 'Porch plug', via_device_id: 'stick'},
+        {id: 'zwave', name: 'Hall Z-Wave stick'},
+        {id: 'lock', name: 'Front lock', via_device_id: 'zwave'},
+      ],
+      platforms: {bulb: ['zha'], plug: ['zha'], lock: ['zwave_js']},
+    };
+    expect(coordinators(house)).toEqual({stick: 'zigbee', zwave: 'zwave'});
+  });
+
+  test('the link most of the devices behind it have wins; a tie takes the more specific one', () => {
+    const house: House = {
+      devices: [
+        {id: 'stick', name: 'Den stick'},
+        {id: 'a', name: 'Lamp A', via_device_id: 'stick'},
+        {id: 'b', name: 'Lamp B', via_device_id: 'stick'},
+        {id: 'c', name: 'Lock C', via_device_id: 'stick'},
+        {id: 'other', name: 'Hall stick'},
+        {id: 'd', name: 'Lamp D', via_device_id: 'other'},
+        {id: 'e', name: 'Lock E', via_device_id: 'other'},
+      ],
+      platforms: {a: ['zha'], b: ['zha'], c: ['zwave_js'], d: ['zha'], e: ['zwave_js']},
+    };
+    expect(coordinators(house)).toEqual({stick: 'zigbee', other: 'zigbee'});
+  });
+
+  test('a device with entities, a hub of another link, a NAS, a service and a device nothing hangs off are not one', () => {
+    const house: House = {
+      devices: [
+        {id: 'stick', name: 'Den Zigbee stick'},
+        {id: 'bulb', name: 'Kitchen bulb', via_device_id: 'stick'},
+        {id: 'bridge', name: 'Hall bridge'},
+        {id: 'lamp', name: 'Hall lamp', via_device_id: 'bridge'},
+        {id: 'rack', name: 'Rack unit', model: 'DiskStation DS1'},
+        {id: 'backup', name: 'Rack plug', via_device_id: 'rack'},
+        {id: 'feed', name: 'Forecast', entry_type: 'service'},
+        {id: 'dish', name: 'Hall dish', via_device_id: 'feed'},
+        {id: 'alone', name: 'Spare stick'},
+      ],
+      platforms: {stick: [], bulb: ['zha'], lamp: ['hue'], backup: ['zha'], dish: ['zha']},
+    };
+    expect(coordinators(house)).toEqual({stick: 'zigbee'});
+    expect(coordinatorsOf({}, manifests).size).toBe(0);
   });
 });

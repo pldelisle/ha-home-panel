@@ -8,7 +8,8 @@
 // A Matter device is `thread` only when the registry says so: a `thread` connection, or a via device that is a Thread border router (Matter's own integration sets neither today, so Matter reads as `network`).
 // Must not: draw anything, word anything a person reads, call Home Assistant, read the clock, match on a name or an entity id, class a device the owner's rule leaves out (below), or import the shell or another feature.
 // The owner's rule (spec 27, amendment 6; spec 54, Rules): nothing about the NAS or the home server is ever classed or drawn, so `linkOf` answers null for an integration in `EXCLUDED_INTEGRATIONS`
-// and for a device whose model or manufacturer says NAS or names a NAS maker. A device with no entity has no platform to class by: null too, and the map leaves it out.
+// and for a device whose model or manufacturer says NAS or names a NAS maker. A device with no entity has no platform to class by: null too, and the map leaves it out, except a radio coordinator
+// (`coordinatorsOf`: a ZHA or Z-Wave coordinator may have no entity, and is then known only by the Zigbee or Z-Wave devices that hang off it through `via_device_id`).
 // A service entry (`entry_type: 'service'`: a forecast, the sun, a Supervisor add-on) is drawn only as a cloud service (spec 54's "Cloud, N services"), never as a local device;
 // an entity of a `calculated` integration (a helper, the sun) says nothing of how the device is reached and is not counted.
 import type {DeviceRegistryEntry, Registries} from '../../../core/hass.ts';
@@ -154,4 +155,28 @@ export function hubsOf(registries: Registries, manifests: Manifests | null): Hub
     const coordinator = isThreadRouter(byDevice.get(id)) || (isParent && (link === 'zigbee' || link === 'zwave'));
     return isParent || coordinator ? [{id, link, coordinator}] : [];
   });
+}
+
+/**
+ * The radio coordinators that have no entity of their own (a ZHA or Z-Wave coordinator device often has none), by device registry id: a device `linkOf` answers null for because it has no
+ * entity, that Zigbee or Z-Wave devices the map draws hang off through `via_device_id`. Its link is the one most of them have (a tie takes the more specific). A device the owner's rule leaves
+ * out (a NAS by its model) or a service entry is never one, and a device with entities is classed by `linkOf` already.
+ */
+export function coordinatorsOf(registries: Registries, manifests: Manifests | null): Map<string, Link> {
+  const links = linksOf(registries, manifests);
+  const byDevice = platformsOf(registries);
+  const behind = new Map<string, Link[]>();
+  for (const device of Object.values(registries.devices ?? {})) {
+    const link = links.get(device.id);
+    if (!device.via_device_id || (link !== 'zigbee' && link !== 'zwave')) continue;
+    behind.set(device.via_device_id, [...(behind.get(device.via_device_id) ?? []), link]);
+  }
+  const coordinators = new Map<string, Link>();
+  for (const [id, radios] of behind) {
+    const device = registries.devices?.[id];
+    if (!device || byDevice.has(id) || device.entry_type === 'service' || excluded(device, new Set())) continue;
+    const share = (link: Link): number => radios.filter(radio => radio === link).length;
+    coordinators.set(id, share('zigbee') >= share('zwave') ? 'zigbee' : 'zwave');
+  }
+  return coordinators;
 }
