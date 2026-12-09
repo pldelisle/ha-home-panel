@@ -148,7 +148,7 @@ export class AirItemElement extends LitElement {
     const {t} = this.storeController.store;
     const model = {...purifierTileModel(room), acts: true, hint: t('air.tile.opens')};
     const request: HistoryRequest = {metric: room.lead, room: room.id, controls: true};
-    // the small square tile (#1107) is the room and its level only: its mode and fan are its sheet's, a tap away
+    // the small square tile (#1112) is the room and its level only: its mode and fan are its sheet's, a tap away
     return this.tile(
       model,
       () => this.dispatchEvent(new SheetRequestEvent(HISTORY_SHEET, request)),

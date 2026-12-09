@@ -590,7 +590,7 @@ test.describe('under Material, on a tablet', () => {
   });
 });
 
-// a purifier's card as the small square tile (#1107): the room and its level, no controls on the tile; a tap still opens its sheet, which has them
+// a purifier's card as the small square tile (#1112): the room and its level, no controls on the tile; a tap still opens its sheet, which has them
 test.describe('a purifier at the small size', () => {
   const items = [
     {key: ROOM, size: 's'},
