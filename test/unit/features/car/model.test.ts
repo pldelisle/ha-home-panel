@@ -91,19 +91,10 @@ function carHouse(over: Record<string, ReturnType<typeof entity> | null> = {}, p
       },
       stateOfCharge: {firstSOC: 20, lastSOC: 90},
     }),
-    car('sensor', 'departureschedules', 'ok', {
-      schedule: Object.fromEntries(
-        ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'].map(day => [
-          day,
-          {timeOfDay: {hours: 8, minutes: 30}},
-        ]),
-      ),
-    }),
     car('number', 'globalaccurrentlimit', 32),
     car('lock', 'doorlock', 'locked'),
     car('device_tracker', 'tracker', 'home'),
     car('switch', 'autosoftwareupdates', 'on'),
-    car('switch', 'departuretimes', 'on'),
     entity(`image.${PREFIX}_vehicleimage`, 'unknown', {entity_picture: picture, friendly_name: 'Test Vehicle Picture'}),
   ];
   // keyed as the overrides are: `sensor.soc` for `sensor.fordpass_t_soc`
@@ -304,7 +295,7 @@ describe('a car with every sensor', () => {
     ]);
   });
 
-  test('from Ford: the warning in the household’s words and a message whose date is not one; the departure is its own row now', () => {
+  test('from Ford: the warning in the household’s words and a message whose date is not one', () => {
     expect(detail.ford?.rows).toEqual([
       {
         title: 'Tire Pressure Monitor System Warning, Nov 6',
@@ -671,12 +662,10 @@ describe('the other shapes of a car', () => {
           'sensor.lastrefresh',
           'sensor.messages',
           'sensor.energytransferlogentry',
-          'sensor.departureschedules',
           'number.globalaccurrentlimit',
           'lock.doorlock',
           'device_tracker.tracker',
           'switch.autosoftwareupdates',
-          'switch.departuretimes',
         ),
       }),
     );

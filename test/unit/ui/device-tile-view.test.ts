@@ -266,6 +266,17 @@ describe('a target: a level the device is set to, not one it is at (a thermostat
     expect(tileView(base, t)).toMatchObject({target: false, glow: false, slideStep: undefined});
   });
 
+  test('while a hand sets it, the large state is the setpoint’s words; a level that is no target shows its percent', () => {
+    expect(tileView({...setpoint, state: '20.8°', slideText: '18°', preview: true}, t).state).toBe('18°');
+    expect(tileView({...setpoint, state: '20.8°', slideText: '18°'}, t).state).toBe('20.8°');
+    const light: TileModel = {name: 'Kitchen', state: '59%', tone: 'light', active: true, level: 0.83, slide: true};
+    expect(tileView({...light, preview: true}, t).state).toBe('83%');
+    expect(tileView(light, t).state).toBe('59%');
+    // a tile nobody may slide, or one that cannot be reached, shows what it is
+    expect(tileView({...light, slide: false, preview: true}, t).state).toBe('59%');
+    expect(tileView({...light, unavailable: true, preview: true}, t).state).toBe('Unavailable');
+  });
+
   test('off has no wash: the tile is neither lit nor washed', () => {
     expect(tileView({...setpoint, washed: false, level: undefined, slide: false, state: 'Off'}, t).wash).toEqual({
       shape: 'none',

@@ -88,6 +88,14 @@ export interface TileModel {
   glow?: boolean;
   /** The level is on a grid: a slide and the keys move it by this fraction of the whole (a setpoint's step over its range), and the slide ticks at each one. */
   slideStep?: number;
+  /** The lowest and highest level a slide and the keys may reach, 0 to 1: a setpoint drawn on a wider scale than the unit's own ends (the heat pump's 16° on Climate's 5 to 30). */
+  slideMin?: number;
+  slideMax?: number;
+  /**
+   * A hand is setting the level (a slide under way, or one that just ended, or a key): the large state is the value being set, the owner's `slideText` for a target (a setpoint),
+   * else the level's percent, so the household sees what they are about to set before it is sent. The device tile sets it; an owner never does.
+   */
+  preview?: boolean;
 }
 
 /** The model a subject passes; spec 31 names it so. */
@@ -195,7 +203,13 @@ export function tileView(model: TileModel, t: Translate): TileView {
   const given = unavailable ? 'neutral' : (model.tone ?? 'neutral');
   // a tile that needs a look but has no colour of its own takes the warning's, so the look is never lost
   const tone: Tone = lit && given === 'neutral' && model.attention === true ? 'warn' : given;
-  const state = unavailable ? t(UNAVAILABLE) : model.state;
+  // while a hand sets the level, the large state is the value it is setting (a setpoint's words, else its percent)
+  const previewing = model.preview === true && model.slide === true && !unavailable && level !== undefined;
+  const state = unavailable
+    ? t(UNAVAILABLE)
+    : previewing
+      ? (model.target ? model.slideText : undefined) || t('ui.tile.percent', {n: String(Math.round(level * 100))})
+      : model.state;
   const washed = !unavailable && model.washed === true;
   const wash: Wash =
     !(lit || washed) || tone === 'neutral'

@@ -3,7 +3,7 @@
 // `climateItems`'s own (the status line, the reading), so a tile and a list row never word an item twice, and the tile's look (wash, badge, object, size) is the kit's, which no feature styles.
 // Under Liquid Glass (spec 43, Controls 13) a thermostat's or the heat pump's tile shows the room first (HIG Layout: the most important value is the most prominent, once; #1024): the large state is the
 // current temperature ("20.8°"), the small line keeps the status alone ("Heating · 1.2 kW", "Holding 21°"), and the setpoint is said once, in the stepper ("21°", or "Off"). The fill is the setpoint
-// between the unit's ends in its tone, a sideways slide sets it on the unit's step, a tile big enough has a stepper and, for a unit with more than one mode, a choice of them, and the drawing glows while it runs. The held setpoint or mode the element's overlay has comes in as `options`; the words (`t`, `fmt`) come in with it.
+// on the Climate scale (5 to 30 degrees, `TILE_SCALE`, so a degree is the same share of every tile) in its tone, a sideways slide sets it on the unit's step, a tile big enough has a stepper and, for a unit with more than one mode, a choice of them, and the drawing glows while it runs. The held setpoint or mode the element's overlay has comes in as `options`; the words (`t`, `fmt`) come in with it.
 // Must not: import Lit or the DOM, read state or the clock, word a string but through `options.t`, or style the tile.
 import type {HeaterPicture} from '../../core/ha.ts';
 import type {Formatters} from '../../core/i18n/format.ts';
@@ -82,6 +82,26 @@ export function levelSetpoint(level: number, min: number, max: number, step: num
   return Math.min(max, Math.max(min, Math.round(value * 1e6) / 1e6));
 }
 
+/**
+ * The scale every Climate tile's fill is drawn on: 5 to 30 degrees, so a setpoint is the same share of the width on every tile, whatever its size and whatever
+ * the unit's own ends (the heat pump's are 16 to 30, a Hilo thermostat's 5 to 30). A unit whose ends reach past it widens it.
+ */
+export const TILE_SCALE = {min: 5, max: 30} as const;
+
+/** The scale a unit's tile is drawn on: `TILE_SCALE`, widened to the unit's own ends when they reach past it. */
+export const tileScale = (unit: {min: number; max: number}): {min: number; max: number} => ({
+  min: Math.min(TILE_SCALE.min, unit.min),
+  max: Math.max(TILE_SCALE.max, unit.max),
+});
+
+/** The setpoint a level on the tile's scale stands for: on the unit's own grid (`min`, `min + step`...) and kept between the unit's ends. */
+export function scaleSetpoint(level: number, unit: {min: number; max: number; step: number}): number {
+  const scale = tileScale(unit);
+  const raw = scale.min + level * (scale.max - scale.min);
+  const value = unit.step > 0 ? unit.min + Math.round((raw - unit.min) / unit.step) * unit.step : raw;
+  return Math.min(unit.max, Math.max(unit.min, Math.round(value * 1e6) / 1e6));
+}
+
 /** The setpoint as the tile writes it: its figure to the half degree the catalog's own words use (`21°`, `21.5°`). */
 const figure = (fmt: Pick<Formatters, 'number'>, n: number): string => `${fmt.number(n, 2)}°`;
 
@@ -123,7 +143,9 @@ export function climateTileModel(
   const set = !off && held !== null && !(hp && mode !== undefined && NO_TARGET_MODES.has(mode));
   // a slide that reaches a room's frost guard says Off but stays a slide, so the hand can come back up: only a thermostat Home Assistant says is off takes none
   const roomOn = !hp && target.value !== null && target.value > OFF_AT_OR_BELOW;
-  const level = held !== null && (set || roomOn) ? setpointLevel(held, target.min, target.max) : undefined;
+  // the fill is on the Climate scale, not the unit's own ends, so 18° fills the same share of every tile; a slide stays between the unit's ends
+  const scale = tileScale(target);
+  const level = held !== null && (set || roomOn) ? setpointLevel(held, scale.min, scale.max) : undefined;
   const sliding = level !== undefined;
   const modeTone = climateTone(mode ?? null, cooling ? 'cooling' : tone === 'on' ? 'heating' : null);
   // the setpoint in words: the stepper's own text, "Off" for a unit that is off, and none for a mode that sets none (fan, dry)
@@ -138,7 +160,9 @@ export function climateTileModel(
     washed: !lit && set && sliding,
     level,
     slide: sliding,
-    slideStep: sliding ? target.step / (target.max - target.min) : undefined,
+    slideStep: sliding ? target.step / (scale.max - scale.min) : undefined,
+    slideMin: sliding ? setpointLevel(target.min, scale.min, scale.max) : undefined,
+    slideMax: sliding ? setpointLevel(target.max, scale.min, scale.max) : undefined,
     slideLabel: t('climate.tile.setpointOf', {name}),
     target: true,
     glow: true,

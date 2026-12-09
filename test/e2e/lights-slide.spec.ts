@@ -34,6 +34,26 @@ test.describe('the full house', () => {
     await expect(tile.getByRole('button', {name: 'Office, 78%'})).toHaveCount(1);
   });
 
+  test('while the finger slides, the large percent is the brightness under it, then the room’s own again', async ({
+    house,
+  }) => {
+    await house.tab('lights');
+    const tile = officeTile(house);
+    await tile.scrollIntoViewIfNeeded();
+    const box = (await tile.boundingBox())!;
+    const y = box.y + box.height * 0.6;
+    const x = box.x + box.width * 0.3;
+    await house.page.mouse.move(x, y);
+    await house.page.mouse.down();
+    // past the slop, then a tenth of the width: 78% becomes 88%, said as the finger moves and before anything is sent
+    await house.page.mouse.move(x + 14, y);
+    await house.page.mouse.move(x + 14 + box.width * 0.1, y, {steps: 6});
+    await expect(tile.locator('.state .now:not(.was)')).toHaveText('88%');
+    expect(lightCalls(house), 'nothing is sent while the finger is down').toEqual([]);
+    await house.page.mouse.up();
+    await expect.poll(() => lightCalls(house).length).toBeGreaterThan(0);
+  });
+
   test('the badge and the wash are the colour the lights show', async ({house}) => {
     await house.tab('lights');
     const kitchen = house.root().locator('.lcell.on[data-lsheet="kitchen"]:visible');

@@ -314,15 +314,6 @@
       "key": "stack.charge.plugged"
     },
     {
-      "key": "stack.charge.departure",
-      "values": {
-        "schedule": "Weekdays at 7:30 am"
-      },
-      "fr": {
-        "schedule": "En semaine à 7 h 30"
-      }
-    },
-    {
       "key": "stack.charge.to",
       "values": {
         "n": 90
@@ -330,24 +321,6 @@
     },
     {
       "key": "stack.charge.notNow"
-    },
-    {
-      "key": "stack.days.every"
-    },
-    {
-      "key": "stack.days.weekdays",
-      "written": "En semaine"
-    },
-    {
-      "key": "stack.days.at",
-      "values": {
-        "days": "Weekdays",
-        "time": "7:30 am"
-      },
-      "fr": {
-        "days": "En semaine",
-        "time": "7 h 30"
-      }
     },
     {
       "key": "stack.energy.label"

@@ -1,6 +1,6 @@
-// The Car item kinds (spec 44, spec 40, "The item registry"): the car's hero card, the charger, this charge, the car's numbers, the lock, the charging switch, the map, the tires, the departure, the odometer and the charging history, each as a kind a page of the page grid can hold.
+// The Car item kinds (spec 44, spec 40, "The item registry"): the car's hero card, the charger, this charge, the car's numbers, the lock, the charging switch, the map, the tires, the odometer and the charging history, each as a kind a page of the page grid can hold.
 // Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); one element, `<hp-car-item>`, draws them all, told which by `which`.
-// A kind is known while the house has what it shows (`hasPart`): a house with no FordPass car has none of them, one with no Wallbox no charger or charging tile, one with no departure switch no departure tile, a tracker with no coordinates no map, a car whose cable is out no "This charge". All eleven are Cards.
+// A kind is known while the house has what it shows (`hasPart`): a house with no FordPass car has none of them, one with no Wallbox no charger or charging tile, a tracker with no coordinates no map, a car whose cable is out no "This charge". All ten are Cards.
 // Must not: read an entity but through `inputs.ts` (`carOf`), draw (the element does), send a command, or import the shell or another feature.
 import {html} from 'lit';
 import type {Size} from '../../core/layout.ts';
@@ -40,8 +40,6 @@ const nameOf = (part: CarPart, env: FeatureEnv): string => {
       return t('car.item.tires');
     case 'map':
       return t('car.item.map');
-    case 'departure':
-      return t('car.departure.title');
     case 'odometer':
       return t('car.odometer');
     case 'history':
@@ -59,7 +57,6 @@ const RULES: Record<CarPart, Pick<ItemKind, 'sizes' | 'default'>> = {
   charging: {sizes: ['s', 'w'], default: 's'},
   map: {sizes: ['w', 'l', 'row'], default: 'w'},
   tires: {sizes: ['w', 'l'], default: 'w'},
-  departure: {sizes: ['s', 'w'], default: 's'},
   odometer: {sizes: ['s', 'w'], default: 's'},
   history: {sizes: ['w', 'l', 'row'], default: 'w'},
 };

@@ -153,8 +153,6 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'car.ford.dated',
   'car.sessions.sessions',
   'car.sessions.date',
-  'car.departure.line',
-  'car.departure.minute',
   // the same word in both languages: the areas Internet and DNS
   'live.upkeep.updateLine',
   'live.check.health.internet',

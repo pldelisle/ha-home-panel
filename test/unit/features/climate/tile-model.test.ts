@@ -5,7 +5,9 @@ import {
   climateTileModel,
   heaterObject,
   levelSetpoint,
+  scaleSetpoint,
   setpointLevel,
+  tileScale,
   type ClimateTileOptions,
 } from '../../../../src/features/climate/tile-model.ts';
 import {readClimate} from '../../../../src/features/climate/inputs.ts';
@@ -371,6 +373,18 @@ describe('the tile is the setpoint (Liquid Glass)', () => {
     expect(climateTileModel(one, undefined, words()).controls?.modes).toBeUndefined();
   });
 
+  test('the heat pump’s fill is on the Climate scale, 5 to 30, like a room’s: 18° is the same share of every tile, and a slide stays between its own ends', () => {
+    // its own ends are 16 to 30: on them 18° would be a seventh of the tile (#1024 follow-up)
+    const hp = pump({
+      target: target({kind: 'hp', entity: 'climate.pump', value: 18, min: 16, max: 30, step: 0.5, mode: 'heat'}),
+    });
+    const model = climateTileModel(hp, undefined, words());
+    expect(model.level).toBe(0.52);
+    expect(model.slideStep).toBe(0.02);
+    expect(model.slideMin).toBe(0.44);
+    expect(model.slideMax).toBe(1);
+  });
+
   test('the whole house has no setpoint: its tile is the one it was', () => {
     const house = item('house');
     expect(climateTileModel(house, undefined, words())).toEqual(climateTileModel(house));
@@ -402,6 +416,22 @@ describe('a setpoint and its level', () => {
     expect(levelSetpoint(1, 5, 30, 0.5)).toBe(30);
     expect(levelSetpoint(0.333, 5, 30, 0.1)).toBe(13.3);
     expect(levelSetpoint(0.5, 5, 30, 0)).toBe(17.5);
+  });
+
+  test('the Climate scale is 5 to 30, widened by a unit whose ends reach past it', () => {
+    expect(tileScale({min: 16, max: 30})).toEqual({min: 5, max: 30});
+    expect(tileScale({min: 5, max: 30})).toEqual({min: 5, max: 30});
+    expect(tileScale({min: 7, max: 35})).toEqual({min: 5, max: 35});
+  });
+
+  test('a level on the Climate scale is the setpoint on the unit’s own step from its lowest, kept between the unit’s ends', () => {
+    const pump = {min: 16, max: 30, step: 0.5};
+    expect(scaleSetpoint(0.52, pump)).toBe(18);
+    expect(scaleSetpoint(0.2, pump)).toBe(16);
+    expect(scaleSetpoint(1, pump)).toBe(30);
+    expect(scaleSetpoint(0.53, {min: 16, max: 30, step: 1})).toBe(18);
+    expect(scaleSetpoint(0.64, {min: 5, max: 30, step: 0.5})).toBe(21);
+    expect(scaleSetpoint(0.5, {min: 5, max: 30, step: 0})).toBe(17.5);
   });
 });
 

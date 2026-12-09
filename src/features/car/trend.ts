@@ -1,6 +1,6 @@
 // The Car's trends as pure functions: what each part of the page leads its sheet with (spec 44: "a tap shows the history"), the recorder read that asks for it, the lines that read makes and the options of the chart that draws them.
 // Pattern: functional core (Bernhardt, Boundaries), the data half of a humble object (Meszaros), after Climate's `history.ts`: a plan says which entities and which kind of reading (the recorder's statistics for the charge, the charger's
-// power and the odometer; the state history for the lock, the departure switch, the charger's current limit and the tires, which record no statistics), `deriveTrend` turns the reply into lines and `trendOptions` into a chart's options as
+// power and the odometer; the state history for the lock, the charger's current limit and the tires, which record no statistics), `deriveTrend` turns the reply into lines and `trendOptions` into a chart's options as
 // plain data (ADR 0022), the house's formats and words passed in. A range is the kit's (`RANGES`): Day, Week, Month and Year.
 // Must not: call the API client or the cache (`trend-loader.ts` does), read the clock or the zone (`now` and the formats are passed in), touch the DOM, or hold a colour (the element resolves the tokens).
 import type {ResolvedConfig} from '../../core/config.ts';
@@ -18,7 +18,7 @@ import type {CarPart} from './dashboard.ts';
 export type TrendPart = Exclude<CarPart, 'history' | 'map'>;
 
 /** What a trend's values are, which says how a figure and an axis are written. */
-export type TrendKind = 'percent' | 'kilowatts' | 'kilometres' | 'amps' | 'psi' | 'lock' | 'switch';
+export type TrendKind = 'percent' | 'kilowatts' | 'kilometres' | 'amps' | 'psi' | 'lock';
 
 /** Which recorder read a trend is: the statistics' means, or the entity's own states (with their attributes, for the tires). */
 export type TrendRead = 'statistics' | 'history';
@@ -55,8 +55,6 @@ export function trendPlan(part: TrendPart, {ref, entities}: TrendHouse): TrendPl
       return on('history', [entities.wbAmps], 'amps');
     case 'lock':
       return on('history', [ref?.id('lock', 'doorlock') ?? null], 'lock');
-    case 'departure':
-      return on('history', [ref?.id('switch', 'departuretimes') ?? null], 'switch');
     case 'tires':
       return on('history', [ref?.id('sensor', 'tirepressure') ?? null], 'psi');
   }
@@ -92,7 +90,7 @@ export interface TrendReplies {
   history?: Readonly<Record<string, readonly HistoryPoint[]>>;
 }
 
-const BINARY: ReadonlySet<TrendKind> = new Set<TrendKind>(['lock', 'switch']);
+const BINARY: ReadonlySet<TrendKind> = new Set<TrendKind>(['lock']);
 
 /** Whether a kind is an on-or-off state: its axis has two ticks and its line steps. */
 export const isBinary = (kind: TrendKind): boolean => BINARY.has(kind);
@@ -183,8 +181,6 @@ export function trendValue(kind: TrendKind, value: number, {fmt, t}: Pick<TrendD
       return `${fmt.fixed(value, 1)} psi`;
     case 'lock':
       return t(value >= 0.5 ? 'car.chip.locked' : 'car.chip.unlocked');
-    case 'switch':
-      return t(value >= 0.5 ? 'car.departure.on' : 'car.departure.off');
   }
 }
 
