@@ -21,7 +21,7 @@ export class Greeting extends LitElement {
   /** How many Status checks need attention, which the line says; the header hands it down. */
   declare attention: number;
   /** Home under glass (the header's `brief`): the line is the date alone (the weather card and the Climate tile say the temperatures), and
-   *  Home's sentence is drawn on the page instead, over the smart stack on a tablet and in the Who's home card on a phone (the owner, 2026-12-05). */
+   *  Home's sentence is drawn on the page instead, as the smart stack's leading cards on a tablet (ADR 0076) and in the Who's home card on a phone (the owner, 2026-12-05). */
   declare brief: boolean;
 
   // the temperatures the line says; the user's name and the language come with every hass

@@ -50,6 +50,8 @@ function part(p: BodyPart): TemplateResult {
       return big(p.value, p.unit);
     case 'mid':
       return html`<div class="smid">${p.text}</div>`;
+    case 'say':
+      return html`<div class="ssay">${p.text}</div>`;
     case 'chips':
       return html`<div class="schips">
         ${p.names.map(name => html`<span>${name}</span>`)}${p.more ? html`<span>+${p.more}</span>` : nothing}

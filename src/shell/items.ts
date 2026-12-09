@@ -20,7 +20,7 @@ import '../features/devices/index.ts'; // defines <hp-devices-home>, Home's devi
 import '../features/media/index.ts'; // defines <hp-scene-tiles>
 import '../features/people/index.ts'; // defines <hp-who-card>
 import '../features/security/index.ts'; // defines <hp-security-card>
-import '../features/stack/index.ts'; // defines <hp-smart-stack>
+import './home-stack.ts'; // defines <hp-home-stack>: the smart stack, with the Home sentence's tiles under glass (ADR 0076)
 import '../ui/room-card.ts'; // defines <hp-room-card>
 
 /** What Home's templates are given besides the base context: the history and the clock the glance tiles word, and the room cards' views, read once for all the rooms. */
@@ -104,12 +104,7 @@ const KINDS: readonly HomeKind[] = [
         ?hidden=${ctx.empty(key)}
         @hp-empty=${emptyOf(key, ctx)}
       >
-        ${
-          env.store.config.homeSentence
-            ? html`<div class="hsay"><hp-home-sentence .active=${ctx.active}></hp-home-sentence></div>`
-            : nothing
-        }
-        <hp-smart-stack .mode=${'home'}></hp-smart-stack>
+        <hp-home-stack .active=${ctx.active} .say=${env.store.config.homeSentence}></hp-home-stack>
       </div>`,
   },
   {

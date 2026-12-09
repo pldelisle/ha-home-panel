@@ -192,8 +192,8 @@ hp-header-capsules {
   color: var(--tile-glow-energy);
 }
 /* A tablet's Home bar is one band (2.x's header, PR #977): the greeting, the people, the chips and the clock are centred on one line, and under the greeting
-   the date alone, so the bar is the greeting's two lines high and no more; Home's sentence is the Morning brief's, over the stack under the house
-   (src/shell/home-pane.css `.hsay`). The people are the avatars alone, the size of the chips beside them: the house's caption over them pushed them
+   the date alone, so the bar is the greeting's two lines high and no more; Home's sentence is the smart stack's leading cards, under the house
+   (src/shell/home-stack.ts, ADR 0076). The people are the avatars alone, the size of the chips beside them: the house's caption over them pushed them
    below the chips' line. */
 .app.gl:not(.cp) .head.bar {
   align-items: center;

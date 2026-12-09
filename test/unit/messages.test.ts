@@ -73,6 +73,8 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'home.sentence.one',
   'home.sentence.clauses',
   'home.sentence.whole',
+  // a brand name: the Hilo status tile's title (spec 33, ADR 0076)
+  'home.tile.challenge',
   'whatsNew.version',
   // only their arguments and a middle dot: the Morning brief's weather and an event's time and title (spec 34)
   'brief.weather.value',

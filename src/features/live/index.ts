@@ -8,3 +8,7 @@ import './home-sentence.ts'; // defines <hp-home-sentence>, which the greeting p
 
 export {LiveActivitiesEvent} from './live-pill.ts';
 export {STATUS_SHEET} from './sheets.ts';
+// the Home sentence's parts as tiles: the shell reads them and hands them to the smart stack on a tablet under glass (ADR 0076)
+export {LiveReading} from './reading.ts';
+export {INITIAL_LIVE_STATE} from './done.ts';
+export type {HomeTile} from './tiles.ts';

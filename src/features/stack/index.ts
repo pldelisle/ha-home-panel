@@ -3,3 +3,4 @@
 // idle screen (#276) compose it.
 // Must not: draw, hold state, import another feature, or read an entity.
 export {SmartStack} from './smart-stack.ts';
+export type {StackCard} from './cards.ts';

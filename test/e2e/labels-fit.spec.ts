@@ -155,8 +155,9 @@ test.describe('phone, a long room name in French', () => {
 
 // Home's sentence (spec 33) at the largest text size, in French (the longer words): it wraps inside the header, never past its edge, the gear stays on
 // screen and the page does not scroll sideways; it takes six lines at most over a tablet's stack and four in a phone's Who's home card and, past them, ends in an ellipsis (the line clamp) with its whole text
-// still its accessible text. A tablet says the test house's sentence whole.
+// still its accessible text. A tablet under glass has no sentence: its parts are the smart stack's tiles (ADR 0076), whose words the stack's own checks cover.
 test.describe("Home's sentence at the largest text, in French", () => {
+  test.beforeEach(phoneOnly);
   test.use({houseOpts: {cfg: FULL_CFG, lang: 'fr', time: AFTERNOON, frozen: true}});
 
   test('wraps inside the header in three lines at most, without pushing the controls off screen', async ({house}) => {

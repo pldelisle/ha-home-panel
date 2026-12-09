@@ -337,8 +337,9 @@ test.describe('the internet on the Home card', () => {
 
   test('20 the amber card takes its turn with the car and the speaker on the Home card', async ({house}) => {
     await onBackupLine(house);
-    await expect(house.root().locator('#hstk .sdots i')).toHaveCount(3);
-    for (let i = 0; i < 3 && (await stackKey(house, '#hstk')) !== 'netbackup'; i++) await house.clock.runFor(20_000);
+    // with the Home sentence's four tiles (ADR 0076), the car and the speaker
+    await expect(house.root().locator('#hstk .sdots i')).toHaveCount(7);
+    for (let i = 0; i < 7 && (await stackKey(house, '#hstk')) !== 'netbackup'; i++) await house.clock.runFor(20_000);
     await expect(house.root().locator('#hstk .sc')).toHaveClass(/amber/);
     await expect(house.root().locator('#hstk .sc')).toContainText('On the backup line');
   });

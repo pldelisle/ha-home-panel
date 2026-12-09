@@ -45,6 +45,9 @@
     font-size: 42px;
     margin-top: 10px;
   }
+  :host([mode='home']) .ssay {
+    font-size: 21px;
+  }
   :host([mode='home']) .smid {
     font-size: 15px;
     margin-top: 4px;
@@ -201,6 +204,15 @@
   font-weight: 600;
   margin-top: 8px;
   line-height: 1.3;
+}
+/* a statement said large (the Home sentence's lead, "All closed"; ADR 0076): under a figure's size, over the words' */
+:host .ssay {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  margin-top: 16px;
+  overflow-wrap: anywhere;
 }
 :host .sft {
   margin-top: auto;
@@ -443,6 +455,10 @@
   font: var(--type-display-small);
   letter-spacing: var(--track-display-small);
   font-variant-numeric: tabular-nums;
+}
+:host([design='material']) .ssay {
+  font: var(--type-headline-small);
+  letter-spacing: var(--track-headline-small);
 }
 :host([design='material']) .smid {
   font: var(--type-title-medium);

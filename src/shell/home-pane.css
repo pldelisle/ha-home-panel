@@ -78,41 +78,11 @@ hp-dashboard-pane > hp-header-bar {
 .hstk[hidden] {
   display: none;
 }
-/* Home's sentence (spec 33) at the head of the stack's box: under glass the header draws the greeting and the date alone, and the sentence is the
-   Morning brief's on a tablet (the owner, 2026-12-05: one box, the sentence over the turning card) and the Who's home card's on a phone (`.whosay`).
-   The slot is the glass box then, and the stack's card its content (the `--hp-stack-*` hooks take the card's own glass away; an amber or red card
-   keeps its colour, inside the box). With glass off (Material too) the header says the sentence, so neither draws it. */
-.hsay {
-  display: none;
-}
-.app.gl:not(.cp) .hstk:has(> .hsay) {
-  gap: 0;
-  padding-bottom: 10px;
-  border-radius: var(--shape-card);
-  background: var(--hp-frost-card, var(--glass-fill));
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  box-shadow:
-    var(--glass-rim-top-geometry) var(--glass-rim-top),
-    var(--glass-rim-ring-geometry) var(--glass-rim-ring),
-    var(--glass-lift-geometry) var(--glass-lift-color);
-  --hp-stack-fill: transparent;
-  --hp-stack-blur: none;
-  --hp-stack-edge: none;
-}
-.app.gl:not(.cp) .hsay {
-  display: block;
-  flex: none;
-  padding: 16px 18px 2px;
-  color: var(--fg);
-  font-size: calc(16px * var(--tx));
-  font-weight: 500;
-  line-height: 1.35;
-  /* a column a third of the header's width: the whole sentence, even in French at the largest text */
-  --hp-sentence-lines: 6;
-}
-.app.gl:not(.cp) .hsay:has(> hp-home-sentence[hidden]) {
-  display: none;
+/* the Home pane's stack (src/shell/home-stack.ts) lays out nothing: the stack's frame and dots are the slot's items, as before it was wrapped. Under glass on a
+   tablet Home's sentence (spec 33) is no longer a line over the turning card but its leading cards, one per part (the owner, 2026-12-09, ADR 0076); on a
+   phone it is the Who's home card's first lines (`.whosay`); with glass off (Material too) the header says it. */
+hp-home-stack {
+  display: contents;
 }
 /* the phone's: the first lines of the Who's home card, in the card's own glass, as large as the card's heading */
 .whosay {
