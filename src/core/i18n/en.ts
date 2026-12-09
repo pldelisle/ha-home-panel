@@ -500,6 +500,9 @@ export const en = {
   'dock.menu': '{name} quick actions',
   'nav.sections': 'Sections',
   'nav.rooms': 'Rooms',
+  'nav.showNames': 'Show names',
+  'nav.hideNames': 'Hide names',
+  'nav.names': 'Names in the sidebar',
   // a room view on the phone: the button that returns to Home (src/shell/room-pane.ts)
   'room.back': 'Home',
   'room.reading.temperature': 'Temperature {n}',
