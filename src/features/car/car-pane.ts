@@ -2,12 +2,11 @@
 // history (the 30 days' chart, the sessions and the last plug-in). The page itself is the shell's: a header bar and the page grid of `<hp-car-item>`s; a tile asks for a sheet and this element, which the descriptor's `dashboard.sheets` draws after
 // the grid, answers (ADR 0021). It keeps the part the sheet was asked for (`{sel}`: the car when it was asked with nothing, as Home's tile and the live pill ask), the range of its trend and of its history, the sessions table's length and Ford's photo failing.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over a view model: `carModel` runs in `willUpdate` and the template places what it returns; a store controller on `carIds` (ADR 0012), paused while no sheet is open, `CarHistory`, which loads
-// the Car's two windows then (ADR 0028), and `CarTrend`, which loads the part's trend for the range chosen. The controls are the old blocks, each over the pane's inputs (`<hp-car-actions>`, `<hp-charger-controls>`, `<hp-car-departure>`).
+// the Car's two windows then (ADR 0028), and `CarTrend`, which loads the part's trend for the range chosen. The controls are the old blocks, each over the pane's inputs (`<hp-car-actions>`, `<hp-charger-controls>`).
 // Must not: draw the page or a tile (the shell and `<hp-car-item>` do), read an entity itself (`readCarFeature` does), hold a string the household reads, call the API (the controllers ask the cache), send a command (the controls do), or open a sheet (a tile asks).
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues, type TemplateResult} from 'lit';
 import './car-actions.ts'; // defines <hp-car-actions>
-import './car-departure.ts'; // defines <hp-car-departure>
 import './car-ford.ts'; // defines <hp-car-ford>
 import './car-history-sheet.ts'; // defines <hp-car-history-sheet>
 import './car-map.ts'; // defines <hp-car-map>
@@ -43,8 +42,6 @@ import {forShadow} from '../../ui/styles/host.ts';
 const DEFAULT_RANGE: Range = 'day';
 /** The parts whose sheet leads with the car's quick actions: the car itself and the tiles of the lock, the charging switch and this charge. */
 const ACTION_PARTS: ReadonlySet<TrendPart> = new Set<TrendPart>(['hero', 'lock', 'charging', 'session']);
-// the parts whose sheet has no history: the departure sheet is the list of times to set, as Ford's app has it, not a chart of the switch (owner, 2026-12-08)
-const NO_TREND: ReadonlySet<TrendPart> = new Set<TrendPart>(['departure']);
 
 /** The sheets' range tabs, worded by `t`. */
 const rangeTabs = (t: Translate): RangeTab[] =>
@@ -191,8 +188,6 @@ export class CarPane extends LitElement {
         return t('car.item.charging');
       case 'tires':
         return t('car.item.tires');
-      case 'departure':
-        return t('car.departure.title');
       case 'odometer':
         return t('car.odometer');
       default:
@@ -217,22 +212,14 @@ export class CarPane extends LitElement {
       ${
         this.detailOpen && detail
           ? html`<div slot="sub">${detail.sub}</div>
-              ${
-                NO_TREND.has(part)
-                  ? nothing
-                  : html`<hp-range-tabs
-                      slot="tabs"
-                      .ranges=${rangeTabs(t)}
-                      .value=${this.range}
-                      @range-change=${this.onRange}
-                    ></hp-range-tabs>`
-              }
+              <hp-range-tabs
+                slot="tabs"
+                .ranges=${rangeTabs(t)}
+                .value=${this.range}
+                @range-change=${this.onRange}
+              ></hp-range-tabs>
               <div class="blocks">
-                ${this.renderActions(part)}${NO_TREND.has(part) ? nothing : this.renderTrend(part)}${this.renderBlocks(
-                  part,
-                  view,
-                  detail,
-                )}
+                ${this.renderActions(part)}${this.renderTrend(part)}${this.renderBlocks(part, view, detail)}
               </div>`
           : nothing
       }
@@ -273,8 +260,6 @@ export class CarPane extends LitElement {
         return t('car.odometer');
       case 'tires':
         return t('car.item.tires');
-      case 'departure':
-        return t('car.comfort.departure');
       case 'odometer':
         return t('car.odometer');
     }
@@ -298,8 +283,6 @@ export class CarPane extends LitElement {
         return nothing;
       case 'tires':
         return html`<hp-car-status .view=${detail.status} .only=${'tires'}></hp-car-status>`;
-      case 'departure':
-        return html`<div class="inner rows"><hp-car-departure .inputs=${this.inputs}></hp-car-departure></div>`;
       case 'odometer':
       case 'numbers':
         return html`<hp-car-status .view=${detail.status} .only=${'rows'}></hp-car-status

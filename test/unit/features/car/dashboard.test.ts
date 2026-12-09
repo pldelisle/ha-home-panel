@@ -1,5 +1,5 @@
 // carBar, carLayout and the kinds of the Car dashboard (spec 44, Dashboards 7): the bar's chips, the default items for a phone, a tablet and a wide screen, and the kinds that know what the house has.
-// The house is the test house (a FordPass car at 64 %, its Wallbox, a door lock, tires and an odometer, no departure switch) and literal houses for none of them; every word is the panel's own, through the store's `t`.
+// The house is the test house (a FordPass car at 64 %, its Wallbox, a door lock, tires and an odometer) and literal houses for none of them; every word is the panel's own, through the store's `t`.
 import {describe, expect, test} from 'vitest';
 import type {LayoutClass} from '../../../../src/core/layout.ts';
 import {carBar, carLayout, hasPart, partKey, partOf, PARTS} from '../../../../src/features/car/dashboard.ts';

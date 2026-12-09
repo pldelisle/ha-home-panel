@@ -1,5 +1,5 @@
 // upcoming: the phone's "Coming up" list on the Home pane, what the house has planned: the sun's next two events with what they do,
-// Hilo's challenge, Hydro-Québec's coming peak, the car's departure and the modes that are on (spec 24, #267). Not Automations' runs.
+// Hilo's challenge, Hydro-Québec's coming peak and the modes that are on (spec 24, #267). Not Automations' runs.
 // Pattern: a pure view model in two halves (Meszaros' humble object): `readUpcoming` reads the states, `upcoming` words them; the
 // legacy panel's `upcoming()`, which #269 deleted with the header.
 // Must not: read the clock, import the DOM, Lit or a feature, or hold text the household reads (a catalog key says it; the sources'
@@ -10,7 +10,6 @@ import type {Formatters} from '../core/i18n/format.ts';
 import type {Translate} from '../core/i18n/messages.ts';
 import type {Names} from '../core/i18n/names.ts';
 import {isAvailable} from '../core/states.ts';
-import {findCar, readCar, type Schedule} from '../providers/fordpass.ts';
 import {hiloChallenge} from '../providers/hilo.ts';
 import {hydroQuebec} from '../providers/hydro-quebec.ts';
 
@@ -23,8 +22,6 @@ export interface UpcomingInputs {
   /** Hilo's challenge state while one is on, else null. */
   challenge: string | null;
   peakComing: boolean;
-  /** The departure Ford saved, while its switch is on; else null. */
-  departure: Schedule | null;
   /** The names of the config's modes that are on. */
   modes: string[];
 }
@@ -37,11 +34,8 @@ export interface UpcomingRow {
 
 export interface UpcomingDeps {
   t: Translate;
-  fmt: Pick<Formatters, 'time' | 'clock'>;
+  fmt: Pick<Formatters, 'time'>;
 }
-
-const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
-const EVERY_DAY = 7;
 
 /** The instant a sun sensor names, or null. */
 function instantOf(states: HassEntities, id: string | null): number | null {
@@ -54,31 +48,17 @@ export function readUpcoming(states: HassEntities, config: ResolvedConfig, names
   const {sun, setting, rising} = config.entities;
   const sunState = sun ? states[sun] : undefined;
   const challenge = hiloChallenge(states, config);
-  const ref = findCar(states);
-  const car = ref && readCar(states, config, names, ref);
   return {
     day: !sunState || sunState.state === 'above_horizon',
     sunset: instantOf(states, setting),
     sunrise: instantOf(states, rising),
     challenge: challenge?.active ? challenge.state : null,
     peakComing: !!hydroQuebec(states, config)?.peakUpcoming,
-    departure: car?.departureOn ? car.schedule : null,
     modes: config.modes.filter(id => states[id]?.state === 'on').map(id => names.name(id)),
   };
 }
 
-/** The departure's days and time, as the list says them: every day, weekdays, or the days' short names. */
-function departureWords({days, hours, minutes}: Schedule, {t, fmt}: UpcomingDeps): string {
-  const named =
-    days.length === EVERY_DAY
-      ? t('stack.days.every')
-      : days.length === WEEKDAYS.length && WEEKDAYS.every(day => days.includes(day))
-        ? t('stack.days.weekdays')
-        : days.map(day => t('car.dayShort', {day})).join(', ');
-  return t('stack.days.at', {days: named, time: fmt.clock(hours, minutes)});
-}
-
-/** The rows, in the legacy order: the sun's two events in the order they come, then Hilo, Hydro-Québec, the car, the modes. */
+/** The rows, in the legacy order: the sun's two events in the order they come, then Hilo, Hydro-Québec, the modes. */
 export function upcoming(inputs: UpcomingInputs, deps: UpcomingDeps): UpcomingRow[] {
   const {t, fmt} = deps;
   const sunset: UpcomingRow[] =
@@ -91,14 +71,6 @@ export function upcoming(inputs: UpcomingInputs, deps: UpcomingDeps): UpcomingRo
       ? []
       : [{when: 'Hilo', what: t('home.upcoming.challenge', {phase: inputs.challenge})}]),
     ...(inputs.peakComing ? [{when: 'Hydro-Québec', what: t('home.upcoming.peak')}] : []),
-    ...(inputs.departure
-      ? [
-          {
-            when: t('home.upcoming.car'),
-            what: t('home.upcoming.departure', {schedule: departureWords(inputs.departure, deps)}),
-          },
-        ]
-      : []),
     ...inputs.modes.map(name => ({when: t('home.upcoming.on'), what: name})),
   ];
 }

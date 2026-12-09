@@ -15,6 +15,4 @@ export const K = {
   ignition: overlayKey('ignition'),
   /** One of the three heaters' switches, by its id. */
   heater: overlayKey('heater'),
-  /** The departure times' switch, by its id. */
-  departure: overlayKey('dep'),
 } as const;

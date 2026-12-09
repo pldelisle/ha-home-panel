@@ -143,8 +143,6 @@ export const en = {
   'home.upcoming.challenge':
     '{phase, select, appreciation {Challenge: appreciation} pre_heat {Challenge: pre_heat} reduction {Challenge: reduction} recovery {Challenge: recovery} scheduled {Challenge: scheduled} on {Challenge: on} other {Challenge: {phase}}}',
   'home.upcoming.peak': 'Critical peak coming',
-  'home.upcoming.car': 'Car',
-  'home.upcoming.departure': '{schedule} departure',
   'home.upcoming.on': 'On',
   // the header (src/shell/header.ts, #269): the greeting by the hour, the date line's temperatures (also the Home pane's heading),
   // the Status checks that need attention (the pane's heading), and the clock's small line
@@ -1678,18 +1676,9 @@ export const en = {
   'climate.hpSwing': 'Louvers: {swing}',
   'climate.hpSwingVertical': 'Vertical louvers: {swing}',
   'climate.hpSwingHorizontal': 'Horizontal louvers: {swing}',
-  // the Car's first words (src/features/car/schedule.ts and src/providers/wallbox.ts): the departure schedule's draft, its two toasts, and the charging switch's;
-  // the model's strings follow (#250). The abbreviations of the days are one select, whose `other` says the day as it came
+  // the Car's first words (src/providers/wallbox.ts): the charging switch's toasts; the model's strings follow (#250)
   'car.chargingOn': 'Charging on',
   'car.chargingOff': 'Charging off',
-  'car.pickTemperature': 'Pick a cabin temperature first',
-  'car.pickDay': 'Pick at least one day',
-  'car.everyDay': 'every day',
-  'car.weekdays': 'weekdays',
-  'car.noDays': 'no days',
-  'car.dayShort':
-    '{day, select, monday {Mon} tuesday {Tue} wednesday {Wed} thursday {Thu} friday {Fri} saturday {Sat} sunday {Sun} other {{day}}}',
-  'car.at': '{days} at {time}',
   // the Car's model (#250): what the phone's line and the detail's read-only blocks (the summary, the status, the history) say; the controls' words come with them (#253)
   'car.noCar': 'No FordPass car found.',
   'car.where.home': 'Parked at home',
@@ -1803,7 +1792,7 @@ export const en = {
   'car.art.side': 'Car, side view',
   'car.art.top': 'Car seen from above',
   'car.close': 'Close',
-  // the Car's controls (#253, reworked 2026-11): the charger's card, the actions row and its questions, the departure row, and what their commands say. The status select's ids are the catalog keys of `energy.status.*` without the prefix
+  // the Car's controls (#253, reworked 2026-11): the charger's card, the actions row and its questions, and what their commands say. The status select's ids are the catalog keys of `energy.status.*` without the prefix
   'car.charger.title': 'Home charger',
   'car.charger.line': 'Wallbox Pulsar Plus · {status}{plugged, select, yes {} other {, car not plugged in}}',
   'car.charger.status':
@@ -1853,40 +1842,6 @@ export const en = {
   'car.action.pause': 'Pause charging',
   'car.action.resume': 'Resume charging',
   'car.action.paused': 'Paused',
-  'car.comfort.departure': 'Departure times',
-  'car.comfort.cool': 'Cool',
-  'car.comfort.medium': 'Medium',
-  'car.comfort.warm': 'Warm',
-  // the departure row and its editor sheet (2026-11)
-  'car.departure.title': 'Departure',
-  'car.departure.none': 'No times saved',
-  'car.departure.line': '{schedule} · {state}',
-  'car.departure.on': 'On',
-  'car.departure.off': 'Off',
-  'car.departure.save': 'Save',
-  // the departure list and its editor, laid out as Ford's own app (2026-12-08)
-  'car.departure.all': 'All departure times',
-  'car.departure.add': 'Add departure time',
-  'car.departure.editRow': '{time}, {days}: edit',
-  'car.departure.new': 'New departure time',
-  'car.departure.edit': 'Edit departure time',
-  'car.departure.hour': 'Hour',
-  'car.departure.minute': 'Minute',
-  'car.departure.period': 'AM or PM',
-  'car.departure.am': 'AM',
-  'car.departure.pm': 'PM',
-  'car.departure.dayLong':
-    '{day, select, monday {Monday} tuesday {Tuesday} wednesday {Wednesday} thursday {Thursday} friday {Friday} saturday {Saturday} sunday {Sunday} other {{day}}}',
-  'car.departure.cabin': 'Cabin',
-  'car.departure.repeat': 'Repeat',
-  'car.departure.every':
-    '{day, select, monday {Every Monday} tuesday {Every Tuesday} wednesday {Every Wednesday} thursday {Every Thursday} friday {Every Friday} saturday {Every Saturday} sunday {Every Sunday} other {{day}}}',
-  'car.departure.never': 'Never',
-  'car.departure.back': 'Back',
-  'car.departure.offFoot': 'Turn on to set the times the car should be ready by.',
-  'car.departure.delete': 'Delete departure',
-  'car.departure.foot': "Ford doesn't report the cabin setting of a saved schedule.",
-  'car.pickTime': 'Pick a departure time first',
   'car.ampsSet': 'Wallbox limit set to {n} A',
   'car.chargerLocked': 'Charger locked',
   'car.chargerUnlocked': 'Charger unlocked',
@@ -1897,10 +1852,6 @@ export const en = {
   'car.honkSent': 'Honk and flash sent',
   'car.lockSent': 'Lock sent to the car',
   'car.unlockSent': 'Unlock sent to the car',
-  'car.departureSwitchedOn': 'Departure times on',
-  'car.departureSwitchedOff': 'Departure times off',
-  'car.scheduleSaved': 'Departure schedule saved: {when}',
-  'car.departureDeleted': 'Departure time deleted',
   // the page's bar, tiles and sheets (spec 44, Dashboards 7)
   'car.chip.checked': 'checked {time}',
   'car.item.charger': 'Charger',
@@ -1915,8 +1866,6 @@ export const en = {
   'car.hint.details': 'Opens the details',
   'car.trend.power': 'Charging power',
   'car.trend.failed': "The history isn't available right now.",
-  'car.departure.turnOn': 'Turn departure times on',
-  'car.departure.turnOff': 'Turn departure times off',
   // the header's Status checks (src/features/live/checks.ts): each check's title and line, and the phrase it says when all is well
   'live.alarmTriggered': 'Alarm triggered: {name}',
   'live.alarmTriggeredLine': 'Check the house, then disarm it from Security.',
@@ -2483,12 +2432,8 @@ export const en = {
   'stack.tonightLow': 'Tonight: {condition}, low {low}°',
   'stack.charge.charging': 'Charging',
   'stack.charge.plugged': 'Plugged in',
-  'stack.charge.departure': 'Departure: {schedule}',
   'stack.charge.to': 'Charging to {n}%',
   'stack.charge.notNow': 'Not charging right now',
-  'stack.days.every': 'Every day',
-  'stack.days.weekdays': 'Weekdays',
-  'stack.days.at': '{days} at {time}',
   'stack.upkeep.label': 'Backup',
   'stack.upkeep.overdue': 'Overdue',
   'stack.upkeep.failed': 'Last one failed',
