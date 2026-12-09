@@ -12,90 +12,6 @@
       "after": "Recharge : désactivé"
     },
     {
-      "key": "car.pickTemperature",
-      "was": "Choisissez d'abord une température d'habitacle"
-    },
-    {
-      "key": "car.pickDay",
-      "was": "Choisissez au moins un jour"
-    },
-    {
-      "key": "car.everyDay"
-    },
-    {
-      "key": "car.weekdays"
-    },
-    {
-      "key": "car.noDays"
-    },
-    {
-      "key": "car.dayShort",
-      "values": {
-        "day": "monday"
-      },
-      "written": "lun."
-    },
-    {
-      "key": "car.dayShort",
-      "values": {
-        "day": "tuesday"
-      },
-      "written": "mar."
-    },
-    {
-      "key": "car.dayShort",
-      "values": {
-        "day": "wednesday"
-      },
-      "written": "mer."
-    },
-    {
-      "key": "car.dayShort",
-      "values": {
-        "day": "thursday"
-      },
-      "written": "jeu."
-    },
-    {
-      "key": "car.dayShort",
-      "values": {
-        "day": "friday"
-      },
-      "written": "ven."
-    },
-    {
-      "key": "car.dayShort",
-      "values": {
-        "day": "saturday"
-      },
-      "written": "sam."
-    },
-    {
-      "key": "car.dayShort",
-      "values": {
-        "day": "sunday"
-      },
-      "written": "dim."
-    },
-    {
-      "key": "car.dayShort",
-      "values": {
-        "day": "someday"
-      },
-      "written": "someday"
-    },
-    {
-      "key": "car.at",
-      "values": {
-        "days": "weekdays",
-        "time": "8:30 am"
-      },
-      "fr": {
-        "days": "en semaine",
-        "time": "8 h 30"
-      }
-    },
-    {
       "key": "car.noCar"
     },
     {
@@ -740,22 +656,6 @@
       "key": "car.comfort.unlock"
     },
     {
-      "key": "car.comfort.departure"
-    },
-    {
-      "key": "car.comfort.cool"
-    },
-    {
-      "key": "car.comfort.medium"
-    },
-    {
-      "key": "car.comfort.warm"
-    },
-    {
-      "key": "car.pickTime",
-      "translated": "Choisissez d'abord une heure de départ"
-    },
-    {
       "key": "car.ampsSet",
       "values": {
         "n": 32
@@ -811,22 +711,6 @@
     {
       "key": "car.unlockSent",
       "was": "Déverrouillage envoyé à la voiture"
-    },
-    {
-      "key": "car.departureSwitchedOn"
-    },
-    {
-      "key": "car.departureSwitchedOff"
-    },
-    {
-      "key": "car.scheduleSaved",
-      "values": {
-        "when": "weekdays at 8:30 am"
-      },
-      "fr": {
-        "when": "en semaine à 8 h 30"
-      },
-      "translated": "Horaire de départ enregistré : en semaine à 8 h 30"
     },
     {
       "key": "car.glance.range",
@@ -905,128 +789,6 @@
     {
       "key": "car.action.paused",
       "written": "En pause"
-    },
-    {
-      "key": "car.departure.title",
-      "written": "Départ"
-    },
-    {
-      "key": "car.departure.none",
-      "written": "Aucun horaire enregistré"
-    },
-    {
-      "key": "car.departure.line",
-      "values": {
-        "schedule": "Weekdays at 8:30 am",
-        "state": "On"
-      },
-      "fr": {
-        "schedule": "En semaine à 8 h 30",
-        "state": "Activé"
-      },
-      "written": "En semaine à 8 h 30 · Activé"
-    },
-    {
-      "key": "car.departure.on",
-      "written": "Activé"
-    },
-    {
-      "key": "car.departure.off",
-      "written": "Désactivé"
-    },
-    {
-      "key": "car.departure.save",
-      "written": "Enregistrer"
-    },
-    {
-      "key": "car.departure.foot",
-      "written": "Ford ne transmet pas le réglage d’habitacle d’un horaire enregistré."
-    },
-    {
-      "key": "car.departure.all",
-      "written": "Toutes les heures de départ"
-    },
-    {
-      "key": "car.departure.add",
-      "written": "Ajouter une heure de départ"
-    },
-    {
-      "key": "car.departure.editRow",
-      "values": {
-        "time": "12 h 00",
-        "days": "Jeudi"
-      },
-      "written": "12 h 00, Jeudi : modifier"
-    },
-    {
-      "key": "car.departure.new",
-      "written": "Nouvelle heure de départ"
-    },
-    {
-      "key": "car.departure.edit",
-      "written": "Modifier l’heure de départ"
-    },
-    {
-      "key": "car.departure.hour",
-      "written": "Heure"
-    },
-    {
-      "key": "car.departure.minute",
-      "written": "Minute"
-    },
-    {
-      "key": "car.departure.period",
-      "written": "AM ou PM"
-    },
-    {
-      "key": "car.departure.am",
-      "written": "AM"
-    },
-    {
-      "key": "car.departure.pm",
-      "written": "PM"
-    },
-    {
-      "key": "car.departure.dayLong",
-      "values": {
-        "day": "thursday"
-      },
-      "written": "jeudi"
-    },
-    {
-      "key": "car.departure.cabin",
-      "written": "Habitacle"
-    },
-    {
-      "key": "car.departure.repeat",
-      "written": "Répéter"
-    },
-    {
-      "key": "car.departure.every",
-      "values": {
-        "day": "monday"
-      },
-      "written": "Chaque lundi"
-    },
-    {
-      "key": "car.departure.never",
-      "written": "Jamais"
-    },
-    {
-      "key": "car.departure.back",
-      "written": "Retour"
-    },
-    {
-      "key": "car.departure.offFoot",
-      "written": "Activez pour régler les heures où la voiture doit être prête."
-    },
-    {
-      "key": "car.departure.delete",
-      "written": "Supprimer le départ"
-    },
-    {
-      "key": "car.departureDeleted",
-      "written": "Heure de départ supprimée"
     },
     {
       "key": "car.action.startOptions",

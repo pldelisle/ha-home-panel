@@ -266,12 +266,12 @@ describe('dockInset', () => {
   });
 
   test('the icon column takes its width, the gap at the edge and the air beside it', () => {
-    expect(dockInset('side', 1)).toBe(64 + 20 + 24);
+    expect(dockInset('side', 1)).toBe(64 + 12 + 24);
   });
 
   test('the named column takes its widest, and both grow with the text size up to one and a half times', () => {
-    expect(dockInset('side-labels', 1)).toBe(264 + 20 + 24);
-    expect(dockInset('side', 1.3)).toBeCloseTo(64 * 1.3 + 20 + 24);
-    expect(dockInset('side', 1.6)).toBeCloseTo(64 * 1.5 + 20 + 24);
+    expect(dockInset('side-labels', 1)).toBe(264 + 12 + 24);
+    expect(dockInset('side', 1.3)).toBeCloseTo(64 * 1.3 + 12 + 24);
+    expect(dockInset('side', 1.6)).toBeCloseTo(64 * 1.5 + 12 + 24);
   });
 });

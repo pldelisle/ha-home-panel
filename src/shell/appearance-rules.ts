@@ -132,7 +132,7 @@ export function textScale(text: string, probePx: number): number {
 // A test reads the tokens and holds these to them.
 const SIDE_W = 64;
 const SIDE_LABELS_MAX = 264;
-const DOCK_EDGE = 20;
+const DOCK_EDGE = 12;
 const DOCK_AIR = 24;
 const MAX_DOCK_SCALE = 1.5;
 

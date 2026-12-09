@@ -860,7 +860,7 @@ describe('tomorrow’s weather, in the evening', () => {
 });
 
 describe('the car charging overnight', () => {
-  test('plugged in at home from 21:00 to 7:00: the ring, the power, range and limit, and the departure', () => {
+  test('plugged in at home from 21:00 to 7:00: the ring, the power, range and limit', () => {
     expect(run(chargingOvernight, {now: at(20, 59)})).toEqual([]);
     expect(one(chargingOvernight, {now: at(21)})).toMatchObject({
       label: 'Car',
@@ -894,22 +894,6 @@ describe('the car charging overnight', () => {
     expect(run(chargingOvernight, {now: at(7) + DAY_MS})).toEqual([]);
     expect(run(chargingOvernight, {car: withCar({home: false}), now: at(22)})).toEqual([]);
     expect(run(chargingOvernight, {car: withCar({plugged: false}), now: at(22)})).toEqual([]);
-  });
-
-  test('a saved departure: every day, weekdays, or the days by name', () => {
-    const departing = (days: string[]) => withCar({departureOn: true, schedule: {days, hours: 7, minutes: 30}});
-    const foot = (days: string[], d = deps) => one(chargingOvernight, {car: departing(days), now: at(22)}, d).foot;
-    expect(foot(['monday', 'tuesday', 'wednesday', 'thursday', 'friday'])).toBe('Departure: Weekdays at 7:30 am');
-    expect(foot(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'])).toBe(
-      'Departure: Every day at 7:30 am',
-    );
-    expect(foot(['monday', 'saturday'])).toBe('Departure: Mon, Sat at 7:30 am');
-    expect(foot(['monday', 'tuesday', 'wednesday', 'thursday', 'friday'], frDeps)).toBe(
-      'Départ\u00a0: En semaine à 7 h 30',
-    );
-    expect(one(chargingOvernight, {car: {...departing(['monday']), departureOn: false}, now: at(22)}).foot).toBe(
-      'Charging to 90%',
-    );
   });
 });
 

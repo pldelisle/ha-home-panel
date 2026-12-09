@@ -62,13 +62,12 @@ describe('trendPlan', () => {
     expect(plan('odometer')).toEqual({read: 'statistics', ids: ['sensor.fordpass_test_odometer'], kind: 'kilometres'});
     expect(plan('charger')).toEqual({read: 'history', ids: ['number.wallbox_amps'], kind: 'amps'});
     expect(plan('lock')).toEqual({read: 'history', ids: ['lock.fordpass_test_doorlock'], kind: 'lock'});
-    expect(plan('departure')).toEqual({read: 'history', ids: ['switch.fordpass_test_departuretimes'], kind: 'switch'});
     expect(plan('tires')).toEqual({read: 'history', ids: ['sensor.fordpass_test_tirepressure'], kind: 'psi'});
   });
 
   test('a house with no car and no Wallbox has no plan', () => {
     const none: TrendHouse = {ref: null, entities: {evP: null, wbAmps: null}};
-    for (const part of ['hero', 'charging', 'odometer', 'charger', 'lock', 'departure', 'tires'] as const)
+    for (const part of ['hero', 'charging', 'odometer', 'charger', 'lock', 'tires'] as const)
       expect(trendPlan(part, none), part).toBeNull();
   });
 });
@@ -131,20 +130,6 @@ describe('deriveTrend', () => {
     expect(isBinary(data.kind)).toBe(true);
   });
 
-  test('the departure switch is on or off', () => {
-    const plan = trendPlan('departure', house())!;
-    const data = deriveTrend(
-      plan,
-      {history: {'switch.fordpass_test_departuretimes': [point('off', NOW - HOUR), point('on', NOW)]}},
-      'day',
-      NOW,
-    );
-    expect(data.lines[0].points).toEqual([
-      [NOW - HOUR, 0],
-      [NOW, 1],
-    ]);
-  });
-
   test('the charger’s current limit steps, and a state that is no number is skipped', () => {
     const plan = trendPlan('charger', house())!;
     const data = deriveTrend(
@@ -186,7 +171,6 @@ describe('trendValue and trendOptions', () => {
     ['percent', 64, '64%', '64\u202f%'],
     ['lock', 1, 'Locked', 'Verrouillée'],
     ['lock', 0, 'Unlocked', 'Déverrouillée'],
-    ['switch', 1, 'On', 'Activé'],
   ] as const)('%s %s is written in both languages', (kind, value, en, fr) => {
     expect(trendValue(kind, value, deps('en'))).toBe(en);
     expect(trendValue(kind, value, deps('fr'))).toBe(fr);
