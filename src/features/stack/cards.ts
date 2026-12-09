@@ -33,6 +33,8 @@ export type Go = {tab: string} | {sheet: string; detail?: Record<string, string>
 export type BodyPart =
   | {kind: 'big'; value: string; unit: string}
   | {kind: 'mid'; text: string}
+  /** A statement said large, a figure's size short of it: the Home sentence's lead on its Status card, "All closed" on its Doors card (ADR 0076). */
+  | {kind: 'say'; text: string}
   /** The first three names, and how many more there are. */
   | {kind: 'chips'; names: string[]; more: number}
   /** A charge ring with its limit's tick, beside up to three labelled figures. */

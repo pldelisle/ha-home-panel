@@ -2231,7 +2231,9 @@ export class HomePanel extends LitElement {
   // closes that, as the legacy panel's listener on the root did (deleted in #269).
   private readonly onTapOutside = (e: MouseEvent): void => {
     const path = e.composedPath();
-    if (!path.some(n => n instanceof Element && n.localName === 'hp-status-popup')) this.closeStatus();
+    // the tap that asked for them leaves them open: the smart stack's Status tile (ADR 0076), whose request came before its tap reached here (the pill stops its own)
+    const opener = (n: EventTarget) => n instanceof HTMLElement && n.dataset.go === STATUS_SHEET;
+    if (!path.some(n => (n instanceof Element && n.localName === 'hp-status-popup') || opener(n))) this.closeStatus();
     if (this.settingsOpen && !path.some(n => n instanceof Element && (n.id === 'setpop' || n.id === 'gear')))
       this.closeSettings();
   };

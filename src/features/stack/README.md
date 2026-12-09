@@ -62,3 +62,5 @@ Two more rules of spec 28 (Home health 5), each with `go: {tab: 'network'}`:
 Under StandBy (spec 46) the frame recolours this element through tokens and a blend layer; nothing here knows.
 
 Beside the Now Playing scene (spec 47) the idle screen sets `only="attention"`: only the cards with a tone (red or amber) take turns, so the music card and the fillers wait by the same rule; the cards are not computed again, only picked again, and the stack says `hp-empty` when none is left.
+
+On a tablet's Home under glass the shell's `<hp-home-stack>` hands the stack the Home sentence's tiles as `lead` (ADR 0076): Status, Car, Doors and Lights, made by the live feature and turned into cards by the shell, so neither feature imports the other. They go before the rules' cards and take their turns by the same rotation (the Status tile is amber while something needs attention); `idle_stack.enabled: false` turns them off with the rest.

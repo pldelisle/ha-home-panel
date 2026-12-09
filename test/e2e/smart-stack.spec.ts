@@ -16,8 +16,9 @@ test.describe('tablet', () => {
   test('16 the Home grid shows the stack one column wide under the weather card', async ({house}) => {
     const stack = house.root().locator('#hstk');
     await expect(stack).toBeVisible();
-    expect(['car', 'music']).toContain(await cardKey(house, '#hstk'));
-    await expect(stack.locator('.sdots i')).toHaveCount(2);
+    // the Home sentence's four tiles (Status, Car, Doors, Lights; ADR 0076) lead, then the car and the speaker take their turns
+    expect(['status', 'car', 'music']).toContain(await cardKey(house, '#hstk'));
+    await expect(stack.locator('.sdots i')).toHaveCount(6);
     // the 2.x tablet Home: the stack is an `s`, one column of the grid wide, under the tall weather card, and at least 220 px high
     // (it stretches to the Security card beside it), however much its cards say
     const [stackBox, gridBox, weatherBox] = await Promise.all([
@@ -33,6 +34,8 @@ test.describe('tablet', () => {
   });
 
   test('17 a tap on the Home card opens what it is about', async ({house}) => {
+    for (let i = 0; i < 6 && !['car', 'music'].includes((await cardKey(house, '#hstk')) ?? ''); i++)
+      await house.clock.runFor(STACK_TURN_MS);
     const k = await cardKey(house, '#hstk');
     await house.root().locator('#hstk .sc').click();
     await expect(house.root().locator(k === 'car' ? '#pane-car' : '#pane-media')).toBeVisible();
@@ -43,7 +46,7 @@ test.describe('tablet', () => {
   });
 
   test('a Now playing card is a button with a name, not a plain box', async ({house}) => {
-    for (let i = 0; i < 2 && (await cardKey(house, '#hstk')) !== 'music'; i++) await house.clock.runFor(STACK_TURN_MS);
+    for (let i = 0; i < 6 && (await cardKey(house, '#hstk')) !== 'music'; i++) await house.clock.runFor(STACK_TURN_MS);
     expect(await cardKey(house, '#hstk')).toBe('music');
     const card = house
       .root()
@@ -87,10 +90,10 @@ test.describe('tablet', () => {
   // the stack's air card reads the providers' rating (the legacy `roomAir` is gone): PM2.5 above 35 µg/m³ is poor
   test('22 a room whose air turns poor joins the stack with its worst pollutant and what to do', async ({house}) => {
     const stack = house.root().locator('#hstk');
-    await expect(stack.locator('.sdots i')).toHaveCount(2);
+    await expect(stack.locator('.sdots i')).toHaveCount(6);
     await house.setState('sensor.office_purifier_pm2_5', {state: '40'});
-    await expect(stack.locator('.sdots i')).toHaveCount(3);
-    for (let i = 0; i < 3 && (await cardKey(house, '#hstk')) !== 'air'; i++) await house.clock.runFor(STACK_TURN_MS);
+    await expect(stack.locator('.sdots i')).toHaveCount(7);
+    for (let i = 0; i < 7 && (await cardKey(house, '#hstk')) !== 'air'; i++) await house.clock.runFor(STACK_TURN_MS);
     expect(await cardKey(house, '#hstk')).toBe('air');
     for (const text of ['Office air', '40 µg/m³', 'PM2.5 is high', 'The purifier can run faster'])
       await expect(stack.locator('.sc')).toContainText(text);

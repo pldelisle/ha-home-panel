@@ -652,6 +652,8 @@ describe.each([
       'home.room.lightsOff',
       'home.room.musicPlaying',
       'home.room.tvOn',
+      // the Home sentence's parts as the smart stack's tiles (ADR 0076)
+      ...Object.keys(en).filter(key => key.startsWith('home.tile.')),
     ],
   ],
   ['chart', 'chart.', ['src/ui/'], []],

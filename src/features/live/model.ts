@@ -19,6 +19,7 @@ import {runChecks, type CheckDeps, type CheckItem} from './checks.ts';
 import {nextDone, type LiveState} from './done.ts';
 import type {LiveInputs} from './inputs.ts';
 import {homeSentence} from './sentence.ts';
+import {homeTiles, type HomeTile} from './tiles.ts';
 
 export interface LiveModelDeps extends CheckDeps {
   fmt: Formatters;
@@ -68,6 +69,8 @@ export interface LiveViewModel {
   activityCount: number;
   /** Home's sentence under the greeting (spec 33); null when it would say nothing worth a line. */
   sentence: string | null;
+  /** The same sentence cut into tiles, for the smart stack on a tablet under glass (ADR 0076); empty when the sentence would be null. */
+  tiles: HomeTile[];
 }
 
 const ringOf = ({icon, color, progress}: Activity): RingView => ({icon, color, progress});
@@ -128,5 +131,6 @@ export function liveModel(
     state: next,
     activityCount: activities.length,
     sentence: homeSentence(inputs, items, deps),
+    tiles: homeTiles(inputs, items, deps),
   };
 }

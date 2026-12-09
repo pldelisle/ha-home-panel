@@ -27,6 +27,7 @@ src/features/live/
   done.ts                  nextDone(previous, activities, inputs): the ten-minute "finished" state, LiveState
   model.ts                 liveModel(inputs, history, state, deps): the pill, the popup, the Home sentence and the state to keep
   sentence.ts              sentenceLead, CLAUSES and homeSentence(inputs, items, deps): Home's sentence (spec 33)
+  tiles.ts                 homeTiles(inputs, items, deps): the sentence cut into Status, Car, Doors and Lights tiles, the smart stack's leading cards on a tablet (ADR 0076)
   home-sentence.ts         <hp-home-sentence>: the sentence under the greeting's line, on Home
   loader.ts                LiveHistory: the water heater's 25 hours and the charging sessions, through the cache
   peak-chip.ts             <hp-peak-chip>: the header's "Critical peak now" status text with a dot, before the pill (#257)
