@@ -137,11 +137,12 @@ export const saveSchedule = (draft: ScheduleDraft, {fmt, t}: ScheduleWords): Com
 
 /**
  * Deletes one departure time by saving the ones left: their days, at the first one's time, with the cabin `temp`. The integration's action takes one time for the days it is given, so the times
- * left are saved as one; with none left there is nothing to save, and the editor offers no Delete (the departure switch turns them all off).
+ * left are saved as one; with none left there is nothing to save, so the editor turns the departure switch off instead (`toggleDeparture`).
  */
 export const deleteDeparture = (rest: readonly DepartureTime[], temp: CabinTemperature): Command => {
   const [first] = rest;
-  if (!first) throw new Error('deleteDeparture: no departure time is left to save; the editor offers no Delete then');
+  if (!first)
+    throw new Error('deleteDeparture: no departure time is left to save; the editor turns the switch off then');
   return {
     domain: 'fordpass',
     service: 'update_departure_schedule',

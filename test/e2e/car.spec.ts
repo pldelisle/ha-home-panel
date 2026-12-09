@@ -1171,7 +1171,9 @@ test.describe('the controls, in the sheets', () => {
     await expect(column(house, 'Hour')).toHaveAttribute('aria-valuetext', '8');
   });
 
-  test('Delete departure saves the times left without the one deleted; the only time has none', async ({house}) => {
+  test('Delete departure saves the times left without the one deleted; the only time turns departures off', async ({
+    house,
+  }) => {
     await house.setState(DEPARTURE, {state: 'on'});
     await house.setState(SCHEDULE, savedTimes);
     await openTab(house, 'departure');
@@ -1190,9 +1192,11 @@ test.describe('the controls, in the sheets', () => {
     });
     await expect(departure(house).locator('button.lrow.time')).toHaveCount(1);
     await departure(house).locator('button.lrow.time').click();
-    await expect(editor(house).getByRole('button', {name: 'Delete departure'})).toHaveCount(0);
     // the cabin picked last is where the next editor starts, since Ford does not report it
     await expect(editor(house).getByRole('combobox', {name: 'Cabin'})).toHaveValue('off');
+    await editor(house).getByRole('button', {name: 'Delete departure'}).click();
+    await expectCall(house, /^switch\.turn_off \{"entity_id":"switch\.fordpass_[^"]+_departuretimes"\}$/);
+    await expect(editor(house)).toBeHidden();
   });
 
   test('the controls and their sheets have no serious or critical accessibility finding', async ({house}) => {
