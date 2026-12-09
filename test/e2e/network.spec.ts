@@ -318,8 +318,13 @@ test.describe('a house with the UniFi Network integration', () => {
     // take a network and an access point off, so that the library offers them
     for (const key of [FAMILY, HALL, GATEWAY]) {
       const box = house.root().locator(`hp-item-controls .box[data-key="${key}"]`);
-      await box.locator('.menu-btn').click();
-      await box.getByRole('menu').getByRole('menuitem', {name: 'Remove'}).click();
+      const remove = box.getByRole('menu').getByRole('menuitem', {name: 'Remove'});
+      // the page reflows after each removal, so a press on the menu button can land while its box is still moving: press again until the menu shows
+      await expect(async () => {
+        if (!(await remove.isVisible())) await box.locator('.menu-btn').click();
+        await expect(remove).toBeVisible({timeout: 1000});
+      }).toPass();
+      await remove.click();
       await expect(itemOf(house, key)).toHaveCount(0);
     }
     await house.root().getByRole('button', {name: 'Add'}).click();
