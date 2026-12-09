@@ -1,6 +1,6 @@
 // The connection map on a tablet (spec 54, ticket 3 of 6, issue #1126): a Whole house button on the Network page's map card opens the `network.connections` sheet, which draws every device of the house and the path it takes to reach Home Assistant;
 // the search and the filter chips above it, the path strip below it (and Open, which asks the shell for the device's own sheet), a count node that opens in place, and the pan and zoom. Each test proves a mechanism by what it draws or sends.
-// The house is the connection test house (test/houses/connections.mjs, `house: 'connections'`): a UniFi network and a device of every link type, 25 in all, 2 of them offline. The phone's outline is ticket 5's.
+// The house is the connection test house (test/houses/connections.mjs, `house: 'connections'`): a UniFi network and a device of every link type, 25 in all, 2 of them offline. The phone's outline is network-connections-phone.spec.ts's (ticket 5).
 import {test, expect, tabletOnly, fontsLoaded, type House} from './fixtures';
 import {AFTERNOON} from './houses';
 

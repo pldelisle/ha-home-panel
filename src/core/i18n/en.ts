@@ -451,6 +451,13 @@ export const en = {
   'network.connections.openHa': 'Open in Home Assistant',
   'network.connections.legend': 'Line types',
   'network.connections.legend.network': 'Type not known',
+  // the phone's outline of the same tree (spec 54, ticket 5)
+  'network.connections.outline.list': 'Devices by connection',
+  'network.connections.outline.equipment': 'Gateway and equipment',
+  'network.connections.outline.threadUnknown': 'Thread, path unknown',
+  'network.connections.outline.offline': 'Offline',
+  'network.connections.outline.seen': 'seen {when}',
+  'network.connections.outline.inHa': 'In Home Assistant',
   'network.port': 'Port {n}',
   'network.sfp': 'SFP {n}',
   'network.ports.count': '{n, plural, one {# port} other {# ports}}',

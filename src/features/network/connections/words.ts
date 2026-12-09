@@ -68,6 +68,14 @@ const groupTitle = (branch: Branch, t: Translate): string =>
 export const captionWord = (caption: 'equipment' | Branch, t: Translate): string =>
   caption === 'equipment' ? t('network.connections.caption.equipment') : linkWord(caption, t);
 
+/** What a device is to the network: a border router or a coordinator, else the word of its link. */
+export function roleWord(node: ConnectionNode, t: Translate): string {
+  const link = node.link as Link;
+  return node.coordinator
+    ? t(link === 'thread' ? 'network.connections.role.borderRouter' : 'network.connections.role.coordinator')
+    : linkWord(link, t);
+}
+
 /** The words of a node: a device's name and its link (or "Offline", or what it is: a border router, a coordinator); a group's name and its count; a count node's "11 devices" and how they connect. */
 export function nodeWords(node: ConnectionNode, t: Translate): NodeWords {
   switch (node.role) {
@@ -92,13 +100,11 @@ export function nodeWords(node: ConnectionNode, t: Translate): NodeWords {
               : '';
       return {title: t('network.connections.devices', {n: node.devices}), sub: how};
     }
-    default: {
-      const link = node.link as Link;
-      const role = node.coordinator
-        ? t(link === 'thread' ? 'network.connections.role.borderRouter' : 'network.connections.role.coordinator')
-        : linkWord(link, t);
-      return {title: node.name as string, sub: node.state === 'offline' ? t('network.connections.offline') : role};
-    }
+    default:
+      return {
+        title: node.name as string,
+        sub: node.state === 'offline' ? t('network.connections.offline') : roleWord(node, t),
+      };
   }
 }
 

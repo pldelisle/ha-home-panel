@@ -1,0 +1,254 @@
+/*
+ * The connection map's outline on a phone (spec 54, ticket 5), as the approved render has it: Home Assistant in a well, then one well for each branch with its icon, name, count and chevron; under its head the rows,
+ * indented, each with the line of its link down the left (solid, dotted or dashed as the drawing's lines are, so the type is never colour alone); the row chosen is a card with a ring, and under it the path card with its vertical chain.
+ * The search, the chips and the buttons are the sheet's own (connection-map.element.css), this file only reshapes them for a phone. Every colour is a kit token or the link palette (connection-lines.element.css).
+ */
+:host([compact]) .tools {
+  padding: 0 2px;
+}
+:host([compact]) .search {
+  flex: 1;
+  width: auto;
+}
+:host([compact]) .filters {
+  flex: none;
+}
+:host([compact]) .chip.off {
+  margin-left: 0;
+}
+:host([compact]) .filters .scroll {
+  margin: 0 -12px;
+  padding: 4px 12px;
+}
+.ol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ol-home,
+.ol-group {
+  box-sizing: border-box;
+  padding: 4px 10px;
+  border-radius: var(--shape-well);
+  min-width: 0;
+}
+.ol-home {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+}
+.ol-home svg,
+.ol-head svg,
+.ol-row svg {
+  flex: none;
+  color: var(--lc, var(--glass-text-2, var(--fg2)));
+}
+.ol-home svg,
+.ol-head svg:first-child,
+.ol-row svg {
+  width: 20px;
+  height: 20px;
+}
+.ol-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--glass-text, var(--fg));
+  font: 700 calc(15px * var(--tx, 1)) var(--f-body);
+  text-align: start;
+  cursor: pointer;
+}
+.ol-head .ol-name {
+  font-size: calc(15px * var(--tx, 1));
+}
+.ol-head > svg:last-child {
+  color: var(--glass-text-2, var(--fg2));
+}
+.ol-count {
+  font-weight: 700;
+  font-size: calc(13px * var(--tx, 1));
+  color: var(--glass-text-2, var(--fg2));
+}
+.ol-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  font-size: calc(14px * var(--tx, 1));
+}
+.ol-name small {
+  display: block;
+  font-weight: 600;
+  font-size: calc(12px * var(--tx, 1));
+  color: var(--glass-text-2, var(--fg2));
+}
+.ol-kids {
+  margin: 0 0 6px 10px;
+  padding: 0 0 0 12px;
+  list-style: none;
+  border-left: var(--lw) var(--ls) var(--lc);
+}
+/* a device's own devices, under its row, a step in */
+.ol-kids .ol-kids {
+  margin: 0 0 0 6px;
+}
+.ol-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--glass-text, var(--fg));
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.ol-st {
+  font-weight: 700;
+  font-size: calc(12px * var(--tx, 1));
+  color: var(--glass-text-2, var(--fg2));
+}
+.ol-row.off .ol-st {
+  color: var(--crit);
+}
+.ol-row.sel {
+  padding: 0 10px;
+  margin: 2px -4px;
+  width: calc(100% + 8px);
+  border-radius: var(--shape-control);
+  background: var(--card);
+  box-shadow:
+    inset 0 0 0 2.5px var(--nav-sel-fg),
+    var(--shadow);
+}
+.ol-head:focus-visible,
+.ol-row:focus-visible {
+  outline: var(--focus-width, 2px) solid var(--focus-color, var(--c-home));
+  outline-offset: 2px;
+  border-radius: var(--shape-control);
+}
+.ol-card {
+  box-sizing: border-box;
+  margin: 2px 0 6px;
+  padding: 10px 14px;
+  border-radius: var(--shape-card);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.ol-card h3 {
+  margin: 0 0 4px;
+  font-size: calc(13px * var(--tx, 1));
+  font-weight: 700;
+}
+.ol-chain {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ol-hop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  font-weight: 700;
+  font-size: calc(13.5px * var(--tx, 1));
+}
+.ol-hop svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+/* the line from a hop to the next, drawn as that kind of line, with its word */
+.ol-via {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 20px;
+  margin-left: 8px;
+  padding-left: 18px;
+  border-left: var(--lw) var(--ls) var(--lc);
+  font-weight: 700;
+  font-size: calc(12px * var(--tx, 1));
+  color: var(--glass-text-2, var(--fg2));
+}
+.ol-acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ol-acts .btn {
+  flex: 1;
+  height: 40px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+/* the link keeps its words on one line, and the button takes what is left */
+.ol-acts .btn.link2 {
+  flex: none;
+}
+.ol-none {
+  margin: 0;
+  text-align: center;
+  color: var(--glass-text-2, var(--fg2));
+  font-weight: 700;
+  font-size: calc(13px * var(--tx, 1));
+}
+/* the line of each link type: its colour, its dash and its weight, as the drawing's edges have them; each class says all three, so a card inside a group does not inherit the group's */
+.ol-eth {
+  --lc: var(--l-eth);
+  --ls: solid;
+  --lw: 3px;
+}
+.ol-wifi {
+  --lc: var(--l-wifi);
+  --ls: dotted;
+  --lw: 3px;
+}
+.ol-thread {
+  --lc: var(--l-thread);
+  --ls: dashed;
+  --lw: 3px;
+}
+.ol-zigbee {
+  --lc: var(--l-zigbee);
+  --ls: dashed;
+  --lw: 3px;
+}
+.ol-zwave {
+  --lc: var(--l-zwave);
+  --ls: dashed;
+  --lw: 3px;
+}
+.ol-bt {
+  --lc: var(--l-bt);
+  --ls: dotted;
+  --lw: 3px;
+}
+.ol-cloud {
+  --lc: var(--l-cloud);
+  --ls: dashed;
+  --lw: 3px;
+}
+.ol-net {
+  --lc: var(--l-net);
+  --ls: solid;
+  --lw: 2px;
+}
+.ol-unk {
+  --lc: var(--l-net);
+  --ls: dashed;
+  --lw: 2px;
+}

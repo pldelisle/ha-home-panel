@@ -437,6 +437,13 @@ export const fr: Record<MessageKey, string> = {
   'network.connections.openHa': 'Ouvrir dans Home Assistant',
   'network.connections.legend': 'Types de ligne',
   'network.connections.legend.network': 'Type inconnu',
+  // the phone's outline of the same tree (spec 54, ticket 5)
+  'network.connections.outline.list': 'Appareils par connexion',
+  'network.connections.outline.equipment': 'Passerelle et équipement',
+  'network.connections.outline.threadUnknown': 'Thread, chemin inconnu',
+  'network.connections.outline.offline': 'Hors ligne',
+  'network.connections.outline.seen': 'vu {when}',
+  'network.connections.outline.inHa': 'Dans Home Assistant',
   'network.port': 'Port {n}',
   'network.sfp': 'SFP {n}',
   'network.ports.count': '{n, plural, one {# port} other {# ports}}',

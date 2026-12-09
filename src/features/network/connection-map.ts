@@ -1,10 +1,12 @@
-// <hp-connection-map>: the connection map's sheet on a tablet (spec 54, ticket 3): every device of the house and the path it takes to reach Home Assistant, drawn by <hp-connection-drawing>, with the search and the filter chips above it and the path strip below.
+// <hp-connection-map>: the connection map's sheet (spec 54, tickets 3 and 5): every device of the house and the path it takes to reach Home Assistant. On a tablet it is drawn by <hp-connection-drawing>, with the search and the filter chips above it and the path strip below;
+// on a phone (the appearance's `compact`) the same tree is an outline: Home Assistant, then one collapsible group for each branch (`outlineOf`), a row for each device, and under the row of the device chosen a card with its path as a vertical chain.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the pure model (`connectionView`, `connectionLayout`, `stripOf`, `chipsOf`) on the kit's `<hp-sheet>` (ADR 0021): the descriptor's `dashboard.sheets` draws it only while the sheet host has it open, so a closed one holds nothing and
 // listens to no entity (the access point's sheet is drawn the same way). One store controller on its own ids (`connectionIds`, ADR 0012): one device's change redraws this sheet and nothing else. The manifests come through the API client once for each panel (`manifestLoaderFor`).
-// What the household chose (the chips, the search, the devices of a hub shown, the device whose path is lit) is this element's own state, kept while the sheet is open: counts are the house's, so a chip keeps its number under a filter, and a path is read on the whole tree, so a device a count node hides has one.
+// What the household chose (the chips, the search, the devices of a hub shown, the groups of the outline opened or closed, the device whose path is lit) is this element's own state, kept while the sheet is open: counts are the house's, so a chip keeps its number under a filter, and a path is read on the whole tree, so a device a count node hides has one.
+// The outline is a real list (ul and li, a button for each group and row with its open state), which the drawing's one-sentence image cannot be: the drawing lives in a shadow root of its own, so it cannot point to the list by id, and a screen reader on a tablet has the sentence.
 // Must not: read an entity but through `source.ts` (the model's tree), place or draw a box (the layout and <hp-connection-drawing> do), send a command (this map is for monitoring), import another feature (a device's own sheet is asked for through the usual sheet event, with the ids `open.ts` names), or hold a string the household reads.
 import {ContextConsumer} from '@lit/context';
-import {LitElement, html, nothing, svg, unsafeCSS} from 'lit';
+import {LitElement, html, nothing, svg, unsafeCSS, type TemplateResult} from 'lit';
 import type {PanelApi} from '../../core/api.ts';
 import {registriesOf} from '../../core/registry.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
@@ -18,11 +20,13 @@ import {forShadow} from '../../ui/styles/host.ts';
 import {common, glass} from '../../ui/styles/index.ts';
 import ownCss from './connection-map.element.css?inline';
 import linesCss from './connection-lines.element.css?inline';
+import outlineCss from './connection-outline.element.css?inline';
 import {FOLD, type NodePickEvent} from './connection-drawing.ts';
 import './connection-drawing.ts'; // defines <hp-connection-drawing>
 import {chipsOf, pressChip, summaryOf, type Chip, type Selection} from './connections/controls.ts';
 import {nodeIcons} from './connections/icons.ts';
 import {connectionLayout} from './connections/layout.ts';
+import {keptFor, outlineOf, type OutlineGroup, type OutlineRow} from './connections/outline.ts';
 import {connectionView, searchOf, type ConnectionModel, type EdgeKind} from './connections/model.ts';
 import {connectionIds, connectionTreeOf, manifestLoaderFor, type ManifestLoader} from './connections/source.ts';
 import {stripOf, type StripView} from './connections/strip.ts';
@@ -62,6 +66,7 @@ export class ConnectionMapElement extends LitElement {
     query: {state: true},
     shown: {state: true},
     chosen: {state: true},
+    groups: {state: true},
   };
   /** The chips pressed. */
   declare private selection: Selection;
@@ -71,9 +76,17 @@ export class ConnectionMapElement extends LitElement {
   declare private shown: ReadonlySet<string>;
   /** The device whose path is lit, or undefined. */
   declare private chosen: string | undefined;
+  /** The phone's groups the household opened (true) or closed (false); one it has not touched is open while a search or a filter is on, else closed. */
+  declare private groups: ReadonlyMap<string, boolean>;
 
-  // The lines and the link palette are in connection-lines.element.css, the sheet's own rules in connection-map.element.css.
-  static override styles = [common, glass, unsafeCSS(forShadow(linesCss)), unsafeCSS(forShadow(ownCss))];
+  // The lines and the link palette are in connection-lines.element.css, the sheet's own rules in connection-map.element.css, the phone's outline in connection-outline.element.css.
+  static override styles = [
+    common,
+    glass,
+    unsafeCSS(forShadow(linesCss)),
+    unsafeCSS(forShadow(ownCss)),
+    unsafeCSS(forShadow(outlineCss)),
+  ];
 
   private readonly storeController = new StoreController(this, {ids: store => connectionIds(store)});
   // reflects the design, the theme and the glass onto the host, which the sheet's wells read
@@ -101,6 +114,7 @@ export class ConnectionMapElement extends LitElement {
     this.query = '';
     this.shown = new Set();
     this.chosen = undefined;
+    this.groups = new Map();
   }
 
   override disconnectedCallback(): void {
@@ -117,11 +131,16 @@ export class ConnectionMapElement extends LitElement {
     const {tree} = this;
     if (!tree) return;
     this.found = searchOf(tree, this.query);
-    // a match a count node hides is shown: the hubs above each match are opened
-    const open = new Set(this.shown);
+    // a match a count node hides is shown: the hubs above each match are opened; the outline folds nothing, its groups are what close
+    const open = new Set(this.phone ? tree.nodes.map(({id}) => id) : this.shown);
     for (const id of this.found)
       for (let at = tree.byId.get(id)?.parent; at; at = tree.byId.get(at)?.parent) open.add(at);
     this.view = connectionView(tree, {filter: this.selection, open});
+  }
+
+  // the phone's shape: an outline, not a drawing
+  private get phone(): boolean {
+    return this.appearance.value?.compact === true;
   }
 
   protected override updated(): void {
@@ -173,13 +192,7 @@ export class ConnectionMapElement extends LitElement {
   protected override render() {
     const {tree, view} = this;
     if (!tree || !view) return nothing;
-    const {store} = this.storeController;
-    const {t} = store;
-    const icons = nodeIcons(view, store.hass ? registriesOf(store.hass) : {}, store.hass?.states ?? {});
-    const words = new Map<string, NodeWords>(view.nodes.map(node => [node.id, nodeWords(node, t)]));
-    const layout = connectionLayout(view, 0);
-    const path = new Set(this.chosen ? pathOf(tree, this.chosen).map(step => step.id) : []);
-    const lit = this.query.trim() ? new Set(this.found.filter(id => view.byId.has(id))) : null;
+    const {t} = this.storeController.store;
     return html`<hp-sheet
       .open=${true}
       .icon=${'map'}
@@ -189,34 +202,184 @@ export class ConnectionMapElement extends LitElement {
       @sheet-close=${this.dismiss}
     >
       <div slot="sub">${summaryOf(tree.counts, t)}</div>
-      <div class="body">
-        ${this.tools(tree)}
-        <div class="map hp-glass-well">
-          <hp-connection-drawing
-            .layout=${layout}
-            .nodes=${view.byId}
-            .icons=${icons}
-            .words=${words}
-            .captions=${layout.captions.map(caption => captionWord(caption.caption, t))}
-            .selected=${this.chosen}
-            .path=${path}
-            .lit=${lit}
-            .focusId=${lit?.size ? this.found.find(id => lit.has(id)) : undefined}
-            .label=${connectionSentence(tree.counts, t)}
-            .zoomLabels=${{
-              in: t('network.connections.zoom.in'),
-              out: t('network.connections.zoom.out'),
-              fit: t('network.connections.zoom.fit'),
-            }}
-            @node-pick=${this.onPick}
-          ></hp-connection-drawing>
-          ${lit && !lit.size ? html`<p class="none" role="status">${t('network.connections.empty')}</p>` : nothing}
-        </div>
-        ${this.strip(tree)}
-        ${tree.equipment ? nothing : html`<p class="unknown-note">${t('network.connections.equipmentUnknown')}</p>`}
-        ${this.legend(tree)}
-      </div>
+      <div class="body">${this.phone ? this.outline(tree, view) : this.drawing(tree, view)}</div>
     </hp-sheet>`;
+  }
+
+  // a tablet: the search and chips, the drawing, the strip and the legend
+  private drawing(tree: ConnectionModel, view: ConnectionModel) {
+    const {store} = this.storeController;
+    const {t} = store;
+    const icons = nodeIcons(view, store.hass ? registriesOf(store.hass) : {}, store.hass?.states ?? {});
+    const words = new Map<string, NodeWords>(view.nodes.map(node => [node.id, nodeWords(node, t)]));
+    const layout = connectionLayout(view, 0);
+    const path = new Set(this.chosen ? pathOf(tree, this.chosen).map(step => step.id) : []);
+    const lit = this.query.trim() ? new Set(this.found.filter(id => view.byId.has(id))) : null;
+    return html` ${this.tools(tree)}
+      <div class="map hp-glass-well">
+        <hp-connection-drawing
+          .layout=${layout}
+          .nodes=${view.byId}
+          .icons=${icons}
+          .words=${words}
+          .captions=${layout.captions.map(caption => captionWord(caption.caption, t))}
+          .selected=${this.chosen}
+          .path=${path}
+          .lit=${lit}
+          .focusId=${lit?.size ? this.found.find(id => lit.has(id)) : undefined}
+          .label=${connectionSentence(tree.counts, t)}
+          .zoomLabels=${{
+            in: t('network.connections.zoom.in'),
+            out: t('network.connections.zoom.out'),
+            fit: t('network.connections.zoom.fit'),
+          }}
+          @node-pick=${this.onPick}
+        ></hp-connection-drawing>
+        ${lit && !lit.size ? html`<p class="none" role="status">${t('network.connections.empty')}</p>` : nothing}
+      </div>
+      ${this.strip(tree)}
+      ${tree.equipment ? nothing : html`<p class="unknown-note">${t('network.connections.equipmentUnknown')}</p>`}
+      ${this.legend(tree)}`;
+  }
+
+  // a phone: the search with Offline beside it, a scrolling row of the link chips, and the outline
+  private outline(tree: ConnectionModel, view: ConnectionModel) {
+    const {store} = this.storeController;
+    const {t} = store;
+    const chips = chipsOf(tree.counts, this.selection, t);
+    const filtering = this.selection.links.size > 0 || this.selection.offline;
+    const keep = this.query.trim() ? keptFor(view, this.found) : undefined;
+    const icons = nodeIcons(view, store.hass ? registriesOf(store.hass) : {}, store.hass?.states ?? {});
+    const outline = outlineOf(view, icons, t, keep);
+    const strip =
+      this.chosen && store.hass
+        ? stripOf(tree, this.chosen, registriesOf(store.hass), store.hass.states, {t, fmt: store.fmt, now: Date.now()})
+        : null;
+    return html` <div class="tools">
+        ${this.searchField()}
+        ${chips.filter(chip => chip.id === 'offline').map(chip => this.chip({...chip, label: t('network.connections.outline.offline')}))}
+      </div>
+      <div class="filters ${filtering ? '' : 'rest'}" role="group" aria-label=${t('network.connections.filters')}>
+        <div class="scroll" @scroll=${this.fade}>
+          ${chips.filter(chip => chip.id !== 'offline').map(chip => this.chip(chip))}
+        </div>
+      </div>
+      <ul class="ol" aria-label=${t('network.connections.outline.list')}>
+        <li class="ol-home hp-glass-well" style="--lc: var(--nav-sel-fg)">
+          ${this.icon('house')}
+          <span class="ol-name">${outline.home.title}<small>${outline.home.sub}</small></span>
+        </li>
+        ${outline.groups.map(group => this.group(group, filtering || !!keep, strip, tree))}
+      </ul>
+      ${keep && !keep.size ? html`<p class="ol-none" role="status">${t('network.connections.empty')}</p>` : nothing}
+      ${tree.equipment ? nothing : html`<p class="unknown-note">${t('network.connections.equipmentUnknown')}</p>`}`;
+  }
+
+  // a group: its head is a button that opens and closes it (a search or a filter opens the groups it keeps, until the household closes one)
+  private group(group: OutlineGroup, auto: boolean, strip: StripView | null, tree: ConnectionModel) {
+    const open = this.groups.get(group.id) ?? auto;
+    return html`<li class="ol-group hp-glass-well" style="--lc: var(--l-${LINE_CLASS[group.link]})">
+      <button
+        type="button"
+        class="ol-head"
+        data-group=${group.key}
+        aria-expanded=${open ? 'true' : 'false'}
+        @click=${() => (this.groups = new Map(this.groups).set(group.id, !open))}
+      >
+        ${this.icon(group.icon)}<span class="ol-name">${group.title}</span>${' '}<span class="ol-count"
+          >${group.count}</span
+        >${ico(open ? 'chevd' : 'chev', 16)}
+      </button>
+      ${open ? this.rows(group.rows, group.key === 'threadUnknown' ? 'unk' : LINE_CLASS[group.link], strip, tree) : nothing}
+    </li>`;
+  }
+
+  // a list of rows under a line of the link that joins them to what is above; a device's own devices are nested under its row
+  private rows(
+    rows: readonly OutlineRow[],
+    line: string,
+    strip: StripView | null,
+    tree: ConnectionModel,
+  ): TemplateResult {
+    return html`<ul class="ol-kids ol-${line}">
+      ${rows.map(row => {
+        const chosen = strip?.id === row.id ? strip : null;
+        return html`<li>
+          ${this.row(row, chosen, tree)} ${chosen ? this.card(chosen) : nothing}
+          ${row.rows.length ? this.rows(row.rows, LINE_CLASS[row.rows[0].via], strip, tree) : nothing}
+        </li>`;
+      })}
+    </ul>`;
+  }
+
+  // a row: the link's icon, the name with what it is, and the state; the one chosen says more under its name and has no state beside it
+  private row(row: OutlineRow, chosen: StripView | null, tree: ConnectionModel) {
+    const {t} = this.storeController.store;
+    const seen = tree.byId.get(row.id)?.lastSeen ?? null;
+    const sub = chosen
+      ? [chosen.link, chosen.stateWord, seen === null ? '' : t('network.connections.outline.seen', {when: chosen.seen})]
+          .filter(Boolean)
+          .join(' · ')
+      : row.sub;
+    return html`<button
+      type="button"
+      class="ol-row ${chosen ? 'sel' : ''} ${row.state === 'offline' ? 'off' : ''}"
+      data-id=${row.id}
+      style="--lc: var(--l-${LINE_CLASS[row.link]})"
+      aria-expanded=${chosen ? 'true' : 'false'}
+      @click=${() => (this.chosen = this.chosen === row.id ? undefined : row.id)}
+    >
+      ${this.icon(row.icon ?? 'more')}<span class="ol-name">${row.name}<small>${sub}</small></span
+      >${chosen ? nothing : html`<span class="ol-st">${row.stateWord}</span>`}
+    </button>`;
+  }
+
+  // the card under the row chosen: its path to Home Assistant as a vertical chain (each hop's icon and name, the word of the line to the next, drawn as that line), and the buttons it has
+  private card(strip: StripView) {
+    const {t} = this.storeController.store;
+    return html`<section class="ol-card" aria-label=${t('network.connections.strip.path')}>
+      <h3>${t('network.connections.strip.path')}</h3>
+      <ol class="ol-chain">
+        ${strip.hops.map(
+          hop =>
+            html`<li>
+              <span class="ol-hop">${this.icon(hop.icon)}${hop.title}</span>${
+                hop.via === null ? nothing : html`<span class="ol-via ol-${LINE_CLASS[hop.via]}">${hop.viaWord}</span>`
+              }
+            </li>`,
+        )}
+      </ol>
+      <div class="ol-acts">
+        ${
+          strip.open
+            ? html`<button type="button" class="btn open" @click=${() => this.openElsewhere(strip)}>
+                ${t(strip.open.label)}
+              </button>`
+            : nothing
+        }
+        ${
+          strip.haPath
+            ? html`<a class="btn link2" href=${strip.haPath} target="_top">${t('network.connections.outline.inHa')}</a>`
+            : nothing
+        }
+      </div>
+    </section>`;
+  }
+
+  // the search field
+  private searchField() {
+    const {t} = this.storeController.store;
+    return html`<label class="search">
+      ${this.icon('search')}
+      <input
+        type="search"
+        .value=${this.query}
+        placeholder=${t('network.connections.search')}
+        aria-label=${t('network.connections.search')}
+        @input=${this.onSearch}
+        @keydown=${this.onSearchKey}
+      />
+    </label>`;
   }
 
   // the search field and the filter chips, as toggle buttons
@@ -224,17 +387,7 @@ export class ConnectionMapElement extends LitElement {
     const {t} = this.storeController.store;
     const chips = chipsOf(tree.counts, this.selection, t);
     return html`<div class="tools">
-      <label class="search">
-        ${this.icon('search')}
-        <input
-          type="search"
-          .value=${this.query}
-          placeholder=${t('network.connections.search')}
-          aria-label=${t('network.connections.search')}
-          @input=${this.onSearch}
-          @keydown=${this.onSearchKey}
-        />
-      </label>
+      ${this.searchField()}
       <div
         class="filters ${this.selection.links.size || this.selection.offline ? '' : 'rest'}"
         role="group"
