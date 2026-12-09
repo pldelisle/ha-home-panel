@@ -18,12 +18,12 @@ The existing `network:map` item (equipment only, a row on the page grid) keeps i
 
 Only what the frontend's websocket registries give every signed-in person (`hass.devices`, `hass.entities`, the states) plus one call, `manifest/list`, for each integration's `iot_class`. Nothing that needs an admin (config entries, ZHA's neighbour table, Matter and Thread diagnostics) in the first version.
 
-| Question | Source | Certain? |
-| --- | --- | --- |
-| Which hub does a device hang off? | device registry `via_device_id` | Yes where the integration sets it (a Zigbee or MQTT bridge, a hub, a meshed access point). |
-| How does it reach Home Assistant? | the integration of its entities (`entity.platform`), classed by a table: `zha`, `zwave_js`, `matter`, Bluetooth integrations, `thread`; the manifest's `iot_class` (cloud_push or cloud_polling is Cloud; local_* is the local network) | Yes for the radio and the cloud; for the local network it only says "network". |
-| Wi-Fi or cable, which access point or switch port? | UniFi client trackers and the device's MAC (`connections`), joined as the provider joins uplinks | Only where the integration exposes the client's MAC and its access point or port. **The first ticket probes this on the real house**; the code never matches on a name. |
-| Radio coordinators and Bluetooth proxies | the integration's own device; a proxy is a Wi-Fi client with a Bluetooth scanner | Coordinators yes; proxies only when the scanner entity exists. |
+| Question                                           | Source                                                                                                                                                                                                                                  | Certain?                                                                                                                                                                |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Which hub does a device hang off?                  | device registry `via_device_id`                                                                                                                                                                                                         | Yes where the integration sets it (a Zigbee or MQTT bridge, a hub, a meshed access point).                                                                              |
+| How does it reach Home Assistant?                  | the integration of its entities (`entity.platform`), classed by a table: `zha`, `zwave_js`, `matter`, Bluetooth integrations, `thread`; the manifest's `iot_class` (cloud_push or cloud_polling is Cloud; local_* is the local network) | Yes for the radio and the cloud; for the local network it only says "network".                                                                                          |
+| Wi-Fi or cable, which access point or switch port? | UniFi client trackers and the device's MAC (`connections`), joined as the provider joins uplinks                                                                                                                                        | Only where the integration exposes the client's MAC and its access point or port. **The first ticket probes this on the real house**; the code never matches on a name. |
+| Radio coordinators and Bluetooth proxies           | the integration's own device; a proxy is a Wi-Fi client with a Bluetooth scanner                                                                                                                                                        | Coordinators yes; proxies only when the scanner entity exists.                                                                                                          |
 
 **What cannot be known** (and the map must say so rather than guess):
 
@@ -72,19 +72,19 @@ A border router or a Bluetooth proxy is itself a network device: it is drawn und
 
 ## Québec French (a first list; the catalog follows `network.connections.*`)
 
-| English | Français (Québec) |
-| --- | --- |
-| Whole house | Toute la maison |
-| Connection map | Carte des connexions |
+| English                                        | Français (Québec)                             |
+| ---------------------------------------------- | --------------------------------------------- |
+| Whole house                                    | Toute la maison                               |
+| Connection map                                 | Carte des connexions                          |
 | Ethernet / Wi-Fi / Thread / Zigbee / Bluetooth | Filaire / Wi-Fi / Thread / Zigbee / Bluetooth |
-| Cloud | Nuage |
-| Offline only | Hors ligne seulement |
-| Search a device | Rechercher un appareil |
-| Path unknown | Chemin inconnu |
-| 11 devices | 11 appareils |
-| Border router | Routeur de périphérie |
-| Network equipment unknown | Équipement réseau inconnu |
-| Last seen 2 min ago | Vu il y a 2 min |
+| Cloud                                          | Nuage                                         |
+| Offline only                                   | Hors ligne seulement                          |
+| Search a device                                | Rechercher un appareil                        |
+| Path unknown                                   | Chemin inconnu                                |
+| 11 devices                                     | 11 appareils                                  |
+| Border router                                  | Routeur de périphérie                         |
+| Network equipment unknown                      | Équipement réseau inconnu                     |
+| Last seen 2 min ago                            | Vu il y a 2 min                               |
 
 ## Tickets (proposed order)
 
