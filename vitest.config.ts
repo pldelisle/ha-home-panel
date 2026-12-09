@@ -30,7 +30,7 @@ export default defineConfig({
         'src/features/network/{wifi-history,ap-sheet-model}.ts', // a Wi-Fi network's history (the series, the figures, the words and the chart's options) and an access point's sheet worded, pure functions (spec 27, Network 16); <hp-network-tile-history> and <hp-ap-sheet> that draw them are proven by the harness
         'src/features/network/internet-history.ts', // the Internet detail's sensors, series, options and sparkline, pure functions (spec 27, Network 15); the sheet and the card that draw them are proven by the harness
         'src/features/network/internet-loader.ts', // the Internet detail's loader over the statistics cache, tested with a fake cache; the sheet and the card that mount it are proven by the harness
-        'src/features/network/connections/link.ts', // the connection map's classifier (spec 54): how each device reaches Home Assistant, the exclusions and the hubs, pure functions over the registries; the sheet that draws them comes with its own ticket
+        'src/features/network/connections/{link,model,layout,words}.ts', // the connection map's classifier, model, layout and words (spec 54): how each device reaches Home Assistant, the tree under it with its filters, count nodes, paths and search, where each node is drawn and what each says, pure functions over the registries; the sheet that draws them comes with its own ticket
         'src/features/security/{door-view,door-view-controller}.ts', // the door view's rule (pure) and its controller, tested with a fake store, host and timers (spec 32)
         'src/features/climate/sender.ts', // a controller over the overlay and the runner, tested with fakes and a fake clock; its two elements are proven by the harness
         'src/features/climate/{trends,room-list}.ts', // the Climate list's trends and rows, pure functions over the inputs and the recorder's means; <hp-climate-rooms> is proven by the harness
@@ -100,7 +100,7 @@ export default defineConfig({
         'src/features/car/map.ts': {statements: 100},
         'src/features/network/internet-history.ts': {statements: 100},
         'src/features/network/internet-loader.ts': {statements: 100},
-        'src/features/network/connections/link.ts': {statements: 100},
+        'src/features/network/connections/{link,model,layout,words}.ts': {statements: 100},
         'src/features/security/door-view.ts': {statements: 100, branches: 100},
         'src/features/security/door-view-controller.ts': {statements: 100},
         'src/features/climate/sender.ts': {statements: 100},

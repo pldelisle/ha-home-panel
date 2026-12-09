@@ -88,6 +88,16 @@ const SAME_IN_FRENCH: MessageKey[] = [
   // the group chip is only its placeholders, and Navigation is the same word in Québec French (spec 53)
   'media.player.groupChip',
   'media.remote.navigation',
+  // the connection map's radios and product names, and the counts of services, which Québec French writes as English does (spec 54)
+  'network.connections.link.thread',
+  'network.connections.link.zigbee',
+  'network.connections.link.zwave',
+  'network.connections.link.bluetooth',
+  'network.connections.home',
+  'network.connections.services',
+  'network.connections.sentence.zigbee',
+  'network.connections.sentence.zwave',
+  'network.connections.sentence.bluetooth',
   // a number and a word that read the same in both: the port's and the SFP port's name, how many, and the screen reader's "Port 3, 1 Gb/s"
   'network.port',
   'network.sfp',
