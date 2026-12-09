@@ -146,6 +146,15 @@ describe('what a UniFi client tracker gives: unifiClients', () => {
     ];
     expect(clients(players)).toEqual([expect.objectContaining({id: 'spk', mac: mac(17)})]);
   });
+
+  test('a tracker with no MAC anywhere is no client, and two trackers of one device make one client', () => {
+    const players: Player[] = [
+      ['device_tracker.nomac', 'home', {...connected(AP1)}, unifi('nm'), {id: 'nm', name: 'Mystery'}],
+      tracker('tab', 'Tablet', mac(18), 'home', connected(AP1)),
+      ['device_tracker.tab_again', 'home', {mac: mac(18), ...connected(AP1)}, unifi('tab')],
+    ];
+    expect(clients(players)).toEqual([expect.objectContaining({id: 'tab', mac: mac(18)})]);
+  });
 });
 
 describe('the clients in the model', () => {
