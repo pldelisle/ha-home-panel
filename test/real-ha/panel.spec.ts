@@ -1,9 +1,11 @@
 // The panel in a real Home Assistant (ADR 0056, spec 42's nightly job): signed in with the seeded token, it opens at /home-panel, draws
-// Home, switches a light that Home Assistant then reports switched, round-trips the frontend's system data and says the version that was built.
-// It asserts little on purpose: everything else is tested through the fake `hass` of test/e2e/ and the pure functions (ADR 0005). It records
-// no baseline. The house is test/real-ha/house/configuration.yaml, made up; scripts/real-ha.mjs seeds it and writes .real-ha/state.json.
-// Must not: name a real person, address or device, or write anything to Home Assistant but the light, the one system-data key below and the `welcomed`
-// the panel's own welcome sheet writes when it is closed.
+// Home, welcomes a fresh house, switches a light that Home Assistant then reports switched, round-trips the frontend's system data and says the
+// version that was built. It asserts little on purpose: everything else is tested through the fake `hass` of test/e2e/ and the pure functions
+// (ADR 0005). It records no baseline. The house is test/real-ha/house/configuration.yaml, made up; scripts/real-ha.mjs seeds it and writes .real-ha/state.json.
+// The first-run sheets (spec 42: Welcome, What's new, Tour) cover the page, so every test but the welcome's opens a house already welcomed, toured
+// and on this version, as the e2e harness answers (test/e2e/harness.html); the welcome's test opens it as the first admin of a fresh install does.
+// Must not: name a real person, address or device, or write anything to Home Assistant but the light, the one system-data key below, and the
+// first-run marks of the panel's own keys (`welcomed` in the house's system data; `tour` and `seen_version` in the owner's user data).
 import {readFileSync} from 'node:fs';
 import {test as base, expect, type Locator, type Page} from '@playwright/test';
 
@@ -27,14 +29,17 @@ const LIGHT = 'light.kitchen_light';
 const ROOM = 'Kitchen';
 // a key no panel reads, so the round trip changes nothing the panel draws
 const NIGHTLY_KEY = 'home_panel_nightly';
-// the panel's own system-data key (src/core/system-data.ts), read to know whether the house was welcomed
+// the panel's own key, in the house's system data and in the person's user data (src/core/system-data.ts)
 const PANEL_KEY = 'home_panel';
 
 // read once, when the file loads: without a seeded Home Assistant there is nothing to run against
 const ha = seeded();
 
-const test = base.extend<{panel: Locator}>({
-  panel: async ({page}, use) => {
+const test = base.extend<{panel: Locator; welcomed: boolean}>({
+  // false: the house opens as a fresh install's first admin finds it, with no `welcomed`, and the welcome sheet is the test's to meet
+  welcomed: [true, {option: true}],
+  panel: async ({page, welcomed}, use) => {
+    await firstRun(welcomed);
     const errors: string[] = [];
     // an error thrown in the panel's own files; Home Assistant's frontend may report its own, which are not the panel's
     page.on('pageerror', e => {
@@ -62,33 +67,79 @@ const test = base.extend<{panel: Locator}>({
     // the panel's element, under Home Assistant's own shadow roots (Playwright's CSS reaches through open ones)
     const panel = page.locator('home-panel');
     await expect(panel.locator('#pane-home')).toBeVisible({timeout: 60_000});
-    await welcome(page, panel);
     await use(panel);
     expect(errors, 'no error was thrown in the panel').toEqual([]);
   },
 });
 
-/**
- * A fresh house is welcomed once (spec 42, Install 14): the first admin to open it is shown the welcome sheet, which covers the page until Done
- * is pressed, as a person would. The seeded house has no `welcomed` in its system data on its first run (a later local run against the same
- * Home Assistant finds it), so the sheet is waited for only then, and closed the way a person closes it.
- */
-async function welcome(page: Page, panel: Locator): Promise<void> {
-  const welcomed = await page.evaluate(async key => {
-    const hass = (
-      document.querySelector('home-assistant') as unknown as {
-        hass: {callWS: <T>(message: object) => Promise<T>};
+type Call = <T>(command: object) => Promise<T>;
+
+/** Commands on an authenticated WebSocket of their own, as the seeded owner (the token's user, the one the page signs in as). */
+async function withSocket<T>(work: (call: Call) => Promise<T>): Promise<T> {
+  const ws = new WebSocket(`${ha.url.replace(/^http/, 'ws')}/api/websocket`);
+  const pending = new Map<number, {resolve: (value: unknown) => void; reject: (error: Error) => void}>();
+  let id = 0;
+  await new Promise<void>((resolve, reject) => {
+    ws.addEventListener('error', () => reject(new Error('the WebSocket did not open')));
+    ws.addEventListener('message', event => {
+      const message = JSON.parse(String(event.data)) as {
+        type: string;
+        id?: number;
+        success?: boolean;
+        result?: unknown;
+        error?: unknown;
+        message?: string;
+      };
+      if (message.type === 'auth_required') ws.send(JSON.stringify({type: 'auth', access_token: ha.token}));
+      else if (message.type === 'auth_ok') resolve();
+      else if (message.type === 'auth_invalid')
+        reject(new Error(`the WebSocket refused the token: ${message.message}`));
+      else if (message.type === 'result' && message.id !== undefined) {
+        const call = pending.get(message.id);
+        pending.delete(message.id);
+        if (message.success) call?.resolve(message.result);
+        else call?.reject(new Error(JSON.stringify(message.error)));
       }
-    ).hass;
-    const data = await hass.callWS<{value: {welcomed?: string} | null}>({type: 'frontend/get_system_data', key});
-    return data.value?.welcomed !== undefined;
-  }, PANEL_KEY);
-  if (welcomed) return;
-  const sheet = panel.locator('hp-welcome-sheet');
-  // it opens at the first quiet moment after the panel has read its data
-  await expect(sheet.getByRole('dialog')).toBeVisible({timeout: 30_000});
-  await sheet.getByRole('button', {name: 'Done'}).click();
-  await expect(sheet.getByRole('dialog')).toBeHidden();
+    });
+  });
+  const call: Call = command =>
+    new Promise((resolve, reject) => {
+      id += 1;
+      pending.set(id, {resolve: resolve as (value: unknown) => void, reject});
+      ws.send(JSON.stringify({id, ...command}));
+    });
+  try {
+    return await work(call);
+  } finally {
+    ws.close();
+  }
+}
+
+/** The panel's value in the house's system data, or in the owner's user data, as Home Assistant holds it now. */
+const readKey = (call: Call, kind: 'system' | 'user') =>
+  call<{value: Record<string, unknown> | null}>({type: `frontend/get_${kind}_data`, key: PANEL_KEY}).then(
+    data => data.value ?? {},
+  );
+
+/**
+ * Before the page opens, the first-run marks (spec 42, Install 14 to 16), each merged into what Home Assistant holds: a house `welcomed` sees no
+ * welcome, and its owner has been through the tour and has seen this version's news, so no first-run sheet covers what a test taps. Not welcomed,
+ * the house has its `welcomed` taken out, and the first visit is a fresh install's: the welcome is due, and the one sheet of that visit.
+ */
+async function firstRun(welcomed: boolean): Promise<void> {
+  await withSocket(async call => {
+    const house = await readKey(call, 'system');
+    if (welcomed) house.welcomed = pkg.version;
+    else delete house.welcomed;
+    await call({type: 'frontend/set_system_data', key: PANEL_KEY, value: house});
+    if (!welcomed) return;
+    const person = await readKey(call, 'user');
+    await call({
+      type: 'frontend/set_user_data',
+      key: PANEL_KEY,
+      value: {...person, tour: 'done', seen_version: pkg.version},
+    });
+  });
 }
 
 /** What Home Assistant's REST API says of an entity now. */
@@ -104,6 +155,24 @@ test('Home draws its weather card and at least one tile', async ({panel}) => {
   await expect(panel.locator('#pane-home #hwx')).toBeVisible();
   await expect(panel.locator('#pane-home #hwx')).toContainText('4');
   await expect(panel.locator('#hhome hp-glance-tile').first()).toBeVisible();
+});
+
+test.describe('a fresh house', () => {
+  test.use({welcomed: false});
+
+  test('welcomes its first admin, and Done marks the house welcomed in Home Assistant', async ({panel}) => {
+    const welcome = panel.locator('hp-welcome-sheet');
+    const sheet = welcome.getByRole('dialog');
+    // it opens at the first quiet moment after the panel has read its data; the owner of a house with no options always meets it
+    await expect(sheet).toBeVisible({timeout: 30_000});
+    await welcome.getByRole('button', {name: 'Done'}).click();
+    await expect(sheet).toBeHidden();
+    await expect
+      .poll(() => withSocket(call => readKey(call, 'system')).then(house => house.welcomed), {
+        message: 'the panel wrote `welcomed` to the house',
+      })
+      .toBe(pkg.version);
+  });
 });
 
 test("tapping a room's bulb on the Lights tab switches its light in Home Assistant", async ({page, panel}) => {
