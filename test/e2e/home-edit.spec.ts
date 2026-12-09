@@ -302,6 +302,36 @@ test.describe('in edit mode', () => {
     for (const el of [first, second]) await expect(el).toHaveCSS('user-select', 'none');
   });
 
+  test('Done stops the wobble, after a drag too, and the next entry wobbles again (WebKit kept it running)', async ({
+    house,
+  }) => {
+    await house.page.emulateMedia({reducedMotion: 'no-preference'});
+    await house.tab('home');
+    /** the items whose wobble is running, as the engine has it (WebKit's computed `animation-name` said `none` while it ran on) */
+    const wobbling = () =>
+      house
+        .root()
+        .locator('#hhome > [data-key]')
+        .evaluateAll(
+          els =>
+            els.filter(el =>
+              el.getAnimations().some(a => a instanceof CSSAnimation && a.animationName.startsWith('hp-wobble')),
+            ).length,
+        );
+    await enter(house);
+    await expect.poll(wobbling).toBeGreaterThan(1);
+    await drag(house, ITEM(), 'card:weather');
+    await house.root().getByRole('button', {name: 'Done'}).click();
+    await expect(pane(house)).not.toHaveAttribute('editing');
+    await expect.poll(wobbling).toBe(0);
+    // Escape leaves the same way, and each entry starts the wobble over
+    await enter(house);
+    await expect.poll(wobbling).toBeGreaterThan(1);
+    await house.page.keyboard.press('Escape');
+    await expect(pane(house)).not.toHaveAttribute('editing');
+    await expect.poll(wobbling).toBe(0);
+  });
+
   test('a drag saves the new order for the house under layouts.home, and every item keeps its size', async ({
     house,
   }) => {
