@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.6.0
+
+- Tapping the Internet card shows how fast the internet answered and how fast it was, over a day, a week, a month or a year. A sheet over the screen charts the response time, the download and upload speed and the speed tests (against the plan's speed when the house has one), with its Day, Week, Month and Year tabs; the card gains a sparkline of the last 24 hours of the response time.
+
 ## 3.5.0
 
 - Climate can show its rooms as one list instead of tiles: a toggle at the end of the bar, each person's own choice. Each row has a comfort dot, the room's name, its temperature and humidity with their trend over the last hour, and its setpoint, lit while the room heats; the rows scroll sideways together when they don't fit, and a tap opens the room's detail.
