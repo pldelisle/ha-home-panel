@@ -364,14 +364,29 @@ test('devices.battery_low is the percent a battery is low at: 20 by default, and
 });
 
 test("network.watch (spec 27): a single id or a list, in the config's order; empty without the block", () => {
-  expect(resolveConfig({}, {}).network).toStrictEqual({watch: []});
-  expect(resolveConfig({network: {}}, {}).network).toStrictEqual({watch: []});
+  expect(resolveConfig({}, {}).network).toStrictEqual({watch: [], hide: []});
+  expect(resolveConfig({network: {}}, {}).network).toStrictEqual({watch: [], hide: []});
   expect(resolveConfig({network: {watch: 'device_tracker.printer'}}, {}).network).toStrictEqual({
     watch: ['device_tracker.printer'],
+    hide: [],
   });
   expect(
     resolveConfig({network: {watch: ['device_tracker.printer', 'binary_sensor.gateway_link']}}, {}).network,
-  ).toStrictEqual({watch: ['device_tracker.printer', 'binary_sensor.gateway_link']});
+  ).toStrictEqual({watch: ['device_tracker.printer', 'binary_sensor.gateway_link'], hide: []});
+});
+
+test("network.map.hide (spec 54): a device id or a display name, or a list, in the config's order, each once and trimmed; empty without the option", () => {
+  expect(resolveConfig({network: {map: {}}}, {}).network.hide).toStrictEqual([]);
+  expect(resolveConfig({network: {map: {hide: 'Den speaker'}}}, {}).network).toStrictEqual({
+    watch: [],
+    hide: ['Den speaker'],
+  });
+  expect(
+    resolveConfig(
+      {network: {watch: 'device_tracker.printer', map: {hide: [' Den speaker', 'a1b2c3', 'Den speaker ', '']}}},
+      {},
+    ).network,
+  ).toStrictEqual({watch: ['device_tracker.printer'], hide: ['Den speaker', 'a1b2c3']});
 });
 
 test('lights_key: the defaults, a configured set and scenes by time of day, and what is wrong with them', () => {

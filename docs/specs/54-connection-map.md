@@ -61,6 +61,7 @@ A border router or a Bluetooth proxy is itself a network device: it is drawn und
 - A path the house does not know is a dashed line to the group, never an invented parent.
 - Fewer than three classed devices: the Whole house button is not drawn (`known` is false).
 - Loading: the equipment tree first, the rest as the registries arrive; offline devices keep their place with the offline ring and the word.
+- Until the device and entity registries have arrived the sheet says "Reading the devices…" and draws no picture (never Home Assistant alone); with them but before the manifests the picture is drawn from the provider's tables with the same line, redrawn when the manifests answer.
 
 ## Rules
 
@@ -68,23 +69,24 @@ A border router or a Bluetooth proxy is itself a network device: it is drawn und
 - No real names, addresses or entity ids in the public repo: fixtures use neutral names ("Den speaker", "Kitchen bulb"), documentation addresses and invented ids.
 - Names are data and go through the display-name resolver; every other string is in the catalog, English and Québec French from the first paint.
 - Inline SVG with the kit's tokens; no diagramming library; one store controller on its own ids (ADR 0012); the model is pure functions with tests at a known instant.
-- A config option to hide devices (`network.map.hide`) needs its field in `config-fields.ts` (ADR 0055).
+- A config option to hide devices (`network.map.hide`) needs its field in `config-fields.ts` (ADR 0055). It is a device registry id or a display name (case and accents aside), one or a list; a hidden device is not drawn or counted, what hung off it through its via device hangs under its group, and the network equipment is never hidden.
 
 ## Québec French (a first list; the catalog follows `network.connections.*`)
 
-| English                                        | Français (Québec)                             |
-| ---------------------------------------------- | --------------------------------------------- |
-| Whole house                                    | Toute la maison                               |
-| Connection map                                 | Carte des connexions                          |
-| Ethernet / Wi-Fi / Thread / Zigbee / Bluetooth | Filaire / Wi-Fi / Thread / Zigbee / Bluetooth |
-| Cloud                                          | Nuage                                         |
-| Offline only                                   | Hors ligne seulement                          |
-| Search a device                                | Rechercher un appareil                        |
-| Path unknown                                   | Chemin inconnu                                |
-| 11 devices                                     | 11 appareils                                  |
-| Border router                                  | Routeur de périphérie                         |
-| Network equipment unknown                      | Équipement réseau inconnu                     |
-| Last seen 2 min ago                            | Vu il y a 2 min                               |
+| English                                        | Français (Québec)                                        |
+| ---------------------------------------------- | -------------------------------------------------------- |
+| Whole house                                    | Toute la maison                                          |
+| Connection map                                 | Carte des connexions                                     |
+| Ethernet / Wi-Fi / Thread / Zigbee / Bluetooth | Filaire / Wi-Fi / Thread / Zigbee / Bluetooth            |
+| Cloud                                          | Nuage                                                    |
+| Offline only                                   | Hors ligne seulement                                     |
+| Search a device                                | Rechercher un appareil                                   |
+| Path unknown                                   | Chemin inconnu                                           |
+| 11 devices                                     | 11 appareils                                             |
+| Border router                                  | Routeur de périphérie                                    |
+| Network equipment unknown                      | Équipement réseau inconnu                                |
+| Last seen 2 min ago                            | Vu il y a 2 min                                          |
+| Open the light (a device's own sheet)          | Voir la lumière ("Ouvrir" would read as switching it on) |
 
 ## Tickets (proposed order)
 

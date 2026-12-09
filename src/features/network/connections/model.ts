@@ -5,6 +5,7 @@
 // house's one coordinator of that radio; else under the group of its link (Thread, Zigbee, Z-Wave, Bluetooth, Ethernet, Wi-Fi, the local network), where only a Thread device or a client whose access point or port is unknown gets a path-unknown edge: a parent is never invented.
 // The nodes carry data, never words: `words.ts` says them and `layout.ts` places them. `connectionTree` is the whole house (every device is a node); `connectionView` folds a hub of more than three children into a count node and applies the filters (a match keeps
 // its path, so the picture stays connected); `connectionModel` is the two in one call. `counts` and `known` are the house's, whatever the view shows. A hub of the equipment keeps its equipment children, only its clients fold.
+// The household's `hide` list (`network.map.hide`, device ids or display names) leaves devices and clients out before anything is placed, so the counts and `known` do not hold them; the equipment is never left out.
 // Must not: import Lit, the DOM or the shell, read the clock (the states' own moments are the only time here) or the registries beyond the ones given, word anything a person reads, match on a name or an entity id to class a device, or draw the NAS or the
 // home server (`linksOf` leaves them out), or invent a parent for a device whose via device is not drawn.
 import type {HassEntities, Registries} from '../../../core/hass.ts';
@@ -98,6 +99,8 @@ export interface ConnectionInputs {
   unifi: UnifiInputs | null;
   names: Pick<Names, 'name'>;
   clients?: readonly ConnectionClient[];
+  /** The household's `network.map.hide` (spec 54): device registry ids or display names (case and accents aside) of the devices and clients to leave out. The equipment is never left out: it is the tree the rest hangs off. */
+  hide?: readonly string[];
 }
 
 /** The filters: the link types chosen (none chosen is all) and Offline only; both must hold. */
@@ -304,6 +307,15 @@ function equipmentNodes(
 }
 
 /**
+ * Whether the household left a device out: its registry id or its display name is on the list (`network.map.hide`), compared as names are, without case or accents. A device the list leaves out is not drawn and not counted,
+ * and what hung off it through its via device hangs under its group instead (a parent is never invented).
+ */
+function hiddenBy(hide: readonly string[]): (id: string, name: string) => boolean {
+  const list = new Set(hide.map(entry => fold(entry.trim())).filter(Boolean));
+  return (id, name) => list.size > 0 && (list.has(fold(id)) || list.has(fold(name.trim())));
+}
+
+/**
  * Walking up each device's via chain, the first device met twice is cut loose (it hangs under its group): a cycle of via devices leaves every device with a path to Home Assistant.
  */
 function cutCycles(parent: Map<string, string>): void {
@@ -324,7 +336,9 @@ function cutCycles(parent: Map<string, string>): void {
  * Every device is a node, none is folded; `connectionView` folds and filters.
  */
 export function connectionTree(inputs: ConnectionInputs): ConnectionModel {
-  const {registries, states, manifests, unifi, names, clients = []} = inputs;
+  const {registries, states, manifests, unifi, names, hide = []} = inputs;
+  const left = hiddenBy(hide);
+  const clients = (inputs.clients ?? []).filter(client => !left(client.id, client.name));
   const entitiesOf = entitiesByDevice(registries);
   const nodes = new Map<string, ConnectionNode>([[HOME_ID, blank(HOME_ID, 'home')]]);
   const equipment = equipmentNodes(unifi, entitiesOf, states);
@@ -337,7 +351,8 @@ export function connectionTree(inputs: ConnectionInputs): ConnectionModel {
   const equipmentIds = new Set(unifi?.devices.map(({id}) => id));
   for (const id of [...links.keys()]) {
     const parent = registries.devices?.[id]?.parent_device_id;
-    if ((equipped && equipmentIds.has(id)) || (parent && equipmentIds.has(parent))) links.delete(id);
+    if ((equipped && equipmentIds.has(id)) || (parent && equipmentIds.has(parent)) || left(id, names.name(id)))
+      links.delete(id);
   }
   const coordinators = new Set([
     ...hubsOf(registries, manifests)
