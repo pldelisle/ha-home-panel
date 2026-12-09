@@ -39,7 +39,7 @@ export interface NetworkModelDeps {
 }
 
 /** The words of an access point's four states. */
-const STATE_WORDS: Record<UnifiState, MessageKey> = {
+export const STATE_WORDS: Record<UnifiState, MessageKey> = {
   online: 'network.state.online',
   offline: 'network.state.offline',
   upgrading: 'network.state.upgrading',

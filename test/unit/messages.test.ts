@@ -100,6 +100,8 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'network.item.internet',
   'network.internet.testAt',
   'network.item.dns',
+  // an access point's state and its devices, a middle dot between them
+  'network.ap.sub',
   'network.internet.chartTitle',
   'auto.short',
   'nav.sections',
