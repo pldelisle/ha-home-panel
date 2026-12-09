@@ -329,8 +329,8 @@ export class ConnectionDrawingElement extends LitElement {
         ${ICONS[this.icons.get(box.id) ?? 'more']}
       </g>
       <svg x=${textX} y=${box.y} width=${room} height=${box.height}>
-        <text class="t" x="0" y=${box.height / 2 - 2}>${ellipsize(words.title, room, face(700, node.role === 'home' ? 14 : box.leaf ? 11.5 : 12.5))}</text>
-        <text class="s" x="0" y=${box.height / 2 + 12.5}>${ellipsize(words.sub, room, face(600, box.leaf ? 10.5 : 11))}</text>
+        <text class="t" x="0" y=${box.height / 2 - 2}>${ellipsize(words.title, room, face(700, node.role === 'home' ? 15.5 : box.leaf ? 12.5 : 13.5))}</text>
+        <text class="s" x="0" y=${box.height / 2 + 12.5}>${ellipsize(words.sub, room, face(600, box.leaf ? 11.5 : 12))}</text>
       </svg>
       ${
         node.fold === 'open'

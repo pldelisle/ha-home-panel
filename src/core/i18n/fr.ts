@@ -414,8 +414,6 @@ export const fr: Record<MessageKey, string> = {
   'network.connections.zoom.in': 'Agrandir',
   'network.connections.zoom.out': 'Réduire',
   'network.connections.zoom.fit': 'Ajuster à l’écran',
-  'network.connections.count.show': 'Les afficher',
-  'network.connections.count.hide': 'Les masquer',
   'network.connections.strip.selected': 'Sélectionné · son chemin jusqu’à Home Assistant',
   'network.connections.strip.hint': 'Touchez un appareil pour voir son chemin jusqu’à Home Assistant',
   'network.connections.strip.path': 'Chemin jusqu’à Home Assistant',

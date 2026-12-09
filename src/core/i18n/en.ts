@@ -429,8 +429,6 @@ export const en = {
   'network.connections.zoom.in': 'Zoom in',
   'network.connections.zoom.out': 'Zoom out',
   'network.connections.zoom.fit': 'Fit to the screen',
-  'network.connections.count.show': 'Show them',
-  'network.connections.count.hide': 'Hide them',
   'network.connections.strip.selected': 'Selected · its path to Home Assistant',
   'network.connections.strip.hint': 'Tap a device to see its path to Home Assistant',
   'network.connections.strip.path': 'Path to Home Assistant',

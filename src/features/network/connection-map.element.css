@@ -72,6 +72,9 @@
   overflow-x: auto;
   scrollbar-width: none;
   padding: 4px 2px;
+}
+/* the end of the row fades only while there is more of it to scroll to: a row that fits shows its last chip whole */
+.filters .scroll.more {
   mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
 }
 .filters .scroll::-webkit-scrollbar {

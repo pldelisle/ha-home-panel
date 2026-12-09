@@ -13,8 +13,8 @@ export const LAYOUT = {
   home: {width: 190, height: 46},
   /** The box of the equipment, a group and the head of a branch: #284's. */
   node: MAP_NODE,
-  /** The box of a device on a rail. */
-  leaf: {width: 112, height: 40},
+  /** The box of a device on a rail: with its indent as wide as a head (`node`), so a rail fills its column and a name has the most room. */
+  leaf: {width: 118, height: 40},
   /** Between layers. */
   gapY: 40,
   /** Between two columns. */

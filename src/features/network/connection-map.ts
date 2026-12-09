@@ -8,6 +8,7 @@ import {LitElement, html, nothing, svg, unsafeCSS} from 'lit';
 import type {PanelApi} from '../../core/api.ts';
 import {registriesOf} from '../../core/registry.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
+import {ResizeController} from '../../ui/controllers/resize.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {apiContext} from '../../ui/contexts.ts';
 import {SheetDismissEvent, SheetRequestEvent} from '../../ui/events.ts';
@@ -87,6 +88,8 @@ export class ConnectionMapElement extends LitElement {
       this.requestUpdate();
     },
   });
+  // the row of the type chips fades at its end only while there is more of it to scroll to: its width is watched, and its scroll
+  private readonly chipRow = new ResizeController(this, () => this.renderRoot.querySelector('.filters .scroll'));
   // what the last update worked out
   private tree: ConnectionModel | null = null;
   private view: ConnectionModel | null = null;
@@ -120,6 +123,16 @@ export class ConnectionMapElement extends LitElement {
       for (let at = tree.byId.get(id)?.parent; at; at = tree.byId.get(at)?.parent) open.add(at);
     this.view = connectionView(tree, {filter: this.selection, open});
   }
+
+  protected override updated(): void {
+    this.fade();
+  }
+
+  // the class is the row's own (its template binds none), so setting it draws nothing again
+  private readonly fade = (): void => {
+    const row = this.renderRoot.querySelector<HTMLElement>('.filters .scroll');
+    row?.classList.toggle('more', row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+  };
 
   // the sheet's Close button, its backdrop and its swipe: the host closes it, the element only says so
   private readonly dismiss = (e: Event): void => {
@@ -227,7 +240,9 @@ export class ConnectionMapElement extends LitElement {
         role="group"
         aria-label=${t('network.connections.filters')}
       >
-        <div class="scroll">${chips.filter(chip => chip.id !== 'offline').map(chip => this.chip(chip))}</div>
+        <div class="scroll" @scroll=${this.fade}>
+          ${chips.filter(chip => chip.id !== 'offline').map(chip => this.chip(chip))}
+        </div>
         ${chips.filter(chip => chip.id === 'offline').map(chip => this.chip(chip))}
       </div>
     </div>`;

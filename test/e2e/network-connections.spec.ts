@@ -23,6 +23,8 @@ const open = async (house: House) => {
   await house.tab('network');
   await button(house).click();
   await expect(sheet(house).locator('hp-connection-drawing g.node').first()).toBeVisible();
+  // the drawing is fitted to its box once the box has a size: a fitted view is never the first one, which is at the origin
+  await expect.poll(() => transform(house)).not.toBe('translate(0 0) scale(1)');
 };
 // the pan and zoom is a transform on one group of the drawing
 const transform = (house: House) =>
@@ -173,30 +175,24 @@ test.describe('the filters', () => {
     await expect(chip(house, 'thread')).toHaveAttribute('aria-pressed', 'true');
     await expect(chip(house, 'all')).toHaveAttribute('aria-pressed', 'false');
     await expect(chip(house, 'zigbee')).toContainText('5');
-    expect(await drawn(house)).toEqual([
-      '@home',
-      't_speaker',
-      't_motion',
-      't_bulb',
-      '@group:thread',
-      't_front',
-      't_side',
-    ]);
+    await expect
+      .poll(() => drawn(house))
+      .toEqual(['@home', 't_speaker', 't_motion', 't_bulb', '@group:thread', 't_front', 't_side']);
     await chip(house, 'zigbee').click();
-    expect(await drawn(house)).toContain('z_hub');
-    expect(await drawn(house)).toContain('t_bulb');
+    await expect.poll(() => drawn(house)).toContain('z_hub');
+    await expect.poll(() => drawn(house)).toContain('t_bulb');
     await chip(house, 'all').click();
     await expect(chip(house, 'thread')).toHaveAttribute('aria-pressed', 'false');
-    expect(await drawn(house)).toContain('@group:cloud');
+    await expect.poll(() => drawn(house)).toContain('@group:cloud');
   });
 
   test('Offline only keeps the offline devices and the way to each, and both filters must hold', async ({house}) => {
     await open(house);
     await chip(house, 'offline').click();
     await expect(chip(house, 'offline')).toHaveAttribute('aria-pressed', 'true');
-    expect(await drawn(house)).toEqual(['@home', '@group:thread', 't_side', '@group:cloud', 'c_station']);
+    await expect.poll(() => drawn(house)).toEqual(['@home', '@group:thread', 't_side', '@group:cloud', 'c_station']);
     await chip(house, 'cloud').click();
-    expect(await drawn(house)).toEqual(['@home', '@group:cloud', 'c_station']);
+    await expect.poll(() => drawn(house)).toEqual(['@home', '@group:cloud', 'c_station']);
   });
 });
 
@@ -208,7 +204,7 @@ test.describe('the search', () => {
     await expect(node(house, 't_bulb')).toHaveClass(/match/);
     await expect(node(house, 't_motion')).toHaveClass(/faint/);
     await expect(picture(house)).toHaveClass(/dim/);
-    expect(await transform(house)).not.toBe(before);
+    await expect.poll(() => transform(house)).not.toBe(before);
     // the match is at the middle of the picture
     const [box, view] = await Promise.all([
       node(house, 't_bulb').boundingBox(),
@@ -222,10 +218,10 @@ test.describe('the search', () => {
     house,
   }) => {
     await open(house);
-    expect(await drawn(house)).not.toContain('z_blind');
+    await expect.poll(() => drawn(house)).not.toContain('z_blind');
     const field = sheet(house).getByRole('searchbox', {name: 'Search a device'});
     await field.fill('blind');
-    expect(await drawn(house)).toContain('z_blind');
+    await expect.poll(() => drawn(house)).toContain('z_blind');
     await field.press('Enter');
     await expect(strip(house)).toContainText('Den blind');
     await field.fill('no such device');
@@ -300,23 +296,25 @@ test.describe('a tap on a device', () => {
     await open(house);
     await expect(node(house, '@count:z_hub')).toContainText('4 devices');
     await node(house, '@count:z_hub').click();
-    expect(await drawn(house)).toEqual(expect.arrayContaining(['z_blind', 'z_plug', 'z_lamp', 'z_plug2']));
-    expect(await drawn(house)).not.toContain('@count:z_hub');
+    await expect.poll(() => drawn(house)).toEqual(expect.arrayContaining(['z_blind', 'z_plug', 'z_lamp', 'z_plug2']));
+    await expect.poll(() => drawn(house)).not.toContain('@count:z_hub');
     await node(house, 'z_blind').click();
     await expect(strip(house).locator('.chain .hop')).toHaveText(['Den blind', 'Zigbee hub', 'Home Assistant']);
     await expect(strip(house).getByRole('button', {name: 'Open the cover'})).toBeVisible();
     // the hub says it is open, and its button closes it in place
     await sheet(house).locator(`g.node[data-id="z_hub"] g.fold`).click();
-    expect(await drawn(house)).toContain('@count:z_hub');
-    expect(await drawn(house)).not.toContain('z_blind');
+    await expect.poll(() => drawn(house)).toContain('@count:z_hub');
+    await expect.poll(() => drawn(house)).not.toContain('z_blind');
   });
 
   test('the cloud is one group that opens in place', async ({house}) => {
     await open(house);
     await expect(node(house, '@group:cloud')).toContainText('4 services');
-    expect(await drawn(house)).not.toContain('c_car');
+    await expect.poll(() => drawn(house)).not.toContain('c_car');
     await node(house, '@group:cloud').click();
-    expect(await drawn(house)).toEqual(expect.arrayContaining(['c_car', 'c_station', 'c_meter', 'c_weather']));
+    await expect
+      .poll(() => drawn(house))
+      .toEqual(expect.arrayContaining(['c_car', 'c_station', 'c_meter', 'c_weather']));
   });
 });
 
@@ -325,16 +323,14 @@ test.describe('the pan and zoom', () => {
     await open(house);
     const fitted = await transform(house);
     const zoom = (name: string) => sheet(house).getByRole('button', {name});
-    await zoom('Zoom in').click();
-    const zoomed = await transform(house);
-    expect(zoomed).not.toBe(fitted);
     const scale = (text: string | null) => Number(/scale\(([\d.]+)\)/.exec(text ?? '')![1]);
-    expect(scale(zoomed)).toBeGreaterThan(scale(fitted));
+    await zoom('Zoom in').click();
+    await expect.poll(async () => scale(await transform(house))).toBeGreaterThan(scale(fitted));
     await zoom('Zoom out').click();
     await zoom('Zoom out').click();
-    expect(scale(await transform(house))).toBeLessThan(scale(fitted));
+    await expect.poll(async () => scale(await transform(house))).toBeLessThan(scale(fitted));
     await zoom('Fit to the screen').click();
-    expect(await transform(house)).toBe(fitted);
+    await expect.poll(() => transform(house)).toBe(fitted);
     // a drag on the empty picture moves it without choosing anything
     const view = (await sheet(house).locator('.view').boundingBox())!;
     const [x, y] = [view.x + 20, view.y + view.height - 30];
@@ -342,7 +338,7 @@ test.describe('the pan and zoom', () => {
     await house.page.mouse.down();
     await house.page.mouse.move(x + 60, y - 25, {steps: 5});
     await house.page.mouse.up();
-    expect(await transform(house)).not.toBe(fitted);
+    await expect.poll(() => transform(house)).not.toBe(fitted);
     await expect(strip(house)).toContainText('Tap a device');
     await house.page.mouse.move(view.x + view.width / 2, view.y + view.height / 2);
     const before = scale(await transform(house));
