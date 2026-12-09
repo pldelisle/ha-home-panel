@@ -70,7 +70,7 @@ export interface ConnectionModel {
   equipment: boolean;
   /** The equipment the model holds, as #284's `mapLayout` takes it (the layout places the layer with it); `[]` when the layer is not drawn. */
   equipmentDevices: readonly UnifiDevice[];
-  /** Three classed devices or more: the Whole house button is drawn. */
+  /** Three classed devices or more (the equipment, which #284's map already draws, is not counted): the Whole house button is drawn. */
   known: boolean;
   /** Of the house, not of the view. */
   counts: ConnectionCounts;
@@ -259,13 +259,14 @@ function modelOf(
   nodes: ConnectionNode[],
   equipmentDevices: readonly UnifiDevice[],
   counts: ConnectionCounts,
+  known: boolean,
 ): ConnectionModel {
   return {
     nodes,
     byId: new Map(nodes.map(node => [node.id, node])),
     equipment: equipmentDevices.length > 0,
     equipmentDevices,
-    known: counts.total >= 3,
+    known,
     counts,
   };
 }
@@ -430,7 +431,9 @@ export function connectionTree(inputs: ConnectionInputs): ConnectionModel {
     node.children = kids.map(({id}) => id);
   }
   const list = ordered(nodes);
-  return modelOf(list, equipped ? (unifi as UnifiInputs).devices : [], countsOf(list));
+  // the equipment alone is #284's map already: the Whole house button needs three devices the classifier (or a tracker) placed
+  const classed = list.filter(({role}) => role === 'device').length;
+  return modelOf(list, equipped ? (unifi as UnifiInputs).devices : [], countsOf(list), classed >= 3);
 }
 
 /** A copy of the nodes with only what `keep` holds: the children of each kept node that are kept. */
@@ -513,9 +516,9 @@ export function connectionView(
       list,
       tree.equipmentDevices.filter(({id}) => out.has(id)),
       tree.counts,
+      tree.known,
     ),
     equipment: tree.equipment,
-    known: tree.known,
   };
 }
 

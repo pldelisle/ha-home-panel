@@ -171,6 +171,6 @@ describe.each<[Language]>([['en'], ['fr']])('words in %s', language => {
   });
 
   test('a house with no device has nothing to say but that', () => {
-    expect(connectionSentence(counts(0, 0, {}), t)).toBe(fr ? 'Aucun appareil à montrer' : 'No device to show');
+    expect(connectionSentence(counts(0, 0, {}), t)).toBe(fr ? 'Aucun appareil à afficher' : 'No device to show');
   });
 });

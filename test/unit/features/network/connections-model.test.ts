@@ -757,8 +757,9 @@ describe('searchOf: by display name', () => {
 });
 
 describe('known: fewer than three classed devices', () => {
-  const house = (n: number) =>
-    houseOf(Array.from({length: n}, (_, i): Row => ({device: device(`d${i}`, `Lamp ${i}`), platform: 'acme_lamp'})));
+  const rowsOf = (n: number) =>
+    Array.from({length: n}, (_, i): Row => ({device: device(`d${i}`, `Lamp ${i}`), platform: 'acme_lamp'}));
+  const house = (n: number) => houseOf(rowsOf(n));
 
   test.each([
     [0, false],
@@ -769,9 +770,11 @@ describe('known: fewer than three classed devices', () => {
     expect(connectionTree(house(n)).known).toBe(known);
   });
 
-  test('the equipment counts among the devices', () => {
+  test('the equipment counts in the sentence but not towards known: alone it is the map the page already draws', () => {
     const tree = connectionTree(houseOf([], {unifi}));
     expect(tree.counts.total).toBe(4);
-    expect(tree.known).toBe(true);
+    expect(tree.known).toBe(false);
+    expect(connectionTree(houseOf(rowsOf(2), {unifi})).known).toBe(false);
+    expect(connectionTree(houseOf(rowsOf(3), {unifi})).known).toBe(true);
   });
 });

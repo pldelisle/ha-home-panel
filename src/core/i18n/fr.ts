@@ -392,7 +392,7 @@ export const fr: Record<MessageKey, string> = {
   'network.connections.path.through': 'en passant par {name}',
   'network.connections.path.home': 'jusqu’à Home Assistant',
   'network.connections.sentence': '{total, plural, one {# appareil} other {# appareils}}\u00a0: {parts}{offline}',
-  'network.connections.sentence.none': 'Aucun appareil à montrer',
+  'network.connections.sentence.none': 'Aucun appareil à afficher',
   'network.connections.sentence.ethernet': '{n} par câble',
   'network.connections.sentence.wifi': '{n} en Wi-Fi',
   'network.connections.sentence.thread': '{n} sur Thread',
