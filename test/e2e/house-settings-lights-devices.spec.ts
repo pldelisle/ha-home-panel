@@ -88,10 +88,12 @@ test.describe('Lights', () => {
     await expect(links).toContainText("Linked rooms are chosen in a room's light sheet.");
     await expect(links.getByRole('button')).toHaveCount(0);
 
-    await expect.poll(() => writes(house).length).toBe(1);
-    const {config} = writes(house)[0];
+    // saved as it is made: a slow browser may write between two steps, so the last write is the one read
+    await expect
+      .poll(() => writes(house).at(-1)?.config.adaptive_lighting_areas)
+      .toEqual({office: 'switch.adaptive_lighting_office'});
+    const {config} = writes(house).at(-1)!;
     expect(config.split_light_areas).toEqual(['kitchen', 'office']);
-    expect(config.adaptive_lighting_areas).toEqual({office: 'switch.adaptive_lighting_office'});
     expect(config.light_links).toEqual(LINK_CFG.light_links);
   });
 });

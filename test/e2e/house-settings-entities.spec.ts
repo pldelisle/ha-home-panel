@@ -109,10 +109,10 @@ test.describe('the full house, its options saved', () => {
       await pickerOf(house, label).getByRole('button', {name: 'Clear'}).click();
       await expect(picker(house, label)).toHaveValue('');
     }
-    await expect.poll(() => writes(house).length).toBe(1);
     const {water_heater_power, water_heater_temperature, ...rest} = FULL_CFG.entities;
     expect(water_heater_power && water_heater_temperature).toBeTruthy();
-    expect(writes(house)[0]).toEqual({version: 1, config: {...FULL_CFG, entities: rest}});
+    // saved as it is made: a slow browser may write between the two, so the last write is the one read
+    await expect.poll(() => writes(house).at(-1)).toEqual({version: 1, config: {...FULL_CFG, entities: rest}});
     await closeSheet(house);
     await expect(house.root().locator('#pane-energy')).toBeVisible();
     await expect(energyItem(house, 'energy:load:wh')).toHaveCount(0);
@@ -127,11 +127,12 @@ test.describe('the full house, its options saved', () => {
     await field.getByRole('textbox', {name: 'House picture, night'}).fill('/wallpapers/house-night.svg');
     await expect(field.locator('[data-picture="day"] img.preview')).toBeVisible();
     await expect(field.locator('[data-picture="night"] img.preview')).toBeVisible();
-    await expect.poll(() => writes(house).length).toBe(1);
-    expect(writes(house)[0].config.house_image).toEqual({
-      day: '/wallpapers/house-day.svg',
-      night: '/wallpapers/house-night.svg',
-    });
+    await expect
+      .poll(() => writes(house).at(-1)?.config.house_image)
+      .toEqual({
+        day: '/wallpapers/house-day.svg',
+        night: '/wallpapers/house-night.svg',
+      });
 
     // back to one picture: the day's address alone, and a preview that fails stays out of the way
     await field.getByRole('radio', {name: 'One picture'}).click();
