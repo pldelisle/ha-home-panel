@@ -1,5 +1,5 @@
 // The connection-map test house (spec 54): the bare house plus a UniFi network (a gateway, a switch, two access points on a cable and one meshed to the first) and a device of every link type the map draws: Thread (a border router with two devices under it, and two with no
-// border router that is known, one of them offline), Zigbee (a coordinator with no entity of its own and four devices behind it), Bluetooth (three sensors), the cloud (four services, one offline) and the local network (two devices).
+// border router that is known, one of them offline), Zigbee (a coordinator with no entity of its own and four devices behind it), Bluetooth (three sensors), the cloud (four services, one offline) and the local network (two devices), and nine UniFi clients (spec 54, ticket 4): four on the Hallway AP, two on the Upstairs AP (one of them the lamp), two on a cable (one of them the printer) and one whose access point the house does not have.
 // Pattern: Object Mother (Fowler, ObjectMother) written with a Test Data Builder (Meszaros; Freeman and Pryce), exported as plain data, the bare house extended as the full house extends it.
 // Must not: hold behaviour or read a clock (times are markers from clock.mjs); nothing in it belongs to a real house: the names, the ids and the addresses are made up, and no device of it is a NAS or a home server.
 import * as bare from './bare.mjs';
@@ -29,6 +29,9 @@ const unifiDevice = (id, name, model, mac) => ({id, name, model, connections: [[
   if (uplink)
     b.add(`sensor.${slug}_uplink_mac`, uplink, {friendly_name: `${name} Uplink MAC`}, unifi(id, 'device_uplink_mac'));
 });
+
+/** A documentation MAC (RFC 7042: 00-00-5E-00-53-xx). */
+const DOC_MAC = n => `00:00:5e:00:53:${n.toString(16).padStart(2, '0')}`;
 
 /** A device of the house with one entity: `[device id, name, entity id, platform, state, attributes, device row]`. */
 const device = (id, name, entity, platform, state = 'on', attributes = {}, row = {}) =>
@@ -101,8 +104,51 @@ device('c_meter', 'Power meter', 'sensor.power_meter_power', 'wallbox', '1200', 
 device('c_weather', 'Weather', 'sensor.weather_temperature', 'ecobee', '4.2', {device_class: 'temperature'});
 
 // the local network, cable or Wi-Fi not known
-device('n_lamp', 'Desk lamp', 'light.desk_lamp', 'wled', 'on', {brightness: 200});
-device('n_printer', 'Printer', 'sensor.printer_pages', 'ipp', '1042');
+device(
+  'n_lamp',
+  'Desk lamp',
+  'light.desk_lamp',
+  'wled',
+  'on',
+  {brightness: 200},
+  {connections: [['mac', DOC_MAC(40)]]},
+);
+device('n_printer', 'Printer', 'sensor.printer_pages', 'ipp', '1042', {}, {connections: [['mac', DOC_MAC(41)]]});
+
+// The UniFi clients (spec 54, ticket 4): a `device_tracker` of the integration on the client's device (a client of another integration is the device that has its MAC: the lamp and the printer above), with what the tracker gives. A connected
+// client on Wi-Fi says its access point (`ap_mac`, joined to the equipment by MAC); one on a cable says nothing of its switch or port; one away says only its MAC. Four clients on the Hallway AP fold into a count node.
+const client = (id, name, mac, state, attributes = {}, row = {}) =>
+  b.add(`device_tracker.${id}`, state, {friendly_name: name, mac, ...attributes}, unifi(id, null), {
+    id,
+    name,
+    connections: [['mac', mac]],
+    ...row,
+  });
+const onWifi = ap => ({ap_mac: ap, essid: 'Home', radio: 'na', ip: '192.0.2.20', vlan: 1});
+const HALLWAY = 'aa:bb:cc:00:00:03';
+const UPSTAIRS = 'aa:bb:cc:00:00:04';
+client('k_tablet', 'Den tablet', DOC_MAC(42), 'home', onWifi(HALLWAY));
+client('k_display', 'Pantry display', DOC_MAC(43), 'home', onWifi(HALLWAY));
+client('k_phone', 'Guest phone', DOC_MAC(44), 'home', onWifi(HALLWAY));
+client('k_camera', 'Hall camera', DOC_MAC(45), 'home', onWifi(HALLWAY));
+client('k_laptop', 'Study laptop', DOC_MAC(46), 'home', onWifi(UPSTAIRS));
+// the lamp is on Wi-Fi through the Upstairs AP, and has an entity of its own integration besides
+b.add(
+  'device_tracker.desk_lamp',
+  'home',
+  {friendly_name: 'Desk lamp', mac: DOC_MAC(40), ...onWifi(UPSTAIRS)},
+  unifi('n_lamp', null),
+);
+// on a cable: no access point, and no switch or port in what the tracker gives, so the Ethernet group, path unknown
+client('k_desktop', 'Office desktop', DOC_MAC(47), 'home', {ip: '192.0.2.21', vlan: 1});
+b.add(
+  'device_tracker.printer',
+  'home',
+  {friendly_name: 'Printer', mac: DOC_MAC(41), ip: '192.0.2.22'},
+  unifi('n_printer', null),
+);
+// an access point the house does not have: the Wi-Fi group, path unknown
+client('k_guest', 'Guest tablet', DOC_MAC(48), 'home', onWifi('aa:bb:cc:00:00:99'));
 
 export const {states, entities, devices, areas} = b.data;
 export const {config, user, users, services, automations, calendars, todos, repairs} = bare;

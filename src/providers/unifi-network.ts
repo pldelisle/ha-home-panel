@@ -2,11 +2,16 @@
 // read from the registries into the generic inputs of spec 27, not a view.
 // Pattern: registry-driven discovery by `translation_key` (never by entity id), the shape Mila and UniFi Protect follow, as an anti-corruption layer
 // (Evans); the rules are spec 27's "The UniFi provider".
-// Must not: word anything a person reads, rate a number, read the clock, match on an entity id, or look past the registries and the states.
+// What a client's tracker gives (Home Assistant's `unifi/device_tracker.py`, read for the connection map, spec 54 ticket 4), and what it does not: the tracker is a `device_tracker` (disabled by default) on a device whose
+// `connections` hold the client's MAC (`['mac', ...]`; Home Assistant merges it into the device of another integration that has the same MAC, which is how a speaker, a bulb or a Bluetooth proxy that is a client has a tracker). While the client is
+// connected its attributes are `mac`, `name`, `oui`, `ip`, `vlan`, `essid`, `radio`, `radio_proto`, `ap_mac` and a few flags; when it is not, only `mac`, `name` and `oui`. A wireless client therefore says its access point (`ap_mac`, the MAC of the
+// access point's device: the join is by MAC, never by name) and its network (`essid`); a wired client has neither, and there is no `is_wired`, no switch MAC and no switch port in any attribute, so a wired client's switch and port are NOT known (the
+// `wired_client_link_speed` sensor on the client's device, when enabled, only says it is on a cable). A client that is not connected says nothing of how it was: it is wired only when that sensor is there, else its link is not known.
+// Must not: word anything a person reads, rate a number, read the clock, match on an entity id or a name, or look past the registries and the states.
 import type {EntityRegistryEntry, HassEntities, Registries} from '../core/hass.ts';
 import type {Names} from '../core/i18n/names.ts';
 import {nameOwner} from '../core/registry.ts';
-import {attributeOf, numberOf, textOf} from '../core/states.ts';
+import {attributeOf, numberOf, textAttributeOf, textOf} from '../core/states.ts';
 
 export type UnifiKind = 'gateway' | 'switch' | 'ap';
 export type UnifiState = 'online' | 'offline' | 'upgrading' | 'unknown';
@@ -45,6 +50,24 @@ export interface UnifiDevice {
   /** The MAC of the device this one hangs off (`device_uplink_mac`), lower-case with colons. */
   uplink: string | null;
   ports: UnifiPort[];
+}
+
+/**
+ * A client of the equipment, from its tracker and its device (`unifiClients`): the cable or Wi-Fi it is on where the tracker says, and the access point it is on where it is on Wi-Fi.
+ */
+export interface UnifiClient {
+  /** The device registry id of the device that has the client's MAC: the tracker's own device, which Home Assistant merges with another integration's when they share the MAC. */
+  id: string;
+  /** Lower-case with colons. */
+  mac: string;
+  /** `wifi` when connected through an access point, `ethernet` when connected with none or when its wired link speed is there, null when it is not connected and says nothing else. */
+  link: 'ethernet' | 'wifi' | null;
+  /** The device registry id of the access point (`ap_mac` joined to the equipment's MAC); null when it is wired, not connected, or the access point is not one of the equipment. */
+  accessPoint: string | null;
+  /** `home` or not: whether the tracker says it is connected; null when its state is `unavailable` or `unknown`. */
+  connected: boolean | null;
+  /** The newest state of the tracker, in milliseconds (when it last updated while connected, when it went away otherwise); null when it has none. */
+  lastSeen: number | null;
 }
 
 export interface UnifiInputs {
@@ -303,4 +326,61 @@ export function unifiNetwork(states: HassEntities, registries: Registries, names
     })),
     updates: updatesOf(entries, states),
   };
+}
+
+const moment = (iso: string | undefined): number | null => {
+  const ms = Date.parse(iso ?? '');
+  return Number.isNaN(ms) ? null : ms;
+};
+
+/**
+ * The clients of the equipment, from the enabled unifi `device_tracker`s that are no equipment's own (`equipment`: the devices `unifiNetwork` found): each joined by its MAC to the device that has it
+ * (the tracker's `mac` attribute, else the MAC of its device, against the `connections` of the device registry), and by `ap_mac` to its access point. `[]` when the integration is not there.
+ * What a tracker does not say (a wired client's switch and port) is not here.
+ */
+export function unifiClients(
+  states: HassEntities,
+  registries: Registries,
+  equipment: readonly Pick<UnifiDevice, 'id' | 'mac'>[],
+): UnifiClient[] {
+  const entries = unifiEntries(registries);
+  const own = new Set(equipment.map(device => device.id));
+  const accessPoints = new Map(equipment.flatMap(device => (device.mac ? [[device.mac, device.id] as const] : [])));
+  const macsOf = (id: string): string[] =>
+    (registries.devices?.[id]?.connections ?? []).flatMap(([type, mac]) => {
+      const normal = type === 'mac' ? normalMac(mac) : null;
+      return normal ? [normal] : [];
+    });
+  const holders = new Map<string, string[]>();
+  for (const device of Object.values(registries.devices ?? {})) {
+    for (const mac of macsOf(device.id)) holders.set(mac, [...(holders.get(mac) ?? []), device.id]);
+  }
+  // a wired client's device carries the link speed sensor: the one thing besides a connected tracker's lack of an access point that says it is on a cable
+  const cabled = new Set(withKey(entries, 'wired_client_link_speed').map(id => registries.entities?.[id]?.device_id));
+  const clients: UnifiClient[] = [];
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    const device = entry.device_id;
+    if (!entry.entity_id.startsWith('device_tracker.') || !device || own.has(device)) continue;
+    const tracker = states[entry.entity_id];
+    const mac = normalMac(textAttributeOf(states, entry.entity_id, 'mac')) ?? macsOf(device)[0] ?? null;
+    if (!mac) continue;
+    const found = holders.get(mac) ?? [];
+    const id = found.includes(device) ? device : (found[0] ?? device);
+    if (seen.has(id) || own.has(id)) continue;
+    seen.add(id);
+    const connected = tracker?.state === 'home' ? true : tracker?.state === 'not_home' ? false : null;
+    const accessPoint = normalMac(textAttributeOf(states, entry.entity_id, 'ap_mac'));
+    const wireless =
+      connected === true && (accessPoint !== null || !!textAttributeOf(states, entry.entity_id, 'essid'));
+    clients.push({
+      id,
+      mac,
+      link: wireless ? 'wifi' : connected === true || cabled.has(device) ? 'ethernet' : null,
+      accessPoint: wireless && accessPoint ? (accessPoints.get(accessPoint) ?? null) : null,
+      connected,
+      lastSeen: moment(connected === false ? tracker?.last_changed : tracker?.last_updated),
+    });
+  }
+  return clients;
 }

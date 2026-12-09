@@ -1,6 +1,6 @@
 // The connection map on a tablet (spec 54, ticket 3 of 6, issue #1126): a Whole house button on the Network page's map card opens the `network.connections` sheet, which draws every device of the house and the path it takes to reach Home Assistant;
 // the search and the filter chips above it, the path strip below it (and Open, which asks the shell for the device's own sheet), a count node that opens in place, and the pan and zoom. Each test proves a mechanism by what it draws or sends.
-// The house is the connection test house (test/houses/connections.mjs, `house: 'connections'`): a UniFi network and a device of every link type, 25 in all, 2 of them offline. The phone's outline is ticket 5's.
+// The house is the connection test house (test/houses/connections.mjs, `house: 'connections'`): a UniFi network, a device of every link type and nine of its clients, 32 in all, 2 of them offline. The phone's outline is ticket 5's.
 import {test, expect, tabletOnly, fontsLoaded, type House} from './fixtures';
 import {AFTERNOON} from './houses';
 
@@ -57,10 +57,10 @@ test.describe('the sheet', () => {
     house,
   }) => {
     await open(house);
-    await expect(host(house).locator('> [slot="sub"]')).toHaveText('25 devices · 2 offline');
+    await expect(host(house).locator('> [slot="sub"]')).toHaveText('32 devices · 2 offline');
     await expect(picture(house)).toHaveAttribute(
       'aria-label',
-      '25 devices: 4 by cable, 1 on Wi-Fi, 5 over Thread, 5 Zigbee, 3 Bluetooth, 4 through the cloud, 3 on the local network; 2 are offline',
+      '32 devices: 6 by cable, 8 on Wi-Fi, 5 over Thread, 5 Zigbee, 3 Bluetooth, 4 through the cloud, 1 on the local network; 2 are offline',
     );
   });
 
@@ -85,6 +85,8 @@ test.describe('the sheet', () => {
       'Thread',
       'Zigbee',
       'Bluetooth',
+      'Ethernet',
+      'Wi-Fi',
       'Local network',
       'Cloud',
     ]);
@@ -153,14 +155,14 @@ test.describe('the filters', () => {
     await open(house);
     const chips = sheet(house).locator('button.chip');
     expect(await chips.evaluateAll(els => els.map(el => el.textContent.replace(/\s+/g, ' ').trim()))).toEqual([
-      'All 25',
-      'Ethernet 4',
-      'Wi-Fi 1',
+      'All 32',
+      'Ethernet 6',
+      'Wi-Fi 8',
       'Thread 5',
       'Zigbee 5',
       'Bluetooth 3',
       'Cloud 4',
-      'Local network 3',
+      'Local network 1',
       'Offline only 2',
     ]);
     await expect(chip(house, 'all')).toHaveAttribute('aria-pressed', 'true');
@@ -305,6 +307,40 @@ test.describe('a tap on a device', () => {
     await sheet(house).locator(`g.node[data-id="z_hub"] g.fold`).click();
     await expect.poll(() => drawn(house)).toContain('@count:z_hub');
     await expect.poll(() => drawn(house)).not.toContain('z_blind');
+  });
+
+  test('the clients of an access point are a count that opens in place, and a client whose path is not known is in a group', async ({
+    house,
+  }) => {
+    await open(house);
+    // four clients on the Hallway AP fold into one count node, the two on the Upstairs AP are drawn, the rest hang off a group, path unknown
+    await expect(node(house, '@count:u_ap1')).toContainText('4 devices');
+    await expect(node(house, '@count:u_ap1')).toContainText('on Wi-Fi');
+    await expect.poll(() => drawn(house)).not.toContain('k_camera');
+    await expect.poll(() => drawn(house)).toEqual(expect.arrayContaining(['k_laptop', 'n_lamp', '@group:wifi']));
+    await expect(node(house, '@group:ethernet')).toContainText('2 devices');
+    await node(house, '@count:u_ap1').click();
+    await expect
+      .poll(() => drawn(house))
+      .toEqual(expect.arrayContaining(['k_tablet', 'k_display', 'k_phone', 'k_camera']));
+    await expect.poll(() => drawn(house)).not.toContain('@count:u_ap1');
+    // a client the count hid is reached: its path is the access point's, over Wi-Fi
+    await node(house, 'k_camera').click();
+    await expect(strip(house).locator('.chain .hop')).toHaveText([
+      'Hall camera',
+      'Hallway AP',
+      'Main switch',
+      'Gateway',
+      'Home Assistant',
+    ]);
+    await expect(strip(house).locator('.chain .link').first()).toHaveText('Wi-Fi');
+    // a cable client says that its path is not known: nothing told which switch or port
+    await node(house, 'k_desktop').click();
+    await expect(strip(house).locator('.chain .hop')).toHaveText(['Office desktop', 'Ethernet', 'Home Assistant']);
+    await expect(strip(house).locator('.chain .link')).toHaveText(['Path unknown', 'Path unknown']);
+    // the access point closes its clients again
+    await sheet(house).locator('g.node[data-id="u_ap1"] g.fold').click();
+    await expect.poll(() => drawn(house)).toContain('@count:u_ap1');
   });
 
   test('the cloud is one group that opens in place', async ({house}) => {
