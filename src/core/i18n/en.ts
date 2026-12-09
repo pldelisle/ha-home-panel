@@ -455,6 +455,8 @@ export const en = {
   'network.connections.outline.list': 'Devices by connection',
   'network.connections.outline.equipment': 'Gateway and equipment',
   'network.connections.outline.threadUnknown': 'Thread, path unknown',
+  'network.connections.outline.wifiUnknown': 'Wi-Fi, path unknown',
+  'network.connections.outline.ethernetUnknown': 'Ethernet, path unknown',
   'network.connections.outline.offline': 'Offline',
   'network.connections.outline.seen': 'seen {when}',
   'network.connections.outline.inHa': 'In Home Assistant',

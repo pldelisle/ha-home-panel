@@ -1,5 +1,5 @@
 // The connection map on a phone (spec 54, ticket 5 of 6, issue #1128): the same `network.connections` sheet is an outline of the tree, not a drawing: Home Assistant first, a collapsible group for each branch, a row for each device,
-// and under the row tapped a card with the device's path to Home Assistant as a vertical chain, with Open and "In Home Assistant". The house is the connection test house (test/houses/connections.mjs, `house: 'connections'`): 25 devices, 2 offline.
+// and under the row tapped a card with the device's path to Home Assistant as a vertical chain, with Open and "In Home Assistant". The house is the connection test house (test/houses/connections.mjs, `house: 'connections'`): 32 devices (nine of them clients of the UniFi equipment, ticket 4), 2 offline.
 // The tablet's drawing is network-connections.spec.ts's.
 import {test, expect, phoneOnly, fontsLoaded, type House} from './fixtures';
 import {AFTERNOON} from './houses';
@@ -39,7 +39,7 @@ test.describe('the outline', () => {
     await expect(house.root().locator('#pane-network hp-network-map')).toBeAttached();
     await expect(sheet(house).locator('hp-connection-drawing')).toHaveCount(0);
     await expect(sheet(house).getByRole('dialog', {name: 'Connection map'})).toBeVisible();
-    await expect(sheet(house).locator('> hp-sheet > [slot="sub"]')).toHaveText('25 devices · 2 offline');
+    await expect(sheet(house).locator('> hp-sheet > [slot="sub"]')).toHaveText('32 devices · 2 offline');
     // a real list for a screen reader: a list of Home Assistant and the groups, each group a button that says whether it is open
     const list = sheet(house).getByRole('list', {name: 'Devices by connection'});
     await expect(list.locator('> li').first()).toContainText('Home Assistant');
@@ -50,11 +50,13 @@ test.describe('the outline', () => {
         .evaluateAll(els => els.map(el => el.textContent.replace(/\s+/g, ' ').trim())),
     ).toEqual([
       'Thread 3',
-      'Gateway and equipment 5',
+      'Gateway and equipment 11',
       'Thread, path unknown 2',
       'Zigbee 5',
       'Bluetooth 3',
-      'Local network 3',
+      'Ethernet, path unknown 2',
+      'Wi-Fi, path unknown 1',
+      'Local network 1',
       'Cloud 4',
     ]);
     await expect(head(house, 'thread')).toHaveAttribute('aria-expanded', 'false');
@@ -83,13 +85,18 @@ test.describe('the outline', () => {
 
   test('draws each group’s line by its type, never by colour alone', async ({house}) => {
     await open(house);
-    for (const key of ['thread', 'equipment', 'threadUnknown', 'zigbee', 'bluetooth', 'cloud'])
+    for (const key of ['thread', 'equipment', 'threadUnknown', 'zigbee', 'bluetooth', 'ethernet', 'wifi', 'cloud'])
       await head(house, key).click();
     const lines = await sheet(house)
       .locator('li.ol-group > ul.ol-kids')
       .evaluateAll(els => els.map(el => getComputedStyle(el).borderLeftStyle));
-    // Thread, Ethernet, path unknown, Zigbee, Bluetooth, the cloud
-    expect(lines).toEqual(['dashed', 'solid', 'dashed', 'dashed', 'dotted', 'dashed']);
+    // Thread, Ethernet, path unknown, Zigbee, Bluetooth, path unknown (by cable), path unknown (on Wi-Fi), the cloud
+    expect(lines).toEqual(['dashed', 'solid', 'dashed', 'dashed', 'dotted', 'dashed', 'dashed', 'dashed']);
+    // a path unknown is drawn the same whatever the link: the Thread devices with no border router and the clients whose access point or port is not known
+    const unknown = await sheet(house)
+      .locator('li.ol-group > ul.ol-kids.ol-unk')
+      .evaluateAll(els => els.map(el => getComputedStyle(el).borderLeftWidth));
+    expect(unknown).toHaveLength(3);
   });
 });
 
@@ -167,6 +174,42 @@ test.describe('a tap on a device', () => {
     await expect(sheet(house)).toHaveCount(0);
   });
 
+  test('the clients of the equipment are rows under their access point; one whose path is not known is in its link’s group', async ({
+    house,
+  }) => {
+    await open(house);
+    await head(house, 'equipment').click();
+    // the drawing folds the Hallway AP's four clients into a count; the outline folds nothing
+    expect(await shown(house)).toEqual([
+      'Gateway',
+      'Main switch',
+      'Hallway AP',
+      'Garage AP',
+      'Den tablet',
+      'Guest phone',
+      'Hall camera',
+      'Pantry display',
+      'Upstairs AP',
+      'Desk lamp',
+      'Study laptop',
+    ]);
+    await expect(row(house, 'u_ap1')).toContainText('Ethernet · 5 devices');
+    await row(house, 'k_camera').click();
+    await expect(card(house).locator('.ol-chain .ol-hop')).toHaveText([
+      'Hall camera',
+      'Hallway AP',
+      'Main switch',
+      'Gateway',
+      'Home Assistant',
+    ]);
+    await expect(card(house).locator('.ol-chain .ol-via').first()).toHaveText('Wi-Fi');
+    // a cable client: nothing told which switch or port
+    await head(house, 'ethernet').click();
+    await row(house, 'k_desktop').click();
+    await expect(card(house).locator('.ol-chain .ol-hop')).toHaveText(['Office desktop', 'Ethernet', 'Home Assistant']);
+    await expect(card(house).locator('.ol-chain .ol-via')).toHaveText(['Path unknown', 'Path unknown']);
+  });
+
   test('a Zigbee device, which the drawing folds into a count, is a row of its group', async ({house}) => {
     await open(house);
     await head(house, 'zigbee').click();
@@ -199,7 +242,7 @@ test.describe('the search and the filters', () => {
       await sheet(house)
         .locator('.filters .scroll button.chip')
         .evaluateAll(els => els.map(el => el.textContent.replace(/\s+/g, ' ').trim())),
-    ).toEqual(['All 25', 'Ethernet 4', 'Wi-Fi 1', 'Thread 5', 'Zigbee 5', 'Bluetooth 3', 'Cloud 4', 'Local network 3']);
+    ).toEqual(['All 32', 'Ethernet 6', 'Wi-Fi 8', 'Thread 5', 'Zigbee 5', 'Bluetooth 3', 'Cloud 4', 'Local network 1']);
     await expect(chip(house, 'all')).toHaveAttribute('aria-pressed', 'true');
   });
 

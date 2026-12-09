@@ -31,11 +31,13 @@ describe('the outline', () => {
     expect(o.home).toEqual({title: 'Home Assistant', sub: 'Every path ends here'});
     expect(o.groups.map(g => [g.title, g.count])).toEqual([
       ['Thread', 3],
-      ['Gateway and equipment', 5],
+      ['Gateway and equipment', 11],
       ['Thread, path unknown', 2],
       ['Zigbee', 5],
       ['Bluetooth', 3],
-      ['Local network', 3],
+      ['Ethernet, path unknown', 2],
+      ['Wi-Fi, path unknown', 1],
+      ['Local network', 1],
       ['Cloud', 4],
     ]);
   });
@@ -57,24 +59,60 @@ describe('the outline', () => {
   });
 
   test('keeps the equipment’s own tree, the Thread devices with no border router apart, and an offline device says so', () => {
-    expect(names(group('equipment'))).toEqual(['Gateway', 'Main switch', 'Hallway AP', 'Garage AP', 'Upstairs AP']);
+    expect(names(group('equipment'))).toEqual([
+      'Gateway',
+      'Main switch',
+      'Hallway AP',
+      'Garage AP',
+      'Den tablet',
+      'Guest phone',
+      'Hall camera',
+      'Pantry display',
+      'Upstairs AP',
+      'Desk lamp',
+      'Study laptop',
+    ]);
     const [gateway] = group('equipment').rows;
     expect(gateway.rows[0].name).toBe('Main switch');
     const unknown = group('threadUnknown');
+    expect(unknown).toMatchObject({line: 'unknown', link: 'thread'});
     expect(unknown.rows.map(row => [row.name, row.via, row.state, row.stateWord])).toEqual([
       ['Front door', 'unknown', 'online', 'Online'],
       ['Side door', 'unknown', 'offline', 'Offline'],
     ]);
   });
 
+  test('a client of the equipment hangs under its access point; one whose access point or port is not known is in the group of its link, path unknown', () => {
+    const [gateway] = group('equipment').rows;
+    const upstairs = gateway.rows[0].rows.find(row => row.name === 'Upstairs AP')!;
+    expect(upstairs.rows.map(row => [row.name, row.via, row.sub])).toEqual([
+      ['Desk lamp', 'wifi', 'Wi-Fi'],
+      ['Study laptop', 'wifi', 'Wi-Fi'],
+    ]);
+    expect(group('equipment').line).toBe('ethernet');
+    for (const [key, rows] of [
+      ['ethernet', ['Office desktop', 'Printer']],
+      ['wifi', ['Guest tablet']],
+    ] as const) {
+      expect(group(key)).toMatchObject({line: 'unknown', link: key});
+      expect(group(key).rows.map(row => [row.name, row.via])).toEqual(rows.map(name => [name, 'unknown']));
+    }
+  });
+
   test('says its words in French', async () => {
     const {fr} = await import('../../../../src/core/i18n/fr.ts');
     const view = unfolded();
     const o = outlineOf(view, nodeIcons(view, registries, hass.states), depsOf(hass, 'fr').t);
-    expect(o.groups.map(g => g.title).slice(0, 3)).toEqual([
+    expect(o.groups.map(g => g.title)).toEqual([
       'Thread',
       'Passerelle et équipement',
       'Thread, chemin inconnu',
+      'Zigbee',
+      'Bluetooth',
+      'Filaire, chemin inconnu',
+      'Wi-Fi, chemin inconnu',
+      'Réseau local',
+      'Nuage',
     ]);
     expect(o.home.sub).toBe(fr['network.connections.home.sub']);
   });

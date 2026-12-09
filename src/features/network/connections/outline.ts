@@ -1,8 +1,10 @@
 // The connection map's outline (spec 54, ticket 5): the same tree as the tablet's drawing, as the phone reads it: Home Assistant first, then one group for each branch with its count, each group an indented list of rows.
 // Pattern: a pure view-model function (Fowler's humble object, the other half; the shape of `chipsOf`) over the model's view, with a decision table for the group a branch of Home Assistant belongs to; `t` is an argument.
-// Source: spec 54 ("Phone and tablet": an indented list with the link icon and state on each row, groups collapsed) and the approved render's order: Thread, Gateway and equipment, Thread with its path unknown, Zigbee, Bluetooth, Cloud.
+// Source: spec 54 ("Phone and tablet": an indented list with the link icon and state on each row, groups collapsed) and the approved render's order: Thread, Gateway and equipment, Thread with its path unknown, Zigbee, Bluetooth, Cloud; the groups the
+// render did not have take the drawing's order (ticket 4's clients whose access point or port is not known, by cable then on Wi-Fi, come after Bluetooth and before the local network, as their branches do under Home Assistant).
 // A device keeps its hub: a border router's devices are nested under it, so the outline says what the drawing says. The view it takes is one with nothing folded (every hub opened, which the element asks `connectionView` for); a count node is passed through.
 // Must not: import Lit or the DOM, read the clock, filter or fold the tree (`connectionView` does), choose which group is open (the element's state), or hold a string a person reads (the catalog says it).
+import type {MessageKey} from '../../../core/i18n/en.ts';
 import type {Translate} from '../../../core/i18n/messages.ts';
 import type {IconName} from '../../../ui/icons.ts';
 import {LINK_ICONS} from './icons.ts';
@@ -19,7 +21,16 @@ import {linkWord, nodeWords, roleWord, type NodeWords} from './words.ts';
 
 /** The groups, in the order the outline lists them (the approved render's). */
 export type GroupKey =
-  'thread' | 'equipment' | 'threadUnknown' | 'zigbee' | 'zwave' | 'bluetooth' | 'network' | 'cloud';
+  | 'thread'
+  | 'equipment'
+  | 'threadUnknown'
+  | 'zigbee'
+  | 'zwave'
+  | 'bluetooth'
+  | 'ethernet'
+  | 'wifi'
+  | 'network'
+  | 'cloud';
 
 const ORDER: readonly GroupKey[] = [
   'thread',
@@ -28,6 +39,8 @@ const ORDER: readonly GroupKey[] = [
   'zigbee',
   'zwave',
   'bluetooth',
+  'ethernet',
+  'wifi',
   'network',
   'cloud',
 ];
@@ -40,8 +53,17 @@ const GROUP_LINK: Record<GroupKey, Link> = {
   zigbee: 'zigbee',
   zwave: 'zwave',
   bluetooth: 'bluetooth',
+  ethernet: 'ethernet',
+  wifi: 'wifi',
   network: 'network',
   cloud: 'cloud',
+};
+
+/** The groups whose devices' path is not known: their rows hang on a path-unknown line, and their title says so. */
+const UNKNOWN_TITLE: Partial<Record<GroupKey, MessageKey>> = {
+  threadUnknown: 'network.connections.outline.threadUnknown',
+  ethernet: 'network.connections.outline.ethernetUnknown',
+  wifi: 'network.connections.outline.wifiUnknown',
 };
 
 export interface OutlineRow {
@@ -66,6 +88,8 @@ export interface OutlineGroup {
   title: string;
   icon: IconName;
   link: Link;
+  /** The line its rows hang on: its link's, or `unknown` for a group whose path is not known. */
+  line: EdgeKind;
   /** The devices in it, at any depth. */
   count: number;
   rows: OutlineRow[];
@@ -76,7 +100,7 @@ export interface Outline {
   groups: OutlineGroup[];
 }
 
-/** The group a child of Home Assistant belongs to. */
+/** The group a child of Home Assistant belongs to: the equipment's, a group node's own branch (Thread's is the one with its path unknown), else its link's, a device of the local network that hangs right under Home Assistant in the local network's. */
 function groupOf(node: ConnectionNode): GroupKey {
   if (node.role === 'equipment') return 'equipment';
   if (node.role === 'group') {
@@ -87,12 +111,11 @@ function groupOf(node: ConnectionNode): GroupKey {
   return link === 'ethernet' || link === 'wifi' ? 'network' : link;
 }
 
-const titleOf = (key: GroupKey, t: Translate): string =>
-  key === 'equipment'
-    ? t('network.connections.outline.equipment')
-    : key === 'threadUnknown'
-      ? t('network.connections.outline.threadUnknown')
-      : linkWord(GROUP_LINK[key], t);
+const titleOf = (key: GroupKey, t: Translate): string => {
+  const unknown = UNKNOWN_TITLE[key];
+  if (unknown) return t(unknown);
+  return key === 'equipment' ? t('network.connections.outline.equipment') : linkWord(GROUP_LINK[key], t);
+};
 
 const isDevice = ({role}: ConnectionNode): boolean => role === 'device' || role === 'equipment';
 
@@ -145,6 +168,7 @@ export function outlineOf(
         title: titleOf(key, t),
         icon: key === 'equipment' ? 'router' : LINK_ICONS[link],
         link,
+        line: UNKNOWN_TITLE[key] ? 'unknown' : link,
         count: countOf(rows),
         rows,
       },

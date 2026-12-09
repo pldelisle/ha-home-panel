@@ -291,7 +291,7 @@ export class ConnectionMapElement extends LitElement {
           >${group.count}</span
         >${ico(open ? 'chevd' : 'chev', 16)}
       </button>
-      ${open ? this.rows(group.rows, group.key === 'threadUnknown' ? 'unk' : LINE_CLASS[group.link], strip, tree) : nothing}
+      ${open ? this.rows(group.rows, LINE_CLASS[group.line], strip, tree) : nothing}
     </li>`;
   }
 

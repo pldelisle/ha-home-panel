@@ -441,6 +441,8 @@ export const fr: Record<MessageKey, string> = {
   'network.connections.outline.list': 'Appareils par connexion',
   'network.connections.outline.equipment': 'Passerelle et équipement',
   'network.connections.outline.threadUnknown': 'Thread, chemin inconnu',
+  'network.connections.outline.wifiUnknown': 'Wi-Fi, chemin inconnu',
+  'network.connections.outline.ethernetUnknown': 'Filaire, chemin inconnu',
   'network.connections.outline.offline': 'Hors ligne',
   'network.connections.outline.seen': 'vu {when}',
   'network.connections.outline.inHa': 'Dans Home Assistant',
