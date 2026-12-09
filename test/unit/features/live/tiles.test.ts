@@ -4,7 +4,7 @@ import {describe, expect, test} from 'vitest';
 import {registriesOf} from '../../../../src/core/registry.ts';
 import {runChecks, type CheckDeps} from '../../../../src/features/live/checks.ts';
 import {readLive, type LiveInputs} from '../../../../src/features/live/inputs.ts';
-import {homeTiles, type HomeTile} from '../../../../src/features/live/tiles.ts';
+import {homeTiles, TILES, type HomeTile} from '../../../../src/features/live/tiles.ts';
 import type {SensorInputs} from '../../../../src/providers/door-motion.ts';
 import {tileCard} from '../../../../src/shell/home-stack.ts';
 import {FULL_CFG} from '../../../e2e/houses.ts';
@@ -83,6 +83,34 @@ describe('the tiles', () => {
     expect(tiles(readLive(bareHouse.states, registriesOf(bareHouse), bareStore.config, bareStore.names, NOW))).toEqual(
       [],
     );
+  });
+});
+
+describe('each rule', () => {
+  const run = (key: string, inputs: LiveInputs, eta: number | null = null, deps = en) =>
+    TILES.find(rule => rule.key === key)!.run(inputs, {eta}, deps);
+
+  test('car: its limit by the estimate while it charges, silent when it does not report or there is none', () => {
+    const at = NOW + 2 * 3_600_000;
+    expect(run('car', house, at)?.text).toBe(`Reaches 90% by ${en.fmt.time(at)}`);
+    expect(run('car', house, at, fr)?.text).toBe(`Atteindra 90 % vers ${fr.fmt.time(at)}`);
+    expect(run('car', {...idle, car: {...car, socReporting: false}})).toBeNull();
+    expect(run('car', {...idle, car: null})).toBeNull();
+  });
+
+  test('challenge: silent without an end, or outside its reduction', () => {
+    const challenge = (state: string, end?: string) =>
+      ({
+        ...idle,
+        hilo: {...idle.hilo, challenge: {state, nextEvent: {phases: {reduction_end: end}}} as never},
+      }) as LiveInputs;
+    expect(run('challenge', challenge('reduction'))).toBeNull();
+    expect(run('challenge', challenge('pre_heat', '2026-11-16 20:00:00'))).toBeNull();
+  });
+
+  test('doors and lights: silent where the house has none', () => {
+    expect(run('doors', {...idle, sensors: []})).toBeNull();
+    expect(run('lights', {...idle, lights: null})).toBeNull();
   });
 });
 

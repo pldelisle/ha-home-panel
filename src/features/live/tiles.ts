@@ -31,11 +31,11 @@ export interface HomeTile {
 }
 
 /** What a tile knows besides the house: the car's estimate (the live activity's). */
-interface TileContext {
+export interface TileContext {
   eta: number | null;
 }
 
-interface TileRule {
+export interface TileRule {
   key: Exclude<HomeTile['key'], 'status'>;
   run(inputs: LiveInputs, context: TileContext, deps: CheckDeps): HomeTile | null;
 }
@@ -124,7 +124,7 @@ const lightsTile: TileRule = {
 };
 
 /** The chain, in the order the tiles take their turns after the Status tile: the sentence's clauses' order. */
-const TILES: readonly TileRule[] = [challengeTile, carTile, doorsTile, lightsTile];
+export const TILES: readonly TileRule[] = [challengeTile, carTile, doorsTile, lightsTile];
 
 /**
  * Home's status tiles for this house with these Status check items: the Status tile (the sentence's lead), then a tile per subject the house has.
