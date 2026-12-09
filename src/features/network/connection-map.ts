@@ -197,18 +197,9 @@ export class ConnectionMapElement extends LitElement {
   protected override render() {
     const {tree, view, state} = this;
     const {t} = this.storeController.store;
-    // the registries are not here: the sheet is open and says so, never an empty drawing
-    if (!tree || !view || state.reading)
-      return html`<hp-sheet
-        .open=${true}
-        .icon=${'map'}
-        .color=${'var(--nav-sel-fg)'}
-        .heading=${t('network.connections.title')}
-        .closeLabel=${t('network.close')}
-        @sheet-close=${this.dismiss}
-      >
-        <div class="body"><p class="reading" role="status">${t('network.connections.loading')}</p></div>
-      </hp-sheet>`;
+    // one sheet for every state, so the one that said "Reading the devices…" is the one the picture fills: a second sheet would come in again and lose the opener the focus goes back to.
+    // Until the registries are here it says so and draws no picture (never Home Assistant alone)
+    const ready = tree && view && !state.reading;
     return html`<hp-sheet
       .open=${true}
       .icon=${'map'}
@@ -217,8 +208,14 @@ export class ConnectionMapElement extends LitElement {
       .closeLabel=${t('network.close')}
       @sheet-close=${this.dismiss}
     >
-      <div slot="sub">${summaryOf(tree.counts, t)}</div>
-      <div class="body">${this.phone ? this.outline(tree, view) : this.drawing(tree, view)} ${this.notes(state)}</div>
+      ${ready ? html`<div slot="sub">${summaryOf(tree.counts, t)}</div>` : nothing}
+      <div class="body">
+        ${
+          ready
+            ? html`${this.phone ? this.outline(tree, view) : this.drawing(tree, view)} ${this.notes(state)}`
+            : html`<p class="reading" role="status">${t('network.connections.loading')}</p>`
+        }
+      </div>
     </hp-sheet>`;
   }
 

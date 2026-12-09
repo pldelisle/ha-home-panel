@@ -399,6 +399,34 @@ const askFor = async (house: House) => {
   await expect.poll(() => transform(house)).not.toBe('translate(0 0) scale(1)');
 };
 
+test.describe('while the devices are being read', () => {
+  type Panel = {hass: {devices?: object}};
+  test('says so and draws no picture, and the picture fills the same sheet when the registries arrive', async ({
+    house,
+  }) => {
+    await open(house);
+    // the panel is handed a hass whose device registry has not arrived (as before Home Assistant has sent it): the open sheet says it is reading and draws nothing
+    await house.root().evaluate(panel => {
+      const el = panel as unknown as Panel & {held?: object};
+      el.held = el.hass;
+      el.hass = {...el.hass, devices: undefined};
+    });
+    await expect(sheet(house).getByRole('status')).toHaveText('Reading the devices…');
+    await expect(sheet(house).locator('hp-connection-drawing')).toHaveCount(0);
+    await expect(host(house).locator('> [slot="sub"]')).toHaveCount(0);
+    await host(house).evaluate(el => void ((el as unknown as {mark?: boolean}).mark = true));
+    await house.root().evaluate(panel => {
+      const el = panel as unknown as Panel & {held: object};
+      el.hass = {...el.held};
+    });
+    await expect(sheet(house).locator('hp-connection-drawing g.node').first()).toBeVisible();
+    await expect(host(house).locator('> [slot="sub"]')).toHaveText('32 devices · 2 offline');
+    await expect(sheet(house).getByRole('status')).toHaveCount(0);
+    // one sheet throughout: a second one would come in again and lose the opener the focus goes back to
+    expect(await host(house).evaluate(el => (el as unknown as {mark?: boolean}).mark)).toBe(true);
+  });
+});
+
 test.describe('in French', () => {
   test.use({houseOpts: {house: 'connections', time: AFTERNOON, frozen: true, lang: 'fr'}});
 
