@@ -589,3 +589,28 @@ test.describe('under Material, on a tablet', () => {
     await expect(controlsOf(house).getByRole('radio', {name: 'Automagic'})).toBeVisible();
   });
 });
+
+// a purifier's card as the small square tile (#1112): the room and its level, no controls on the tile; a tap still opens its sheet, which has them
+test.describe('a purifier at the small size', () => {
+  const items = [
+    {key: ROOM, size: 's'},
+    {key: 'air:outside', size: 'w'},
+  ];
+  test.use({
+    houseOpts: {
+      cfg: FULL_CFG,
+      sysdata: {home_panel: {layouts: {air: {phone: {items, hidden: []}, tablet: {items, hidden: []}}}}},
+    },
+  });
+
+  test('the tile is the room and its level, with no controls, and its sheet has them', async ({house}) => {
+    await openTab(house);
+    await expect(itemOf(house, ROOM)).toHaveAttribute('data-size', 's');
+    await expect(tileHost(house, ROOM).locator('.name')).toHaveText('Office');
+    await expect(tileHost(house, ROOM).locator('.state')).toHaveText('Moderate');
+    await expect(tileControls(house)).toHaveCount(0);
+    await tap(house, ROOM).click();
+    await expect(history(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await expect(controlsOf(house).getByRole('radio', {name: 'Automagic'})).toHaveAttribute('aria-checked', 'true');
+  });
+});

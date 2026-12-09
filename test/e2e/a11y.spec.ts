@@ -164,10 +164,11 @@ const librarySheet = async (house: House) => {
   await scanDialog(house, 'shell.library', 'hp-library-sheet .sheet');
 };
 
-/** House settings (spec 42), from the gear: its People section, with the source banner, the form and Save and Cancel */
+/** House settings (spec 42, ADR 0079), from the gear: its People page (a phone shows the list of sections first, which is the tablet's left column) */
 const houseSettingsSheet = async (house: House) => {
   await house.root().locator('#gear').click();
   await house.root().locator('#setpop [data-house-settings]').click();
+  await house.root().locator('hp-house-settings .sec[data-section="people"]').click();
   await expect(house.root().locator('hp-house-settings hp-people-field')).toBeVisible();
   await scanDialog(house, 'shell.houseSettings', 'hp-house-settings .sheet');
 };

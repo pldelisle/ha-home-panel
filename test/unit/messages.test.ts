@@ -153,8 +153,6 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'car.ford.dated',
   'car.sessions.sessions',
   'car.sessions.date',
-  'car.departure.line',
-  'car.departure.minute',
   // the same word in both languages: the areas Internet and DNS
   'live.upkeep.updateLine',
   'live.check.health.internet',
@@ -193,6 +191,10 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'ask.summary.total',
   'ask.understood.total',
   'ui.tile.kind.thermostat',
+  // product names: the three Apple players' kind words (ADR 0078)
+  'ui.tile.kind.homePodMini',
+  'ui.tile.kind.homePod',
+  'ui.tile.kind.appleTv',
   'devices.calendar.agenda',
   'devices.lock.code',
   'devices.cover.position',

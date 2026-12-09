@@ -955,6 +955,27 @@ test.describe('the phone, with the players as small tiles', () => {
     await expect(speaker).not.toHaveAttribute('active', '');
   });
 
+  // ADR 0078: the device registry says what a player is, and a HomePod mini, a HomePod or an Apple TV wears its own drawing, badge and kind word
+  test('a speaker the registry calls a HomePod mini, a HomePod or an Apple TV is drawn as one, and any other stays a speaker', async ({
+    house,
+  }) => {
+    const speaker = speakerTile(house).locator('hp-device-tile');
+    await expect(speaker).toHaveAttribute('object', 'speaker');
+    for (const [model, object, word] of [
+      ['HomePod mini', 'homePodMini', 'HomePod mini'],
+      ['HomePod (gen 2)', 'homePod', 'HomePod'],
+      ['Apple TV 4K (gen 3)', 'appleTv', 'Apple TV'],
+    ] as const) {
+      await house.registerDevice('pod', {manufacturer: 'Apple Inc.', model, area_id: 'living_room'});
+      await house.register(SPEAKER, {platform: 'apple_tv', area_id: 'living_room', device_id: 'pod'});
+      await expect(speaker).toHaveAttribute('object', object);
+      await expect(speaker.locator('.kind')).toHaveText(`${word} · Test tone · Nobody`);
+      await expect(speaker.locator('svg.obj')).toHaveCount(1);
+    }
+    await house.registerDevice('pod', {manufacturer: 'Sonos', model: 'One', area_id: 'living_room'});
+    await expect(speaker).toHaveAttribute('object', 'speaker');
+  });
+
   test("the arrow keys set a speaker's volume: each step shows at once, one volume_set goes when the keys stop, and nothing opens", async ({
     house,
   }) => {

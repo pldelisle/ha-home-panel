@@ -197,9 +197,9 @@
 .app.tabsv.dk .rail .rtabs .rtab:active:not([aria-selected='true']) {
   background: var(--g-inset);
 }
-/* ---- On the side (ADR 0048): `.dks` icons only, `.dkn` icons and names, on `.app` beside `.dk`; the same nav and tablist, drawn as a column. ----
-   A vertical glass pill at the left edge, centred on the screen's height and clear of the safe area; its buttons are the dock's round ones, and the named column makes each an
-   icon and the section's name in a row as high as a button. The page keeps clear of it on the left (`--dock-clear-l`), not at the bottom, and the scroll edge is not drawn. A screen
+/* ---- On the side (ADR 0048, ADR 0077): `.dks` icons only, `.dkn` icons and names, on `.app` beside `.dk`; the same nav and tablist, drawn as the tablet's sidebar. ----
+   A full-height bar of darker glass at the left edge, 12 px from the screen's edges and clear of the safe area, as Apple Home's sidebar on a Mac: the button that shows or hides the names at the top,
+   then a small Sections heading over the dock's buttons and a Rooms heading over a row for each room (`.sbrooms`). Without the names the headings are hairlines and every row is its icon alone. The page keeps clear of it on the left (`--dock-clear-l`), not at the bottom, and the scroll edge is not drawn. A screen
    too short for every section scrolls the column, Home first. Only a tablet under Liquid Glass has it: the phone and Material draw the bottom bar or the rail whatever is stored. */
 /* the tokens of the side layouts (the defaults are tokens.css's): `--dock-end` is where the column ends, `--dock-clear-l` what every pane leaves on its left, `--dock-clear` is then only the page's own air under it,
    and `--dock-rise` is how far a toast and the edit bar rise from the bottom edge: clear of it, there being no dock under them */
@@ -231,8 +231,8 @@
 }
 .app.tabsv.dks .rail,
 .app.tabsv.dkn .rail {
-  top: calc(var(--dock-bottom) + env(safe-area-inset-top, 0px));
-  bottom: calc(var(--dock-bottom) + env(safe-area-inset-bottom, 0px));
+  top: max(var(--dock-side-edge), env(safe-area-inset-top, 0px));
+  bottom: max(var(--dock-side-edge), env(safe-area-inset-bottom, 0px));
   left: max(calc(var(--panel-left) + var(--dock-side-edge)), env(safe-area-inset-left, 0px));
   right: auto;
   flex-direction: column;
@@ -240,49 +240,177 @@
   justify-content: flex-start;
   width: var(--dock-side-w);
   max-width: none;
-  height: fit-content;
-  max-height: calc(100% - 2 * var(--dock-bottom) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-  margin: auto 0;
-  border-radius: var(--dock-side-w);
+  /* the frame's grid would size a positioned item to its content (tabs.css aligns the rail to the start); the sidebar takes the screen's height */
+  align-self: stretch;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0 0 var(--dock-pad);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+  border-radius: calc(var(--dock-side-w) / 2);
+}
+.app.tabsv.dks .rail::-webkit-scrollbar,
+.app.tabsv.dkn .rail::-webkit-scrollbar {
+  display: none;
 }
 .app.tabsv.dkn .rail {
   width: max-content;
   min-width: var(--dock-side-w-labels-min);
   max-width: var(--dock-side-w-labels-max);
-  border-radius: calc(var(--dock-btn) / 2 + var(--dock-pad));
+  border-radius: var(--shape-dialog);
+}
+/* the darker glass of the sidebar: the dock's own surface under a tint (--sb-tint, deeper in the dark theme), so the bar reads as one piece of the window and not a card */
+.app.tabsv.dks .rail,
+.app.tabsv.dkn .rail {
+  background: linear-gradient(var(--sb-tint), var(--sb-tint)), var(--card);
+}
+.app.gl.tabsv.dks .rail,
+.app.gl.tabsv.dkn .rail {
+  background: linear-gradient(var(--sb-tint), var(--sb-tint)), var(--hp-frost-card, var(--glass-fill));
+}
+.app[data-theme='dark'].tabsv.dks,
+.app[data-theme='dark'].tabsv.dkn {
+  --sb-tint: rgba(0, 0, 0, 0.34);
+}
+/* the top row: the button that shows or hides the names, at the end of the row with the names and centred without them */
+.app.tabsv .rail .sbtop {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  padding: var(--dock-pad) var(--dock-pad) 0;
+}
+.app.tabsv.dks .rail .sbtop {
+  justify-content: center;
+}
+.app.tabsv .rail .sbnames {
+  display: grid;
+  place-items: center;
+  width: var(--sb-row);
+  height: var(--sb-row);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fg2);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.app.tabsv .rail .sbnames:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+@media (hover: hover) {
+  .app.tabsv .rail .sbnames:hover {
+    background: var(--g-inset);
+    color: var(--fg);
+  }
+}
+/* a small heading (Sections, Rooms) as Apple Home's Categories and Rooms; a hairline between the groups without the names */
+.app.tabsv .rail .sbhead {
+  flex: none;
+  margin: calc(10px * var(--dock-scale)) 0 calc(2px * var(--dock-scale));
+  padding: 0 calc(var(--dock-pad) + 12px);
+  font: 600 calc(13px * var(--tx, 1)) / 1.3 var(--f-body);
+  color: var(--fg2);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.app.tabsv .rail .sbline {
+  height: 1px;
+  margin: calc(8px * var(--dock-scale)) calc(var(--dock-pad) + 8px);
+  padding: 0;
+  background: color-mix(in srgb, var(--fg2) 30%, transparent);
+}
+/* the tablist and the rooms do not scroll on their own: the whole bar does */
+.app.tabsv.dk.dks .rail .rtabs,
+.app.tabsv.dk.dkn .rail .rtabs,
+.app.tabsv .rail .sbrooms {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: calc(2px * var(--dock-scale));
+  overflow: visible;
+  padding: 0 var(--dock-pad);
+}
+.app.tabsv.dk.dkn .rail .rtabs,
+.app.tabsv.dk.dkn .rail .sbrooms {
+  align-items: stretch;
+}
+/* every row of the sidebar, a section's or a room's: 44 px, the icon then the name; a round button the row's height without the names */
+.app.tabsv.dk.dks .rail .rtab,
+.app.tabsv.dk.dkn .rail .rtab {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: var(--sb-row);
+  min-width: var(--sb-row);
+  height: var(--sb-row);
+  margin: 0 auto;
+  padding: 0;
+  gap: 0;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fg2);
+  box-shadow: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.app.tabsv.dk.dks .rail .rtab svg,
+.app.tabsv.dk.dkn .rail .rtab svg {
+  flex: none;
+  width: var(--dock-icon);
+  height: var(--dock-icon);
+}
+.app.tabsv.dk.dks .rail .sbroom span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.app.tabsv.dk .rail .sbrooms .sbroom[aria-current='page'] {
+  background: var(--nav-sel-bg);
+  color: var(--nav-sel-fg);
+  box-shadow: var(--dock-glow);
+}
+.app.tabsv .rail .sbroom:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+@media (hover: hover) {
+  .app.tabsv.dk .rail .sbrooms .sbroom:not([aria-current='page']):hover {
+    background: var(--g-inset);
+    color: var(--fg);
+  }
 }
 .app.tabsv.dks .wrap::after,
 .app.tabsv.dkn .wrap::after {
   content: none;
 }
-.app.tabsv.dks .rail .rtabs,
-.app.tabsv.dkn .rail .rtabs {
-  flex-direction: column;
-  align-items: center;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior-x: auto;
-  overscroll-behavior-y: contain;
-  scroll-padding-inline: 0;
-  scroll-padding-block: var(--dock-pad);
-}
-.app.tabsv.dkn .rail .rtabs {
-  align-items: stretch;
-}
 /* a row of the named column: the icon where the icon column has it, then the name, which ends in an ellipsis when it is too long (the tooltip says it whole) */
-.app.tabsv.dkn .rail .rtabs .rtab {
+.app.tabsv.dk.dkn .rail .rtab {
   flex-direction: row;
   align-items: center;
   width: auto;
-  min-width: var(--dock-btn);
+  min-width: var(--sb-row);
+  margin: 0;
   justify-content: flex-start;
   gap: var(--dock-label-gap);
-  padding: 0 calc(var(--dock-btn) / 2) 0 calc((var(--dock-btn) - var(--dock-icon)) / 2);
-  border-radius: var(--shape-pill);
+  padding: 0 calc(var(--sb-row) / 2) 0 calc((var(--sb-row) - var(--dock-icon)) / 2);
+  border-radius: calc(var(--sb-row) / 2);
   font: 600 calc(15px * var(--tx)) var(--f-body);
   text-align: start;
 }
-.app.tabsv.dkn .rail .rtabs .rtab span {
+.app.tabsv.dk.dkn .rail .rtab span {
   position: static;
   flex: 1 1 auto;
   width: auto;
@@ -294,25 +422,32 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.app.tabsv.dkn .rail .rtabs .rtab[aria-selected='true'] {
+.app.tabsv.dk.dkn .rail .rtab[aria-selected='true'],
+.app.tabsv.dk.dkn .rail .sbroom[aria-current='page'] {
   font-weight: 700;
 }
+/* in edit mode the icons-only column's buttons take the dock's 50 px, so the remove badge at a button's corner stays off its icon's drawing */
+.app.tabsv.dk.dks .rail .rtabs .rtab[data-unit] {
+  width: var(--dock-btn);
+  min-width: var(--dock-btn);
+  height: var(--dock-btn);
+}
 /* in edit mode the row keeps clear of its badge: the badge's 28 px, its 10 px from the row's end and a gap, so the longest name ends before it */
-.app.tabsv.dkn .rail .rtabs .rtab[data-unit] {
+.app.tabsv.dk.dkn .rail .rtabs .rtab[data-unit] {
   padding-right: calc(10px + 28px + 6px);
 }
 /* in edit mode the remove badge sits at the row's far end, where the icon is not (home-pane.css puts it at the top left of a round button) */
-.app.tabsv.dkn .rail .rtabs .rtab .dockrm {
+.app.tabsv.dk.dkn .rail .rtabs .rtab .dockrm {
   top: 50%;
   right: 10px;
   left: auto;
   margin-top: -14px;
 }
 /* a custom page's row also has its menu badge, 6 px before the remove badge; the row keeps clear of both */
-.app.tabsv.dkn .rail .rtabs .rtab[data-unit]:has(.dockmenu) {
+.app.tabsv.dk.dkn .rail .rtabs .rtab[data-unit]:has(.dockmenu) {
   padding-right: calc(10px + 28px + 6px + 28px + 6px);
 }
-.app.tabsv.dkn .rail .rtabs .rtab .dockmenu {
+.app.tabsv.dk.dkn .rail .rtabs .rtab .dockmenu {
   top: 50%;
   right: calc(10px + 28px + 6px);
   margin-top: -14px;

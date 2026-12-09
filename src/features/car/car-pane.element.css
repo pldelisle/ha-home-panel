@@ -1,6 +1,6 @@
 /*
  * <hp-car-pane>'s own rules (spec 44): it draws only sheets, which are the kit's `<hp-sheet>` over the page, so it has no box of its own. In the detail sheet the blocks (the trend's card, the summary, the actions, the charger's controls,
- * the tires and the value rows, the map, Ford's messages) are one column with fourteen pixels between them, as the old detail's were on a phone; the departure row sits on a card of its own, a list row with a hairline round it (HIG, Lists and tables).
+ * the tires and the value rows, the map, Ford's messages) are one column with fourteen pixels between them, as the old detail's were on a phone.
  */
 :host {
   display: contents;
@@ -12,16 +12,6 @@
 }
 .blocks > * {
   min-width: 0;
-}
-.rows {
-  padding: 14px;
-}
-/* the row opens an editor: a control's surface, not a well (docs/design.md, "Three surfaces") */
-.rows .list {
-  border-radius: var(--shape-well);
-  background: var(--ctl-bg);
-  box-shadow: var(--ctl-edge);
-  overflow: hidden;
 }
 .hline {
   margin: 0 4px;

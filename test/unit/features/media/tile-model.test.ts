@@ -28,6 +28,7 @@ const speakerInputs = (over: Partial<SpeakerInputs> = {}): SpeakerInputs => ({
   id: 'media_player.hp',
   name: 'HomePod mini',
   areaId: 'living_room',
+  device: 'speaker',
   state: 'playing',
   available: true,
   title: 'Test tone',
@@ -141,6 +142,21 @@ describe('a speaker', () => {
       kind: 'Haut-parleur · Test tone · Nobody',
       state: 'En lecture',
     });
+  });
+});
+
+describe('an Apple player', () => {
+  test.each([
+    ['homePodMini', 'HomePod mini'],
+    ['homePod', 'HomePod'],
+    ['appleTv', 'Apple TV'],
+  ] as const)('a %s is drawn as itself, and its kind word is its model', (device, word) => {
+    for (const language of ['en', 'fr'] as const) {
+      expect(modelsOf({tv: null, speakers: [speakerInputs({device})]}, language)[0]).toMatchObject({
+        object: device,
+        kind: `${word} · Test tone · Nobody`,
+      });
+    }
   });
 });
 

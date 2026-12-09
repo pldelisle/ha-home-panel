@@ -218,9 +218,9 @@ describe('the badge and the object', () => {
 });
 
 describe('the object set', () => {
-  test('is the twenty-three kinds of spec 30 and its heating tiles, each named in both languages', () => {
-    expect(OBJECT_KEYS).toHaveLength(23);
-    expect(new Set(OBJECT_KEYS).size).toBe(23);
+  test('is the twenty-three kinds of spec 30, its heating tiles and the three Apple players, each named in both languages', () => {
+    expect(OBJECT_KEYS).toHaveLength(26);
+    expect(new Set(OBJECT_KEYS).size).toBe(26);
     for (const key of OBJECT_KEYS) {
       expect(en, key).toHaveProperty([kindMessage(key)]);
       expect(fr[kindMessage(key)], key).toBeTruthy();
@@ -264,6 +264,17 @@ describe('a target: a level the device is set to, not one it is at (a thermostat
     expect(tileView({...setpoint, slideStep: 0}, t).slideStep).toBeUndefined();
     expect(tileView({...setpoint, slideStep: undefined}, t).slideStep).toBeUndefined();
     expect(tileView(base, t)).toMatchObject({target: false, glow: false, slideStep: undefined});
+  });
+
+  test('while a hand sets it, the large state is the setpoint’s words; a level that is no target shows its percent', () => {
+    expect(tileView({...setpoint, state: '20.8°', slideText: '18°', preview: true}, t).state).toBe('18°');
+    expect(tileView({...setpoint, state: '20.8°', slideText: '18°'}, t).state).toBe('20.8°');
+    const light: TileModel = {name: 'Kitchen', state: '59%', tone: 'light', active: true, level: 0.83, slide: true};
+    expect(tileView({...light, preview: true}, t).state).toBe('83%');
+    expect(tileView(light, t).state).toBe('59%');
+    // a tile nobody may slide, or one that cannot be reached, shows what it is
+    expect(tileView({...light, slide: false, preview: true}, t).state).toBe('59%');
+    expect(tileView({...light, unavailable: true, preview: true}, t).state).toBe('Unavailable');
   });
 
   test('off has no wash: the tile is neither lit nor washed', () => {

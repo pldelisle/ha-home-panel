@@ -1,7 +1,8 @@
 // <hp-field>: the kit's labelled field: one setting drawn as a text box, a number box with its unit, a switch row, a choice, a time, a web address, a colour, an entity or a list of entities.
 // Pattern: controlled component over a humble object (Meszaros, xUnit Test Patterns): the `kind` says which control, `value` down, one `change` up (`detail.value`, the control's new value; a number box says
-// `null` when emptied). Every control has a visible label and is described by its help line and its problem line (`aria-describedby`; `aria-invalid` while there are problems); the choice is the kit's `<hp-seg>`
-// up to four options and a native `<select>` beyond, the time is the native time field, the colour is the native picker beside a hex text box, an entity is `<hp-entity-picker>`, a list of entities the kit's
+// `null` when emptied). Every control has a visible label and is described by its help line and its problem line (`aria-describedby`; `aria-invalid` while there are problems). It is drawn as a settings row
+// (HIG, Lists and tables: the label and its line at the start, the control at the end), and says what is in force while it holds nothing (`inForce`: a switch drawn on, the menu on its option, a box's placeholder).
+// The choice is a native `<select>` (one option alone is a switch), the yes or no the kit's `<hp-switch>`, the time is the native time field, the colour is the native picker beside a hex text box, an entity is `<hp-entity-picker>`, a list of entities the kit's
 // `<hp-reorder-list>` with the picker opening under its Add. Text, number, time, web address and the hex box say each keystroke (the owner's draft, and its problems, follow the typing); the others say once.
 // Must not: keep the value (its owner does and sets it back), check it (the problems come from its owner), or know which setting it is.
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues, type TemplateResult} from 'lit';
@@ -15,10 +16,8 @@ import {common} from './styles/index.ts';
 import {forShadow} from './styles/host.ts';
 import './entity-picker.ts'; // defines <hp-entity-picker>
 import './reorder-list.ts'; // defines <hp-reorder-list>
-import './seg.ts'; // defines <hp-seg>
-import './switch-row.ts'; // defines <hp-switch-row>
+import './switch.ts'; // defines <hp-switch>
 import type {PickerChangeDetail} from './entity-picker.ts';
-import type {SegChangeDetail} from './seg.ts';
 import type {SwitchChangeDetail} from './switch.ts';
 
 /** The kinds of control a field draws. */
@@ -28,9 +27,6 @@ export type FieldKind = 'text' | 'url' | 'number' | 'yesno' | 'choice' | 'time' 
 export interface FieldChangeDetail {
   value: unknown;
 }
-
-/** A choice of up to this many options is the segmented control; more are a native select. */
-export const SEG_MAX = 4;
 
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 /** What a native colour picker takes: `#rrggbb`; a short hex is widened, anything else is black. */
@@ -48,6 +44,7 @@ export class HpField extends LitElement {
     help: {},
     problems: {attribute: false},
     value: {attribute: false},
+    inForce: {attribute: false},
     unit: {},
     min: {type: Number},
     max: {type: Number},
@@ -66,6 +63,8 @@ export class HpField extends LitElement {
   declare problems: readonly string[];
   /** The value, by kind: a string, a number or `null`, a boolean, or a list of entity ids. */
   declare value: unknown;
+  /** What applies while `value` says nothing (a default, a sensor found by itself): a switch and a choice draw it, a box shows it as its placeholder. It is never said back. */
+  declare inForce: unknown;
   /** The unit a number is in, drawn after the box. */
   declare unit: string | undefined;
   declare min: number | undefined;
@@ -91,6 +90,7 @@ export class HpField extends LitElement {
     this.help = '';
     this.problems = [];
     this.value = '';
+    this.inForce = undefined;
     this.unit = undefined;
     this.min = undefined;
     this.max = undefined;
@@ -129,14 +129,16 @@ export class HpField extends LitElement {
           .label=${this.label}
           .help=${this.help}
           .problems=${this.problems}
+          .placeholder=${this.nameInForce}
           ?disabled=${this.disabled}
           @change=${this.onPicked}
         ></hp-entity-picker>`;
       case 'entities':
         return this.renderEntities(invalid, described);
       case 'choice':
-        return this.options.length <= SEG_MAX
-          ? this.renderSeg(invalid, described)
+        // one option is on or off: a switch, off taking the option away
+        return this.options.length === 1
+          ? this.renderSwitch(invalid)
           : this.frame(this.renderSelect(invalid, described), invalid);
       case 'color':
         return this.frame(this.renderColour(invalid, described), invalid);
@@ -150,13 +152,27 @@ export class HpField extends LitElement {
     return typeof this.value === 'string' ? this.value : '';
   }
 
-  // the label, the control, the help line and the problem line
+  // what applies while the field holds nothing, as a box shows it in its placeholder
+  private get placeholder(): string | undefined {
+    const applies = this.inForce;
+    return typeof applies === 'string' || typeof applies === 'number' ? String(applies) : undefined;
+  }
+
+  // the entity in force by the name the picker lists it under
+  private get nameInForce(): string {
+    const id = this.inForce;
+    return typeof id === 'string' ? (this.entities.find(o => o.id === id)?.name ?? id) : '';
+  }
+
+  // the row: the label and its help line at the start, the control at the end (under them where the row is narrow), and the problem line across
   private frame(control: TemplateResult, invalid: boolean) {
     return html`<div class="field" ?data-invalid=${invalid}>
-      <label id="label" class="label" for="ctl">${this.label}</label>
-      ${control}${this.help ? html`<p id="help" class="help">${this.help}</p>` : nothing}${
-        invalid ? html`<p id="problem" class="problem">${this.problems.map(p => html`<span>${p}</span>`)}</p>` : nothing
-      }
+      <div class="tx">
+        <label id="label" class="label" for="ctl">${this.label}</label>
+        ${this.help ? html`<p id="help" class="help">${this.help}</p>` : nothing}
+      </div>
+      <div class="end">${control}</div>
+      ${invalid ? html`<p id="problem" class="problem">${this.problems.map(p => html`<span>${p}</span>`)}</p>` : nothing}
     </div>`;
   }
 
@@ -165,6 +181,9 @@ export class HpField extends LitElement {
     const number = this.kind === 'number';
     const type: 'text' | 'url' | 'number' | 'time' =
       this.kind === 'number' ? 'number' : this.kind === 'url' || this.kind === 'time' ? this.kind : 'text';
+    // a time field has no placeholder: left empty, it shows the time in force, dimmed, and says a time only once one is typed
+    const shown = number ? this.raw : this.text;
+    const dimmed = this.kind === 'time' && shown === '' && typeof this.inForce === 'string';
     const input = html`<input
       id="ctl"
       class="ctl"
@@ -174,8 +193,10 @@ export class HpField extends LitElement {
       spellcheck="false"
       min=${ifDefined(number ? this.min : undefined)}
       max=${ifDefined(number ? this.max : undefined)}
+      placeholder=${ifDefined(this.placeholder)}
+      ?data-in-force=${dimmed}
       .step=${number ? String(this.step ?? 'any') : ''}
-      .value=${live(number ? this.raw : this.text)}
+      .value=${live(dimmed ? (this.inForce as string) : shown)}
       aria-describedby=${described || nothing}
       aria-invalid=${invalid ? 'true' : 'false'}
       ?disabled=${this.disabled}
@@ -186,7 +207,9 @@ export class HpField extends LitElement {
       : input;
   }
 
+  // a native pop-up menu, on the option in force while the field holds none; an option with no default has an empty first line
   private renderSelect(invalid: boolean, described: string) {
+    const chosen = this.text || (typeof this.inForce === 'string' ? this.inForce : '');
     return html`<select
       id="ctl"
       class="ctl"
@@ -195,7 +218,8 @@ export class HpField extends LitElement {
       ?disabled=${this.disabled}
       @change=${this.onInput}
     >
-      ${this.options.map(o => html`<option value=${o.value} ?selected=${o.value === this.value}>${o.label}</option>`)}
+      ${chosen === '' ? html`<option value="" selected></option>` : nothing}
+      ${this.options.map(o => html`<option value=${o.value} ?selected=${o.value === chosen}>${o.label}</option>`)}
     </select>`;
   }
 
@@ -228,38 +252,26 @@ export class HpField extends LitElement {
     </div>`;
   }
 
-  // up to four options: the kit's segmented control, in a group the help and problem lines describe
-  private renderSeg(invalid: boolean, described: string) {
-    return html`<div class="field" ?data-invalid=${invalid}>
-      <span id="label" class="label">${this.label}</span>
-      <div role="group" aria-labelledby="label" aria-describedby=${described || nothing}>
-        <hp-seg
-          .options=${this.options}
-          .value=${this.text}
-          .label=${this.label}
-          ?disabled=${this.disabled}
-          local
-          @change=${this.onSeg}
-        ></hp-seg>
-      </div>
-      ${this.help ? html`<p id="help" class="help">${this.help}</p>` : nothing}${
-        invalid ? html`<p id="problem" class="problem">${this.problems.map(p => html`<span>${p}</span>`)}</p>` : nothing
-      }
-    </div>`;
-  }
-
-  // the kit's switch row: the label is its heading and the help its line; the problem is said with the switch's name, since a switch has no description to point at across the row's root
+  // the switch at the row's end: on when the field says so, or says nothing and it is on in force. A choice of one option is on when it holds it.
+  // The problem is said with the switch's name, since a switch has no description to point at across its root.
   private renderSwitch(invalid: boolean) {
+    const only = this.kind === 'choice' ? this.options[0]?.value : undefined;
+    const on =
+      only !== undefined ? this.value === only : typeof this.value === 'boolean' ? this.value : this.inForce === true;
     return html`<div class="field" ?data-invalid=${invalid}>
-      <hp-switch-row
-        .heading=${this.label}
-        .line=${this.help}
-        .label=${invalid ? `${this.label}. ${this.problems.join(' ')}` : this.label}
-        .checked=${this.value === true}
-        ?disabled=${this.disabled}
-        local
-        @change=${this.onSwitch}
-      ></hp-switch-row>
+      <div class="tx">
+        <span id="label" class="label">${this.label}</span>
+        ${this.help ? html`<p id="help" class="help">${this.help}</p>` : nothing}
+      </div>
+      <div class="end fit">
+        <hp-switch
+          .checked=${on}
+          .disabled=${this.disabled}
+          .label=${invalid ? `${this.label}. ${this.problems.join(' ')}` : this.label}
+          local
+          @change=${this.onSwitch}
+        ></hp-switch>
+      </div>
       ${invalid ? html`<p id="problem" class="problem">${this.problems.map(p => html`<span>${p}</span>`)}</p>` : nothing}
     </div>`;
   }
@@ -268,7 +280,7 @@ export class HpField extends LitElement {
   private renderEntities(invalid: boolean, described: string) {
     const ids = (Array.isArray(this.value) ? this.value : []) as string[];
     const items = ids.map(id => ({key: id, label: this.entities.find(o => o.id === id)?.name ?? id}));
-    return html`<div class="field" ?data-invalid=${invalid}>
+    return html`<div class="field block" ?data-invalid=${invalid}>
       <span id="label" class="label">${this.label}</span>
       <div role="group" aria-labelledby="label" aria-describedby=${described || nothing}>
         <hp-reorder-list
@@ -309,14 +321,10 @@ export class HpField extends LitElement {
     } else this.say(el.value);
   };
 
-  private readonly onSeg = (e: CustomEvent<SegChangeDetail>): void => {
-    e.stopPropagation();
-    this.say(e.detail.value);
-  };
-
   private readonly onSwitch = (e: CustomEvent<SwitchChangeDetail>): void => {
     e.stopPropagation();
-    this.say(e.detail.checked);
+    const only = this.kind === 'choice' ? this.options[0]?.value : undefined;
+    this.say(only === undefined ? e.detail.checked : e.detail.checked ? only : '');
   };
 
   private readonly onPicked = (e: CustomEvent<PickerChangeDetail>): void => {

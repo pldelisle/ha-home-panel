@@ -30,19 +30,6 @@
       "key": "home.upcoming.peak"
     },
     {
-      "key": "home.upcoming.car"
-    },
-    {
-      "key": "home.upcoming.departure",
-      "values": {
-        "schedule": "Weekdays at 7:30 am"
-      },
-      "fr": {
-        "schedule": "En semaine à 7 h 30"
-      },
-      "translated": "Départ : En semaine à 7 h 30"
-    },
-    {
       "key": "home.upcoming.on"
     },
     {

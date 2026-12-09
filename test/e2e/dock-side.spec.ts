@@ -83,7 +83,7 @@ const drag = async (house: House, from: string, to: string) => {
 test.describe('the dock on the side, icons only', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true, dock: 'side'}});
 
-  test('is a vertical glass pill at the left edge, centred on the height, of the dock’s own round buttons', async ({
+  test('is a full-height glass bar at the left edge, of round buttons, with the rooms under the sections and no More (ADR 0077)', async ({
     house,
   }) => {
     tabletOnly();
@@ -91,9 +91,15 @@ test.describe('the dock on the side, icons only', () => {
     await expect(rail(house)).toHaveJSProperty('localName', 'nav');
     const p = await box(house, '#rail');
     const height = house.page.viewportSize()!.height;
-    expect(p.left).toBe(20);
+    expect(p.left).toBe(12);
     expect(p.width).toBe(64);
-    expect(Math.abs((p.top + p.bottom) / 2 - height / 2)).toBeLessThanOrEqual(1);
+    expect(p.top).toBe(12);
+    expect(p.bottom).toBe(height - 12);
+    // the rooms are icons under a hairline, each named for a screen reader and by its tooltip; More is not drawn
+    await expect(rail(house).locator('#moretab')).toBeHidden();
+    const kitchen = rail(house).getByRole('button', {name: 'Kitchen', exact: true});
+    await expect(kitchen).toHaveAttribute('title', 'Kitchen');
+    await expect(rail(house).locator('.sbline').first()).toBeVisible();
     expect(await rail(house).evaluate(el => getComputedStyle(el).position)).toBe('fixed');
     expect(await rail(house).evaluate(el => getComputedStyle(el).backdropFilter)).not.toBe('none');
     const buttons = await tabs(house).evaluateAll(els =>
@@ -109,7 +115,7 @@ test.describe('the dock on the side, icons only', () => {
       }),
     );
     expect(buttons.length).toBeGreaterThanOrEqual(9);
-    for (const b of buttons) expect(b).toEqual({w: 50, h: 50, radius: '50%', label: 1});
+    for (const b of buttons) expect(b).toEqual({w: 44, h: 44, radius: '50%', label: 1});
     // one column: every button above the next
     const tops = await tabs(house).evaluateAll(els => els.map(el => el.getBoundingClientRect().top));
     expect([...tops].sort((a, b) => a - b)).toEqual(tops);
@@ -175,13 +181,13 @@ test.describe('the dock on the side, icons only', () => {
     await expect(tab(house, order[2])).toBeFocused();
     await house.page.keyboard.press('ArrowLeft');
     await expect(tab(house, order[1])).toBeFocused();
-    // More ends the column
+    // the last section ends the tablist (the sidebar has no More, ADR 0077)
     await house.page.keyboard.press('End');
-    await expect(rail(house).locator('#moretab')).toBeFocused();
+    await expect(tab(house, order.at(-1)!)).toBeFocused();
     await house.page.keyboard.press('Home');
     await expect(tab(house, 'home')).toBeFocused();
     await house.page.keyboard.press('ArrowUp');
-    await expect(rail(house).locator('#moretab')).toBeFocused();
+    await expect(tab(house, order.at(-1)!)).toBeFocused();
     await house.page.keyboard.press('Home');
     await house.page.keyboard.press('ArrowDown');
     await house.page.keyboard.press('Enter');
@@ -202,7 +208,8 @@ test.describe('the dock on the side, icons only', () => {
   test('scrolls vertically, Home first, when the screen is too short for every section', async ({house}) => {
     tabletOnly();
     await house.page.setViewportSize({width: 1180, height: 400});
-    const list = rail(house).locator('.rtabs');
+    // the whole bar scrolls, the sections and the rooms together
+    const list = rail(house);
     const p = await box(house, '#rail');
     expect(p.top).toBeGreaterThanOrEqual(0);
     expect(p.bottom).toBeLessThanOrEqual(400);
@@ -213,8 +220,9 @@ test.describe('the dock on the side, icons only', () => {
     // the last section is reached by the keyboard and scrolled to
     await tab(house, 'home').focus();
     await house.page.keyboard.press('End');
-    await expect(rail(house).locator('#moretab')).toBeFocused();
-    const b = await box(house, '#moretab');
+    const last = (await keys(house)).at(-1)!;
+    await expect(tab(house, last)).toBeFocused();
+    const b = await box(house, `#tab-${last}`);
     expect(b.bottom).toBeLessThanOrEqual(p.bottom);
     expect(b.top).toBeGreaterThanOrEqual(p.top);
   });
@@ -316,7 +324,7 @@ test.describe('the dock on the side, with names', () => {
     tabletOnly();
     await expect(app(house)).toHaveClass(/\bdkn\b/);
     const p = await box(house, '#rail');
-    expect(p.left).toBe(20);
+    expect(p.left).toBe(12);
     expect(p.width).toBeGreaterThan(64);
     const rows = await tabs(house).evaluateAll(els =>
       els.map(el => {
@@ -335,7 +343,7 @@ test.describe('the dock on the side, with names', () => {
       }),
     );
     for (const row of rows) {
-      expect(row.h).toBe(50);
+      expect(row.h).toBe(44);
       expect(row.shown).toBe(true);
       expect(row.labelAfterIcon).toBe(true);
       expect(row.clipped).toBe(false);
@@ -512,7 +520,7 @@ test.describe('beside Home Assistant’s sidebar', () => {
         tabletOnly();
         for (const margin of [256, 56, 0]) {
           await offset(house, margin);
-          await expect.poll(async () => (await box(house, '#rail')).left).toBe(margin + 20);
+          await expect.poll(async () => (await box(house, '#rail')).left).toBe(margin + 12);
           const p = await box(house, '#rail');
           expect((await box(house, '#pane-home')).left).toBeGreaterThanOrEqual(p.right + 24);
         }
@@ -522,7 +530,7 @@ test.describe('beside Home Assistant’s sidebar', () => {
         tabletOnly();
         await offset(house, 256);
         await house.page.setViewportSize({width: 1100, height: 820});
-        await expect.poll(async () => (await box(house, '#rail')).left).toBe(276);
+        await expect.poll(async () => (await box(house, '#rail')).left).toBe(268);
       });
 
       test('the edit bar is centred in the room the column leaves of the panel', async ({house}) => {
@@ -532,7 +540,7 @@ test.describe('beside Home Assistant’s sidebar', () => {
         // the icons' column has one width; the named one is measured
         if (dock === 'side-labels') await columnMeasured(house);
         const p = await box(house, '#rail');
-        expect(p.left).toBe(276);
+        expect(p.left).toBe(268);
         const width = house.page.viewportSize()!.width;
         // the column's width and the panel's left edge reach the bar in the next frame (`--dock-w`, `--panel-left`, #988)
         await expect(async () => {
@@ -666,22 +674,23 @@ test.describe('the wide layout measures the pane', () => {
     test('the column’s width is taken before the 1500 px, and the hysteresis still holds', async ({house}) => {
       tabletOnly();
       await house.page.setViewportSize(VIEWPORTS.wide);
-      // 1600 less the column, the edge and the air (108) is 1492 of pane: not wide
-      expect(await wide(house)).toBe(false);
-      await panelWidth(house, 1608);
+      // the column, the edge and the air are 100 px: a panel of 1600 px is 1500 of pane, wide
       await expect.poll(() => wide(house)).toBe(true);
-      // the pane leaves the wide layout under 1480 px, so the panel does under 1588
-      await panelWidth(house, 1590);
+      // the pane leaves the wide layout under 1480 px, so the panel does under 1580
+      await panelWidth(house, 1582);
       expect(await wide(house)).toBe(true);
-      await panelWidth(house, 1580);
+      await panelWidth(house, 1572);
       await expect.poll(() => wide(house)).toBe(false);
-      await panelWidth(house, 1600);
+      // and enters it again at 1500 px of pane: a panel of 1590 px is not enough, 1600 px is
+      await panelWidth(house, 1590);
       expect(await wide(house)).toBe(false);
+      await panelWidth(house, 1600);
+      await expect.poll(() => wide(house)).toBe(true);
     });
 
-    test('a panel that loads at 1600 px is not wide: the first answer is about the pane', async ({house}) => {
+    test('a panel that loads at 1590 px is not wide: the first answer is about the pane', async ({house}) => {
       tabletOnly();
-      await house.page.setViewportSize(VIEWPORTS.wide);
+      await house.page.setViewportSize({width: 1590, height: VIEWPORTS.wide.height});
       await house.page.reload();
       await expect(rail(house)).toBeVisible();
       expect(await wide(house)).toBe(false);
@@ -715,7 +724,7 @@ test.describe('the Navigation choice in the settings', () => {
     await expect(app(house)).toHaveClass(/\bdkn\b/);
     expect(await stored(house, 'home-panel-dock')).toBe('side-labels');
     const p = await box(house, '#rail');
-    expect(p.left).toBe(20);
+    expect(p.left).toBe(12);
     await option(house, 'bottom').dispatchEvent('click');
     await expect(app(house)).not.toHaveClass(/\bdks\b|\bdkn\b/);
     expect((await box(house, '#rail')).bottom).toBeGreaterThan(700);
