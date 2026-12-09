@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.7.0
+
+- Air: the page shows only the purifiers' cards, the outside air and the pollen. A purifier's readings (PM2.5, CO₂, VOC, CO, PM1, PM10, humidity) are no longer tiles on the page: they are in the purifier's sheet, a tap on its card away, as tiles over the chart. A tap on one charts that reading in place, and the controls stay under it. A reading can still be added to the page from the library.
+- The Car's departure times are set the way the Clock app sets an alarm. The times show only while All departure times is on, under a small week calendar of when the car leaves. The editor has the time as a wheel at the top, Repeat (a checkmark list of the days, on its own page with Back) and Cabin as a menu, and Delete departure at the bottom. It starts from values that save (8:00 on weekdays, Medium), so Save works from the first tap.
+- Home on a tablet: the sentence over the smart stack ("All good. Car at 91%, doors closed, 14 lights on.") is now split into the stack's own tiles. A Status tile says the lead ("All good.", or what needs attention, in amber and first), then a Car tile with its charge, a Doors tile and a Lights tile, each taking its turn with the stack's other cards (a speaker playing, a door left open). A tap opens the Status checks, the car's sheet, Security or Lights. The phone keeps the sentence in its Who's home card, and `home_sentence: false` turns the tiles off.
+
 ## 3.6.0
 
 - Tapping the Internet card shows how fast the internet answered and how fast it was, over a day, a week, a month or a year. A sheet over the screen charts the response time, the download and upload speed and the speed tests (against the plan's speed when the house has one), with its Day, Week, Month and Year tabs; the card gains a sparkline of the last 24 hours of the response time.
