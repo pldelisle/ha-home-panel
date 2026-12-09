@@ -39,6 +39,8 @@ export class AirItemElement extends LitElement {
     which: {},
     sel: {},
     active: {type: Boolean},
+    // the cell's size, as the grid writes it on the host: a change draws again (a room card drops its controls at `s`)
+    cellSize: {attribute: 'data-size'},
   };
   /** Which part of Air this cell is. */
   declare which: ItemPart;
@@ -46,6 +48,8 @@ export class AirItemElement extends LitElement {
   declare sel: string;
   /** The page is on screen: a hidden one listens to no entity, asks for no history and keeps what it drew. */
   declare active: boolean;
+  /** The `data-size` the grid gave the cell. */
+  declare cellSize: string | undefined;
 
   // The element's own rules, its `:host`, the kit's tile and card filling the cell and what the room card's controls sit in, are in air-item.element.css.
   static override styles = [common, glass, unsafeCSS(forShadow(itemOwn))];
@@ -65,6 +69,7 @@ export class AirItemElement extends LitElement {
     this.which = 'room';
     this.sel = '';
     this.active = false;
+    this.cellSize = undefined;
     // the panel's one cache is the shell's (ADR 0028); the consumer is made before the controller, so the cache is there when the controller's first update asks
     new ContextConsumer(this, {
       context: statisticsCacheContext,
@@ -112,7 +117,7 @@ export class AirItemElement extends LitElement {
 
   // the cell's size as the grid gave it, for the kit's cards that name a height of their own for a `row`
   private get size(): string {
-    return this.dataset['size'] ?? 's';
+    return this.cellSize ?? this.dataset['size'] ?? 's';
   }
 
   // the kit's tile over a model: a tap opens the sheet that `open` names
@@ -143,10 +148,13 @@ export class AirItemElement extends LitElement {
     const {t} = this.storeController.store;
     const model = {...purifierTileModel(room), acts: true, hint: t('air.tile.opens')};
     const request: HistoryRequest = {metric: room.lead, room: room.id, controls: true};
+    // the small square tile (#1112) is the room and its level only: its mode and fan are its sheet's, a tap away
     return this.tile(
       model,
       () => this.dispatchEvent(new SheetRequestEvent(HISTORY_SHEET, request)),
-      html`<div slot="controls" class="ctl"><hp-air-controls in-tile .room=${room}></hp-air-controls></div>`,
+      this.size === 's'
+        ? undefined
+        : html`<div slot="controls" class="ctl"><hp-air-controls in-tile .room=${room}></hp-air-controls></div>`,
     );
   }
 
