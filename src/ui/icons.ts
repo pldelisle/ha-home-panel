@@ -52,9 +52,9 @@ export const ICONS = {
   pp: svg`<path d="M5 6v12l8-6zM16 6v12M20 6v12"/>`,
   spk: svg`<rect x="6" y="3" width="12" height="18" rx="3"/><circle cx="12" cy="7.8" r="1.3"/><circle cx="12" cy="14.5" r="3"/>`,
   // a round speaker with its flat top, a tall one with its touch surface, a streaming box: the three Apple players of the device registry (ADR 0078)
-  homePodMini: svg`<path d="M7.6 6.6h8.8a7.6 7.6 0 1 1-8.8 0z"/><path d="M10.2 9.2h3.6"/>`,
-  homePod: svg`<path d="M6.5 7.5C6.5 4.8 9 3.5 12 3.5s5.5 1.3 5.5 4v9c0 2.7-2.5 4-5.5 4s-5.5-1.3-5.5-4z"/><ellipse cx="12" cy="6.6" rx="2.8" ry=".9"/>`,
-  appleTv: svg`<rect x="3.5" y="8" width="17" height="8" rx="3"/><path d="M7 19.5h10"/><path d="M16.5 12h.01"/>`,
+  homePodMini: svg`<path d="M6.7 7h10.6a8 8 0 1 1-10.6 0z"/><path d="M9.6 9.4h4.8"/>`,
+  homePod: svg`<rect x="5.5" y="3.5" width="13" height="17" rx="5"/><path d="M9.4 7h5.2"/>`,
+  appleTv: svg`<rect x="4" y="7" width="16" height="10" rx="3.6"/><path d="M4.4 11.2c1 .9 2.2 1.3 3.8 1.3h7.6c1.6 0 2.8-.4 3.8-1.3M16.5 14.8h.01"/>`,
   play: svg`<path d="M7.5 5.5v13l11-6.5z" fill="currentColor"/>`,
   pause: svg`<path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="3.2"/>`,
   cam: svg`<path d="M3 7h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H3zM17 10.5l4-2.5v8l-4-2.5"/><circle cx="9" cy="12" r="2.5"/>`,

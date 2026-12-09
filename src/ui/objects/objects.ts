@@ -5,7 +5,7 @@
 // `.g` the part that lights (a lamp's bulb, a screen) with the tile's tone; the tile's own stylesheet gives each class its two tints, for a light and a dark surface.
 // Must not: import anything (a chunk of the panel's own code that imports the panel file is counted by test/unit/dist.test.mjs, and this one needs nothing),
 // carry a colour or a brand's artwork, or be read from outside the tile. The drawings are the panel's own; no third-party pictures are used (ADR 0044). The three Apple
-// players (HomePod mini, HomePod, Apple TV, ADR 0078) are named for what the registry calls them, and drawn as their plain forms in this style, not copied from any picture.
+// players (HomePod mini, HomePod, Apple TV, ADR 0078) are named for what the registry calls them, and drawn as their plain forms in this style, not copied from any picture, in the black finish (`.xh .x1 .x2 .x3 .xl`) they almost always come in.
 import type {ObjectKey} from '../object-keys.ts';
 
 // the ground shadow every object stands on
@@ -212,35 +212,46 @@ export const DRAWINGS: Readonly<Record<ObjectKey, string>> = {
       '<ellipse class="lg" cx="48" cy="28" rx="15" ry="4.8"/>' +
       '<ellipse class="h" opacity=".5" cx="44" cy="26" rx="8" ry="2"/>',
   ),
-  // a small round speaker: a sphere with its top cut flat, a mesh that follows its curve, and a ring of light on the flat top
+  // a small round speaker in a black finish: a sphere a little wider than tall, its top cut flat into a dark touch surface that glows while it plays, a fine weave
   homePodMini: draw(
-    '<path class="s" d="M30.7 34A28 28 0 1 0 65.3 34Z"/>' +
-      '<path class="b" d="M30.7 34A28 28 0 0 0 48 84V34Z"/>' +
-      '<path class="ln" d="M24 46Q48 51.5 72 46M22 58Q48 63.5 74 58M26 70Q48 75 70 70" opacity=".7"/>' +
-      '<path class="h" opacity=".45" d="M27 50C28 43 32 39 38 38 33 42 31 46 30.5 52Z"/>' +
-      '<ellipse class="b" cx="48" cy="34" rx="17.3" ry="4.6"/>' +
-      '<ellipse class="lg" cx="48" cy="34" rx="10" ry="2.4"/>',
-    '<ellipse class="sh" cx="48" cy="88" rx="22" ry="3.4"/>',
+    '<path class="x2" d="M26.6 33A30 30 0 1 0 69.4 33Z"/>' +
+      '<path class="x1" d="M26.6 33A30 30 0 0 0 40 82.9C30 77 25 66 25 54 25 45 27 38 30.5 33Z"/>' +
+      '<path class="xh" opacity=".28" d="M22 50C23 42 27 37 31 34 28 40 27 46 27.5 54Z"/>' +
+      '<path class="xl" opacity=".1" d="M20 46Q48 52 76 46M18.5 54Q48 60 77.5 54M20 62Q48 68 76 62M23.5 70Q48 76 72.5 70"/>' +
+      '<ellipse class="x1" cx="48" cy="33" rx="21.4" ry="5.6"/>' +
+      '<ellipse class="x3" cx="48" cy="33.4" rx="18.6" ry="4.5"/>' +
+      '<ellipse class="g on" opacity=".85" cx="48" cy="33.4" rx="9" ry="2.2"/>' +
+      '<ellipse class="xh" opacity=".35" cx="42" cy="31.8" rx="7" ry="1"/>',
+    '<ellipse class="sh" cx="48" cy="87" rx="20" ry="3"/>',
   ),
-  // a tall speaker: a body with soft shoulders and a rounded foot, a mesh around it, and a glowing touch surface on its top
+  // a tall speaker in a black finish: a wide cylinder with fully rounded edges, a recessed touch surface on its top that glows while it plays, a fine weave
   homePod: draw(
-    '<path class="s" d="M28 26C28 18 36 14 48 14S68 18 68 26V72C68 80 60 84 48 84S28 80 28 72Z"/>' +
-      '<path class="b" d="M28 26C28 18 36 14 48 14V84C36 84 28 80 28 72Z"/>' +
-      '<path class="ln" d="M28 36Q48 42 68 36M28 46Q48 52 68 46M28 56Q48 62 68 56M28 66Q48 72 68 66M30 76Q48 81 66 76" opacity=".7"/>' +
-      '<path class="h" opacity=".45" d="M31 30C31 24 35 21 41 20 36 24 34 28 34 34Z"/>' +
-      '<ellipse class="d" cx="48" cy="21" rx="14" ry="3.8"/>' +
-      '<ellipse class="lg" cx="48" cy="21" rx="9" ry="2.2"/>',
+    '<path class="x2" d="M22 34C22 27 33 22 48 22S74 27 74 34V73C74 81 62 85 48 85S22 81 22 73Z"/>' +
+      '<path class="x1" d="M22 34C22 27 33 22 48 22C40 23 35 26 35 33V84C27 83 22 79 22 73Z"/>' +
+      '<path class="xh" opacity=".25" d="M25 36C25 31 28 28 32 26 30 30 29 34 29 39V70C27 68 25 66 25 64Z"/>' +
+      '<path class="xl" opacity=".1" d="M22 42Q48 48 74 42M22 51Q48 57 74 51M22 60Q48 66 74 60M22 69Q48 75 74 69M23 78Q48 83 73 78"/>' +
+      '<ellipse class="x1" cx="48" cy="30" rx="24.5" ry="6.4"/>' +
+      '<ellipse class="x3" cx="48" cy="30.6" rx="20.5" ry="5"/>' +
+      '<ellipse class="g on" opacity=".85" cx="48" cy="30.6" rx="11" ry="2.6"/>' +
+      '<ellipse class="xh" opacity=".3" cx="41" cy="28.4" rx="9" ry="1.1"/>',
+    '<ellipse class="sh" cx="48" cy="87" rx="27" ry="3.2"/>',
   ),
-  // a streaming box: a low slab with rounded corners, a status light on its face, and its slim remote lying in front
+  // a streaming box in a black finish: a small square box with round corners seen from a little above, its glossy top and a status light, and its silver remote lying in front
   appleTv: draw(
-    '<rect class="s" x="22" y="47" width="60" height="19" rx="8"/>' +
-      '<rect class="b" x="22" y="41" width="60" height="16" rx="8"/>' +
-      '<path class="h" opacity=".4" d="M30 44H60C56 46 44 47 32 47 29 47 28 45 30 44Z"/>' +
-      '<circle class="g" cx="72" cy="60" r="1.8"/>' +
-      '<rect class="k" x="10" y="72" width="34" height="8" rx="4"/>' +
-      '<circle class="d" cx="17" cy="76" r="2.6"/>' +
-      '<circle class="d" cx="26" cy="76" r="1.2"/>',
-    '<ellipse class="sh" cx="52" cy="70" rx="34" ry="3.4"/><ellipse class="sh" cx="27" cy="84" rx="20" ry="2.4"/>',
+    '<rect class="x3" x="32" y="40" width="56" height="23" rx="11" ry="6.5"/>' +
+      '<rect class="x2" x="32" y="36" width="56" height="15" rx="11" ry="5.5"/>' +
+      '<path class="xh" opacity=".45" d="M40 37.6H78C72 39 56 39.8 44 39.8 40.6 39.8 39 38.6 40 37.6Z"/>' +
+      '<path class="x1" opacity=".7" d="M32.4 45C34 49 38 51 43 51H77C82 51 86 49 87.6 45 87 49.5 82.5 52.4 77 52.4H43C37.5 52.4 33 49.5 32.4 45Z"/>' +
+      '<circle class="g" cx="80" cy="57.5" r="1.3"/>' +
+      '<path class="s" d="M10 76.5 54 71.5C56.5 71.2 58 72.3 58.2 74.2 58.4 76 57 77.4 54.6 77.7L10.6 82.7C8.1 83 6.6 81.9 6.4 80 6.2 78.1 7.6 76.8 10 76.5Z"/>' +
+      '<path class="d" d="M6.4 80C6.6 81.9 8.1 83 10.6 82.7L54.6 77.7C57 77.4 58.4 76 58.2 74.2 58.3 75.8 57 77.4 54.6 77.9L10.6 83.4C8.1 83.7 6.5 82.2 6.4 80Z"/>' +
+      '<path class="h" opacity=".5" d="M11 77.2 53.5 72.4C55 72.2 56 72.5 56.6 73.2L11.4 78.3C9.6 78.5 9.6 77.4 11 77.2Z"/>' +
+      '<ellipse class="x3" cx="16" cy="78.6" rx="6" ry="3.2" transform="rotate(-6.5 16 78.6)"/>' +
+      '<ellipse class="x1" cx="16" cy="78.6" rx="3.2" ry="1.7" transform="rotate(-6.5 16 78.6)"/>' +
+      '<circle class="k" cx="27" cy="77.4" r="1.1"/>' +
+      '<circle class="k" cx="33" cy="76.7" r="1.1"/>' +
+      '<circle class="k" cx="39" cy="76" r="1.1"/>',
+    '<ellipse class="sh" cx="60" cy="64" rx="30" ry="3"/><ellipse class="sh" cx="33" cy="84" rx="26" ry="2.2"/>',
   ),
   // a flat television on a stand: a thin bezel, a screen that glows when it is on, a reflection across the glass
   television: draw(

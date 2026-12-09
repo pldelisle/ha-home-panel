@@ -184,6 +184,25 @@
   stroke: var(--o-glow);
   stroke-width: 3.2;
 }
+/* the black finish (the Apple players, ADR 0078): `.xh` its lit edge, `.x1` to `.x3` its faces from the light to the shadow, `.xl` the faint weave of its fabric */
+.obj .xh {
+  fill: var(--o-x-hi);
+}
+.obj .x1 {
+  fill: var(--o-x-1);
+}
+.obj .x2 {
+  fill: var(--o-x-2);
+}
+.obj .x3 {
+  fill: var(--o-x-3);
+}
+.obj .xl {
+  fill: none;
+  stroke: var(--o-x-hi);
+  stroke-width: 0.8;
+  stroke-linecap: round;
+}
 .obj .on {
   opacity: 0;
 }
