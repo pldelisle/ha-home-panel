@@ -10,3 +10,22 @@
   padding: 14px;
   border-radius: var(--shape-card-compact);
 }
+/* the room's sheet: its readings over the chart, the same tiles as the detail's room card; the one charted is pressed and ringed */
+.aqt {
+  margin-bottom: 12px;
+}
+.aqt .tile {
+  padding: 8px 10px;
+}
+.aqt .tile .v {
+  font-size: calc(18px * var(--tx));
+}
+.aqt .tilebtn .v::after {
+  content: none;
+}
+.aqt .hi .v {
+  color: var(--t-warn);
+}
+.aqt .tilebtn[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--focus-color);
+}

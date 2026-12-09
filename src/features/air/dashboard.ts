@@ -1,7 +1,7 @@
 // airBar, airLayout and the item keys: what Air is as a dashboard (spec 44, ADR 0047): the header bar's properties and the default items of the page, from the house's inputs.
 // Pattern: pure functions over plain data at the language seam (ADR 0013; Bernhardt, functional core), after Climate's `dashboard.ts`: inputs in, the bar's chips and the ordered keys of the page out, every word through `deps.t`.
-// The page is a room air card for each purifier with the four rated pollutants beside it, the outside card, the pollen the station reports, then each purifier's other readings (PM1, PM10, humidity); a house with no purifier has
-// none of its cards, one with no station no outside card and no pollen.
+// The page is a room air card for each purifier, the outside card and the pollen the station reports; a purifier's readings are not on the page but in its sheet (a tap on its card), so a house with four purifiers is not a wall
+// of reading tiles. A house with no purifier has none of its cards, one with no station no outside card and no pollen.
 // Must not: import Lit or the DOM, read an entity (`readAir` does), read the clock, word a string but through `deps.t`, or know the shell: a feature never imports it (ADR 0017).
 import type {Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
@@ -19,10 +19,6 @@ export const OUTSIDE_KEY = 'air:outside';
 export const ROOM_PREFIX = 'air:room:';
 export const METRIC_PREFIX = 'air:metric:';
 export const POLLEN_PREFIX = 'air:pollen:';
-
-/** The four readings Mila rates, which sit beside the room's card, and the three it only measures, which come last. */
-export const RATED: readonly Metric[] = ['pm2_5', 'co2', 'voc', 'co'];
-export const MEASURED: readonly Metric[] = ['pm1', 'pm10', 'humidity'];
 
 /** The key of a purifier's card (the fan's entity id names it) and the purifier it names. */
 export const roomKey = (fanId: string): string => `${ROOM_PREFIX}${fanId}`;
@@ -74,22 +70,14 @@ export function airBar(inputs: AirInputs, deps: AirBarDeps): HeaderBarView {
 const item = (key: string, size: Size): Item => ({key, size});
 
 /**
- * The items of the page with nothing saved, the same for a phone, a tablet and a wide screen (a `w` and an `l` are the phone's full width): each purifier's card (`l`) with the readings Mila rates beside it (`s`), the outside
- * card (`w`), the four pollen reports (`s`) and last each purifier's other readings (`s`). A house with no purifier has no room card and no reading, one with no station and no AQHI no outside card, one whose station reports no pollen none.
+ * The items of the page with nothing saved, the same for a phone, a tablet and a wide screen (a `w` and an `l` are the phone's full width): each purifier's card (`l`, two side by side on a tablet), the outside card (`w`) and the four pollen reports (`s`).
+ * No reading has a tile of its own by default: a purifier's seven readings are in its sheet, a tap on its card away (a reading can still be added from the library). A house with no purifier has no room card, one with no station
+ * and no AQHI no outside card, one whose station reports no pollen none.
  */
 export function airLayout(inputs: AirInputs): Item[] {
-  const {rooms} = inputs;
-  const readings = (metrics: readonly Metric[]) =>
-    rooms.flatMap(room =>
-      metrics.filter(metric => hasMetric(room, metric)).map(metric => item(metricKey(room.fanId, metric), 's')),
-    );
   return [
-    ...rooms.flatMap(room => [
-      item(roomKey(room.fanId), 'l'),
-      ...RATED.filter(metric => hasMetric(room, metric)).map(metric => item(metricKey(room.fanId, metric), 's')),
-    ]),
+    ...inputs.rooms.map(room => item(roomKey(room.fanId), 'l')),
     ...(hasOutside(inputs) ? [item(OUTSIDE_KEY, 'w')] : []),
     ...(hasPollen(inputs) ? POLLEN_KINDS.map(kind => item(pollenKey(kind), 's')) : []),
-    ...readings(MEASURED),
   ];
 }
