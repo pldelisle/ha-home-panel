@@ -8,6 +8,7 @@ import {common} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import {timeChartPicture, type ChartDeps, type Mark, type PictureText, type TimeChart} from './charts.ts';
 import type {LegendItem} from './model.ts';
+import legendCss from './legend.css?inline';
 import chartOwn from './quebec-chart.element.css?inline';
 
 const text = ({x, y, text: words, anchor}: PictureText, className: string) =>
@@ -53,8 +54,8 @@ export class QuebecChart extends LitElement {
   /** The picture's height in pixels: the card's, or the sheet's taller one. */
   declare height: number;
 
-  // The element's own rules, its `:host` and the drawing's texts and lines, are in quebec-chart.element.css.
-  static override styles = [common, unsafeCSS(forShadow(chartOwn))];
+  // The element's own rules, its `:host` and the drawing's texts and lines, are in quebec-chart.element.css; the legend's are legend.css's, which the item adopts too.
+  static override styles = [common, unsafeCSS(forShadow(legendCss)), unsafeCSS(forShadow(chartOwn))];
 
   private readonly size = new ResizeController(this, () => this.renderRoot.querySelector('.qg-box'));
 
@@ -102,7 +103,7 @@ export class QuebecChart extends LitElement {
   // what each line and colour is: a swatch or a short line (solid or dashed) in the series' token, and its name, so colour is never the only key
   private renderLegend() {
     if (!this.chart || !this.legend.length) return nothing;
-    return html`<ul class="qg-legend">
+    return html`<ul class="qg-legend qg-legend-under">
       ${this.legend.map(
         item => html`<li><span class="qg-key qg-key-${item.kind}" style="--k:${item.color}"></span>${item.label}</li>`,
       )}

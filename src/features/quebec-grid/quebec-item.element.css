@@ -163,8 +163,7 @@
   place-items: center;
   color: var(--k);
 }
-.qg-row-mw,
-.qg-row-share {
+.qg-row-mw {
   font-family: var(--f-num);
   font-weight: var(--num-w);
   text-align: end;
@@ -172,6 +171,9 @@
 .qg-row-share {
   min-width: 3.4em;
   color: var(--fg2);
+  font-family: var(--f-num);
+  font-weight: var(--num-w);
+  text-align: end;
 }
 /* a thin bar under a row, from the left to its share */
 .qg-row .qg-track {
@@ -254,30 +256,6 @@
 .qg-stack i {
   display: block;
   min-width: 2px;
-}
-.qg-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--fg2);
-  font-size: calc(12px * var(--tx));
-  font-weight: 600;
-}
-.qg-legend li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.qg-key {
-  flex: none;
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: var(--shape-icon-sm);
-  background: var(--k);
 }
 /* the whole card is one button when it opens a sheet; its name is the card's, and the content stays readable under it */
 .qg-tap {

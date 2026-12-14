@@ -3872,6 +3872,7 @@ export const en = {
   'quebec.period.month': 'Last 30 days',
   'quebec.period.year': 'Last 12 months',
   'quebec.mw': '{mw}\u00a0MW',
+  'quebec.unit': 'MW',
   'quebec.percent': '{pct}\u00a0%',
   'quebec.axis.thousands': '{n}k',
   'quebec.now.title': 'Demand right now',

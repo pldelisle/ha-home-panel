@@ -18,6 +18,7 @@ import {quebecIds} from './ids.ts';
 import {gridOf} from './inputs.ts';
 import {OutsideTrace, QuebecHistory, hostFor} from './loader.ts';
 import {quebecCard, type ChartCardView, type MixView, type NowView, type QuebecView, type TiesView} from './model.ts';
+import legendCss from './legend.css?inline';
 import itemOwn from './quebec-item.element.css?inline';
 import './quebec-chart.ts'; // defines <hp-quebec-chart>
 import {CHART_SHEET, type CardSel} from './sheets.ts';
@@ -49,8 +50,8 @@ export class QuebecItemElement extends LitElement {
   /** The page is on screen: a hidden one listens to no entity, asks for no history and keeps what it drew. */
   declare active: boolean;
 
-  // The element's own rules, its `:host`, the glass card and what is in it, are in quebec-item.element.css.
-  static override styles = [common, glass, unsafeCSS(forShadow(itemOwn))];
+  // The element's own rules, its `:host`, the glass card and what is in it, are in quebec-item.element.css; the imports' legend is legend.css's, which the chart adopts too.
+  static override styles = [common, glass, unsafeCSS(forShadow(legendCss)), unsafeCSS(forShadow(itemOwn))];
 
   private readonly storeController = new StoreController(this, {ids: store => quebecIds(store)});
   // reflects the design, the theme and the glass onto the host, which quebec-item.element.css reads (`:host([design='material'])`, `:host([glass])`)
@@ -193,7 +194,7 @@ export class QuebecItemElement extends LitElement {
       now.sub,
       html`<div class="qg-figure">
           <span class="qg-big">${now.figure ?? t('common.noReading')}</span>${
-            now.figure === null ? nothing : html`<span class="qg-unit">MW</span>`
+            now.figure === null ? nothing : html`<span class="qg-unit">${now.unit}</span>`
           }
         </div>
         ${now.line ? html`<p class="qg-line">${now.line}</p>` : nothing}
@@ -286,7 +287,10 @@ export class QuebecItemElement extends LitElement {
                   </div>
                   <ul class="qg-legend">
                     ${ties.imports.map(
-                      part => html`<li><span class="qg-key" style="--k:${part.color}"></span>${part.legend}</li>`,
+                      part =>
+                        html`<li>
+                          <span class="qg-key qg-key-swatch" style="--k:${part.color}"></span>${part.legend}
+                        </li>`,
                     )}
                   </ul>`
               : html`<p class="qg-line">${t('quebec.noData')}</p>`

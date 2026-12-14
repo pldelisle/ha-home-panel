@@ -3835,6 +3835,7 @@ export const fr: Record<MessageKey, string> = {
   'quebec.period.month': '30 derniers jours',
   'quebec.period.year': '12 derniers mois',
   'quebec.mw': '{mw}\u00a0MW',
+  'quebec.unit': 'MW',
   'quebec.percent': '{pct}\u00a0%',
   'quebec.axis.thousands': '{n}\u00a0k',
   'quebec.now.title': 'Demande en ce moment',

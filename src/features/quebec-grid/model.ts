@@ -139,6 +139,8 @@ export interface NowView {
   sub: string;
   /** The demand in MW as the big figure, or null when no sensor and no feed says it. */
   figure: string | null;
+  /** The figure's unit beside it: "MW". */
+  unit: string;
   /** "at 23:15 · 3,202 MW less than this time yesterday". */
   line: string;
   pills: Pill[];
@@ -358,6 +360,7 @@ function nowView(inputs: GridInputs, history: GridHistoryData | null, deps: Mode
     title: t('quebec.now.title'),
     sub: t('quebec.now.sub'),
     figure: demand === null ? null : whole(fmt, demand),
+    unit: t('quebec.unit'),
     line,
     pills: pillsOf(inputs, history, deps),
   };
