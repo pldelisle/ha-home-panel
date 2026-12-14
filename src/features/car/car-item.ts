@@ -496,42 +496,46 @@ export class CarItemElement extends LitElement {
     );
   }
 
-  // Charge now: Off or On with what follows (waits for 23:00, until unplugged) and the badge turns it on or off; on during a Hilo challenge, it asks first
+  // Charge now: a switch, not a door to a sheet: a tap anywhere on the tile turns it on or off (owner, 2026-12-14); Off or On with what follows (waits for 23:00, until unplugged),
+  // and turning it on during a Hilo challenge asks first
   private renderChargeNow() {
     const now = this.actions?.chargeNow;
-    const {t} = this.storeController.store;
     if (!now) return nothing;
-    return html`${this.tile(
-      {
-        name: t('car.action.chargeNow'),
-        kind: now.line,
-        state: t(now.on ? 'car.chargeNow.on' : 'car.chargeNow.off'),
-        icon: 'bolt',
-        tone: 'car',
-        active: now.on,
-      },
-      {
-        label: now.label,
-        run: () =>
-          now.confirm ? (this.asking = 'chargeNow') : this.ask(toggleChargeNow({id: now.id}, !now.on), !now.on),
-      },
-    )}${
-      now.confirm
-        ? html`<hp-dialog
-            data-ask="chargeNow"
-            .open=${this.asking === 'chargeNow'}
-            .heading=${now.confirm.title}
-            .line=${now.confirm.line}
-            .cancelLabel=${now.confirm.cancel}
-            .confirmLabel=${now.confirm.confirm}
-            @dialog-cancel=${() => (this.asking = false)}
-            @dialog-confirm=${() => {
-              this.asking = false;
-              this.ask(toggleChargeNow({id: now.id}, true), true);
-            }}
-          ></hp-dialog>`
-        : nothing
-    }`;
+    const toggle = (e: Event): void => {
+      e.stopPropagation();
+      if (now.confirm) this.asking = 'chargeNow';
+      else this.ask(toggleChargeNow({id: now.id}, !now.on), !now.on);
+    };
+    const {t} = this.storeController.store;
+    return html`<hp-device-tile
+        data-size=${this.size}
+        .kind=${now.line}
+        .name=${t('car.action.chargeNow')}
+        .state=${t(now.on ? 'car.chargeNow.on' : 'car.chargeNow.off')}
+        .icon=${'bolt'}
+        .tone=${'car'}
+        .active=${now.on}
+        .acts=${true}
+        .hint=${now.label}
+        @tile-tap=${toggle}
+      ></hp-device-tile
+      >${
+        now.confirm
+          ? html`<hp-dialog
+              data-ask="chargeNow"
+              .open=${this.asking === 'chargeNow'}
+              .heading=${now.confirm.title}
+              .line=${now.confirm.line}
+              .cancelLabel=${now.confirm.cancel}
+              .confirmLabel=${now.confirm.confirm}
+              @dialog-cancel=${() => (this.asking = false)}
+              @dialog-confirm=${() => {
+                this.asking = false;
+                this.ask(toggleChargeNow({id: now.id}, true), true);
+              }}
+            ></hp-dialog>`
+          : nothing
+      }`;
   }
 
   // the odometer: a figure tile
