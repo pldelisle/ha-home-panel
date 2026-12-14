@@ -13,6 +13,7 @@ import {createApi, rejectionReason} from '../core/api.ts';
 import {isWebKit} from '../core/blur.ts';
 import {isRecord, resolveConfig} from '../core/config.ts';
 import {CONFIG_KEY, configSource} from '../core/config-source.ts';
+import {editSavedConfig} from './config-edit.ts';
 import type {PanelHass} from '../core/hass.ts';
 import {browserDefaults} from '../core/i18n/browser.ts';
 import {ENGLISH_TAG, panelLocale} from '../core/i18n/locale.ts';
@@ -67,6 +68,7 @@ import {
   SheetRequestEvent,
   type AskAboutDetail,
   type AskAboutEvent,
+  type ConfigEditEvent,
   type DoorViewDismissEvent,
   type SheetDismissEvent,
   type TabSelectEvent,
@@ -2210,6 +2212,34 @@ export class HomePanel extends LitElement {
     this.savedConfig.take(e.detail.value);
   };
 
+  // An element asks to change one option of the saved config outside House settings (the Thread sheet's Name button, spec 56): an admin's only, written one at a time by the shell's writer, which reads the key
+  // first so a change made elsewhere is not written over (ADR 0079). The outcome is a toast; what was written is taken at once, as House settings' own saves are.
+  private configWrites: Promise<void> = Promise.resolve();
+  private readonly onConfigEdit = (e: ConfigEditEvent): void => {
+    e.stopPropagation();
+    if (!this.isAdminNow) return;
+    const {path, value} = e.detail;
+    this.configWrites = this.configWrites.then(() => this.writeConfig(path, value));
+  };
+
+  private async writeConfig(path: string, value: unknown): Promise<void> {
+    const result = await editSavedConfig({
+      api: this.api,
+      yaml: this.panel?.config,
+      known: this.savedConfig.value,
+      path,
+      value,
+    });
+    const say = (message: string, sticky = false): void => this.toastAct({type: 'show', message, sticky});
+    if (result.done === 'saved') {
+      this.savedConfig.take(result.value);
+      say(this.store.t('houseSettings.saved'));
+    } else if (result.done === 'conflict') {
+      this.savedConfig.take(result.value);
+      say(this.store.t('houseSettings.conflict'), true);
+    } else say(this.store.t('houseSettings.notSaved', {reason: result.reason}), true);
+  }
+
   // A pane whose detail sheet is open while another tab is shown (Home's Air tile opens Air's, on a phone, or from a room view on a tablet),
   // or one of the sheets it draws over the screen (a tile's history, opened from that detail, or a room's sheet opened from a room view),
   // stays in the page, behind the sheet, so the sheet is drawn and the tab is not changed; the pane draws only its sheets then.
@@ -2437,6 +2467,7 @@ export class HomePanel extends LitElement {
       @door-view-dismiss=${this.onDoorViewDismiss}
       @tab-select=${this.onTabSelect}
       @toast=${this.onToast}
+      @config-edit=${this.onConfigEdit}
       @weather-forecast=${this.onForecast}
       @live-activities=${this.onLiveActivities}
       @alert-change=${this.onAlertChange}

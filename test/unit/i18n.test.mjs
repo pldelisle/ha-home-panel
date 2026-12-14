@@ -227,7 +227,7 @@ describe('the layer leaves a display name alone', () => {
   const layerIn = (language, names = {}) => {
     const store = createStore({
       defaultTimeZone: 'UTC',
-      resolve: raw => ({...raw, doorCameras: [], network: {watch: []}}),
+      resolve: raw => ({...raw, doorCameras: [], network: {watch: [], thread: {names: {}}}}),
     });
     store.setPanelConfig({names});
     store.setHass(fakeHass({...house, locale: {language}}));
@@ -260,7 +260,7 @@ describe('the layer leaves a display name alone', () => {
   test('a name set for a device that has only its own name, or for a thermostat room, is left as it is', () => {
     const store = createStore({
       defaultTimeZone: 'UTC',
-      resolve: raw => ({...raw, doorCameras: [], network: {watch: []}}),
+      resolve: raw => ({...raw, doorCameras: [], network: {watch: [], thread: {names: {}}}}),
     });
     store.setPanelConfig({names: {d2: {fr: 'Status'}, Den: {fr: 'Phone'}}});
     store.setHass(

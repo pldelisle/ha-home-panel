@@ -17,7 +17,7 @@ import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import {rejectionReason, type PanelApi} from '../core/api.ts';
 import {unitOf} from '../core/comfort.ts';
-import {checkConfig, isRecord, pruneConfig, resolveConfig, type ConfigProblem} from '../core/config.ts';
+import {checkConfig, resolveConfig, type ConfigProblem} from '../core/config.ts';
 import {
   FIELDS,
   SECTION_IDS,
@@ -53,6 +53,7 @@ import '../ui/sheet.ts'; // defines <hp-sheet>
 import {button, common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
 import './climate-station-field.ts'; // defines <hp-climate-station-field>
+import {editableConfig} from './config-edit.ts';
 import {markEntities} from './entity-marks.ts';
 import {houseImageSection} from './house-image.ts';
 import './house-image-field.ts'; // defines <hp-house-image-field>
@@ -62,6 +63,7 @@ import './names-editor.ts'; // defines <hp-names-editor>
 import './people-field.ts'; // defines <hp-people-field>
 import './reminders-editor.ts'; // defines <hp-reminders-editor>
 import './rooms-editor.ts'; // defines <hp-rooms-editor>
+import './thread-names-field.ts'; // defines <hp-thread-names-field>
 
 /** The sheet saved the options or emptied the key (Return to YAML, null): `value` is what the key holds now, which the shell takes without reading it again. */
 export class HouseConfigSavedEvent extends CustomEvent<{value: SavedConfigData | null}> {
@@ -108,9 +110,6 @@ const SOURCE: Record<ConfigSourceName, MessageKey> = {
   saved: 'houseSettings.source.saved',
   none: 'houseSettings.source.none',
 };
-
-/** The key Home Assistant adds to a custom panel's config: not an option, so it is never saved. */
-const HOME_ASSISTANT_KEY = '_panel_custom';
 
 /** How long after the last change the options are saved, in milliseconds: a word typed is one save, not one per letter. */
 export const SAVE_AFTER_MS = 500;
@@ -222,15 +221,9 @@ export class HouseSettings extends LitElement {
   }
 
   private begin(): void {
-    const {source, config} = configSource(this.yaml, this.saved);
+    const {source, config} = editableConfig(this.yaml, this.saved);
     this.source = source;
-    // the YAML block is read as the panel reads it: without what it cannot read, and without Home Assistant's own key
-    this.baseline =
-      source === 'yaml'
-        ? Object.fromEntries(Object.entries(pruneConfig(config)).filter(([key]) => key !== HOME_ASSISTANT_KEY))
-        : isRecord(config)
-          ? config
-          : {};
+    this.baseline = config;
     this.draft = this.baseline;
     this.openedWith = JSON.stringify(this.saved ?? null);
     this.asking = null;
@@ -469,6 +462,22 @@ export class HouseSettings extends LitElement {
           .disabled=${readonly}
         ></hp-reminders-editor>`;
       if (f.field.kind === 'custom' && f.field.element === 'hp-names-editor') return this.renderNames(f, readonly);
+      if (f.field.kind === 'custom' && f.field.element === 'hp-thread-names-field')
+        return html`<hp-thread-names-field
+          slot=${f.path}
+          .path=${f.path}
+          .value=${f.value}
+          .label=${f.label}
+          .help=${f.help}
+          .words=${{
+            address: t('houseSettings.network.thread.names.address'),
+            name: t('houseSettings.network.thread.names.name'),
+            add: t('houseSettings.network.thread.names.add'),
+            remove: t('houseSettings.network.thread.names.remove'),
+          }}
+          .problems=${f.problems.map(p => p.text)}
+          .disabled=${readonly}
+        ></hp-thread-names-field>`;
       if (f.field.kind === 'custom' && f.field.element === 'hp-climate-station-field')
         return html`<hp-climate-station-field
           slot=${f.path}

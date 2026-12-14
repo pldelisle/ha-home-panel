@@ -608,6 +608,7 @@ describe('the network block (spec 27, Network 7)', () => {
     expect(resolveConfig({network: {watch: ['device_tracker.printer', 7]}}).network).toEqual({
       watch: ['device_tracker.printer'],
       hide: [],
+      thread: {names: {}},
     });
     expect(checkConfig({network: {watch: 'device_tracker.printer', extra: 1}})).toMatchObject([
       {path: 'network.extra'},

@@ -270,6 +270,7 @@ describe('the descriptors', () => {
       'door_cameras',
       'network.watch',
       'network.map.hide',
+      'network.thread.names',
     ]);
     // the Network tab's watched devices (spec 27) are a list of entities, trackers and binary sensors, and sit among the devices too
     expect(find('network.watch')).toMatchObject({kind: 'entities', domains: ['device_tracker', 'binary_sensor']});

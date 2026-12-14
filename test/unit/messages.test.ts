@@ -113,6 +113,12 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'network.item.dns',
   // an access point's state and its devices, a middle dot between them
   'network.ap.sub',
+  // Thread: the protocol's name, a unit and a word Québec French writes as English does (spec 56)
+  'network.thread.title',
+  'network.thread.tile.detail',
+  'network.thread.parent',
+  'network.thread.dbm',
+  'network.thread.fact.parent',
   'network.internet.chartTitle',
   'auto.short',
   'nav.sections',
