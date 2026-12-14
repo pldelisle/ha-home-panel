@@ -10,6 +10,8 @@ import type {ThreadRow} from './model.ts';
 export interface RowWords {
   parent: string;
   silent: string;
+  /** "Over the network": a LAN (TREL) link has no radio reading to show. */
+  lan: string;
 }
 
 export interface RowOptions {
@@ -51,10 +53,12 @@ export function threadRow(row: ThreadRow, {via, words, open}: RowOptions) {
     ${
       row.silent
         ? html`<span class="th-state" aria-hidden="true"><i class="th-dot"></i>${words.silent}</span>`
-        : html`<span class="th-sig" aria-hidden="true"
-              ><hp-signal-bars .rating=${row.rating}></hp-signal-bars
-              ><span class="th-dbm num">${row.heard}<small>/</small>${row.heardBy}</span></span
-            ><span class="th-err num ${row.errorHigh ? 'hi' : ''}" aria-hidden="true">${row.error ?? ''}</span>`
+        : row.rating === 'lan'
+          ? html`<span class="th-state lan" aria-hidden="true">${words.lan}</span>`
+          : html`<span class="th-sig" aria-hidden="true"
+                ><hp-signal-bars .rating=${row.rating}></hp-signal-bars
+                ><span class="th-dbm num">${row.heard}<small>/</small>${row.heardBy}</span></span
+              ><span class="th-err num ${row.errorHigh ? 'hi' : ''}" aria-hidden="true">${row.error ?? ''}</span>`
     }
   </button>`;
 }

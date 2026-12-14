@@ -83,7 +83,11 @@ export class ThreadSheetElement extends LitElement {
 
   private group(group: ThreadGroup) {
     const {t} = this.storeController.store;
-    const words = {parent: t('network.thread.parent'), silent: t('network.thread.silent')};
+    const words = {
+      parent: t('network.thread.parent'),
+      silent: t('network.thread.silent'),
+      lan: t('network.thread.signal.lan'),
+    };
     const naming = this.naming?.id === group.id ? this.naming : null;
     return html`<section class="th-group" data-group=${group.id} aria-label=${group.title || nothing}>
       ${

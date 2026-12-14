@@ -56,7 +56,11 @@ export class ThreadCardElement extends LitElement {
     const {view} = this;
     if (!view) return nothing;
     const {t} = this.storeController.store;
-    const words = {parent: t('network.thread.parent'), silent: t('network.thread.silent')};
+    const words = {
+      parent: t('network.thread.parent'),
+      silent: t('network.thread.silent'),
+      lan: t('network.thread.signal.lan'),
+    };
     return html`<section class="thread-card hp-glass" role="group" aria-labelledby="title">
       <div class="th-head">
         <span class="th-badge" aria-hidden="true">${ico('thread', 22)}</span>
