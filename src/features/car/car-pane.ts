@@ -40,8 +40,8 @@ import {forShadow} from '../../ui/styles/host.ts';
 
 /** The range a sheet's trend opens on. */
 const DEFAULT_RANGE: Range = 'day';
-/** The parts whose sheet leads with the car's quick actions: the car itself and the tiles of the lock, the charging switch and this charge. */
-const ACTION_PARTS: ReadonlySet<TrendPart> = new Set<TrendPart>(['hero', 'lock', 'charging', 'session']);
+/** The parts whose sheet leads with the car's quick actions: the car itself and the tiles of the lock, the charging switch, Charge now and this charge. */
+const ACTION_PARTS: ReadonlySet<TrendPart> = new Set<TrendPart>(['hero', 'lock', 'charging', 'chargeNow', 'session']);
 
 /** The sheets' range tabs, worded by `t`. */
 const rangeTabs = (t: Translate): RangeTab[] =>
@@ -254,6 +254,7 @@ export class CarPane extends LitElement {
       case 'lock':
         return t('car.item.lock');
       case 'charging':
+      case 'chargeNow':
       case 'session':
         return t('car.trend.power');
       case 'numbers':
@@ -279,6 +280,7 @@ export class CarPane extends LitElement {
         return html`<hp-charger-controls .inputs=${this.inputs}></hp-charger-controls>`;
       case 'lock':
       case 'charging':
+      case 'chargeNow':
       case 'session':
         return nothing;
       case 'tires':

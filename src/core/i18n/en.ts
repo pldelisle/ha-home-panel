@@ -1930,6 +1930,8 @@ export const en = {
   'car.action.resume': 'Resume charging',
   'car.action.paused': 'Paused',
   'car.action.chargeNow': 'Charge now',
+  'car.chargeNow.on': 'On',
+  'car.chargeNow.off': 'Off',
   'car.action.chargeNowStop': 'Stop charge now',
   'car.action.chargeNowOff': 'Waits for 23:00',
   'car.action.chargeNowOn': 'Until unplugged',
