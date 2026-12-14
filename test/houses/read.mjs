@@ -143,6 +143,21 @@ const NETWORK_CURVES = [
   [/^sensor\.network_upload$/, 3e6, 2e6],
 ];
 
+/** The Québec grid's own ranges (spec 55), `[base, swing]` by id: the demand, the sources and the neighbours in MW, so the long ranges have something to draw; no other entity's curve moves. */
+const QUEBEC_CURVES = [
+  [/^sensor\.quebec_grid_demand$/, 21000, 4000],
+  [/^sensor\.quebec_grid_production$/, 22000, 4000],
+  [/^sensor\.quebec_grid_production_hydro$/, 19500, 3500],
+  [/^sensor\.quebec_grid_production_wind$/, 900, 1200],
+  [/^sensor\.quebec_grid_production_solar$/, 0, 40],
+  [/^sensor\.quebec_grid_production_thermal$/, 20, 40],
+  [/^sensor\.quebec_grid_production_other$/, 350, 40],
+  [/^sensor\.quebec_grid_exchange_net$/, -2400, 1800],
+  [/^sensor\.quebec_grid_exchange_new_england$/, -300, 900],
+  [/^sensor\.quebec_grid_exchange_new_york$/, -1000, 400],
+  [/^sensor\.quebec_grid_exchange_ontario$/, -1300, 200],
+];
+
 /**
  * Smooth made-up curves for the recorder's statistics, one series per known entity id. The rows of an hour or of five minutes start on
  * their boundary, as Home Assistant writes them, whatever minute it is asked at: the last row is the bucket `now` falls in.
@@ -157,7 +172,7 @@ function statisticsOf(states, now, ids, period) {
     for (let i = n; i >= 0; i--) {
       const t = last - i * step,
         w = Math.sin(i / 6) * 0.5 + 0.5;
-      const [, base, swing] = [...AIR_CURVES, ...NETWORK_CURVES].find(([re]) => re.test(id)) ?? [],
+      const [, base, swing] = [...AIR_CURVES, ...NETWORK_CURVES, ...QUEBEC_CURVES].find(([re]) => re.test(id)) ?? [],
         v =
           base !== undefined
             ? base + swing * w
@@ -235,6 +250,12 @@ function historyOf(now, ids, timeZone, m = {}) {
           : {brightness: 120, color_mode: 'hs', rgb_color: [120, 90, 255]},
     },
   ];
+  // the weather entity's temperature over the last two days, one point every three hours with its attributes (the Québec grid's demand chart draws it on its own axis, spec 55); a read without attributes has none
+  const outside = Array.from({length: 17}, (_, i) =>
+    at(48 - i * 3, 'partlycloudy', {
+      temperature: Math.round((-6 + 4 * Math.sin((((16 - i) * 3 - 9) / 24) * 2 * Math.PI)) * 10) / 10,
+    }),
+  );
   const own = id =>
     withLook && id.startsWith('light.')
       ? look(id)
@@ -242,25 +263,27 @@ function historyOf(now, ids, timeZone, m = {}) {
         ? rows
         : id.startsWith('climate.')
           ? unit
-          : id.startsWith('light.')
-            ? lamp
-            : id.startsWith('media_player.')
-              ? /_tv$/.test(id)
-                ? player('on', 'off')
-                : player('playing', 'idle')
-              : id.startsWith('lock.')
-                ? lock
-                : id.startsWith('switch.')
-                  ? toggle
-                  : id.startsWith('number.')
-                    ? amps
-                    : id.startsWith('sensor.') && id.endsWith('_tirepressure')
-                      ? tires
-                      : id === 'sensor.network_speedtest_download'
-                        ? speedTest([590, 605, 598, 612])
-                        : id === 'sensor.network_speedtest_upload'
-                          ? speedTest([38, 40, 39, 41])
-                          : null;
+          : m.no_attributes === false && id.startsWith('weather.')
+            ? outside
+            : id.startsWith('light.')
+              ? lamp
+              : id.startsWith('media_player.')
+                ? /_tv$/.test(id)
+                  ? player('on', 'off')
+                  : player('playing', 'idle')
+                : id.startsWith('lock.')
+                  ? lock
+                  : id.startsWith('switch.')
+                    ? toggle
+                    : id.startsWith('number.')
+                      ? amps
+                      : id.startsWith('sensor.') && id.endsWith('_tirepressure')
+                        ? tires
+                        : id === 'sensor.network_speedtest_download'
+                          ? speedTest([590, 605, 598, 612])
+                          : id === 'sensor.network_speedtest_upload'
+                            ? speedTest([38, 40, 39, 41])
+                            : null;
   const night = nextAtMs(now, [3, 10], timeZone) - 864e5;
   const scope = id => [
     at(30, '0'),

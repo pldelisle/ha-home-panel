@@ -37,6 +37,7 @@ Every section is optional. A section shows only when its entities exist, so a ho
 | Air         | Mila purifiers and air sensors                                                                                                                                                                            |
 | Security    | door, window and motion sensors, UniFi Protect cameras                                                                                                                                                    |
 | Network     | the [UniFi Network](https://www.home-assistant.io/integrations/unifi/) integration                                                                                                                        |
+| Québec grid | the [Québec grid package](examples/packages/quebec-grid.yaml), from Hydro-Québec's open data                                                                                                              |
 | Media       | TVs (Wake-on-LAN), speakers                                                                                                                                                                               |
 | Automations | your automations' own traces, drawn as flow charts                                                                                                                                                        |
 
@@ -352,6 +353,10 @@ The Review tab looks back on a month or a year of the house: the electricity use
 ```
 
 `how` is one of `total`, `mean`, `max`, `min`, `hours_above`, `days_above` and `runs`. What leaves the house: the house's location rounded to about 10 km, to Open-Meteo, only when Environment Canada has no station near and `open_meteo` is not false; and the figures in sentences, to your AI Task, only when one is set. A summary an admin writes is kept in Home Assistant's system data (under `home_panel_review`) so the other screens show it.
+
+### The Québec grid
+
+The Québec grid section shows how much electricity Québec is using right now and how that compares with this time yesterday, the demand over two days, a week, a month or a year, where the electricity comes from (hydro, wind, solar, thermal and the other renewables), what flows to and from the neighbouring grids and what comes in, the shape of the day against yesterday and the energy used each day. It appears in the dock, after Energy (under More on a phone), only when Home Assistant has `sensor.quebec_grid_demand`. The sensors come from the Home Assistant package in [`examples/packages/quebec-grid.yaml`](examples/packages/quebec-grid.yaml), which reads Hydro-Québec's three public feeds; copy it into your `packages/` folder. Nothing in the panel's own config is needed: the outside temperature on the demand chart is your weather entity's (`entities.weather`), drawn when it has history. The week, month and year need Home Assistant's long-term statistics of the package's sensors, so they fill in as the days go by. Production is published about an hour and a half late and the exchanges one to two hours late; each card says the time its figure is for. The data is Hydro-Québec's open data under the CC BY-NC 4.0 licence, and the page always names the source.
 
 ### The Network
 
