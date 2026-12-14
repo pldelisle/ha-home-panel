@@ -2,7 +2,7 @@
 // Pattern: example-based tests over literal data (Meszaros, xUnit Test Patterns): the demand with its comparison and pills, the five charts' data in each range, the mix and its late hour, the neighbours' bars and what comes in; the partial states each have their sentence.
 // The house is a made-up grid shaped like the feeds of 2026-12-13 at 23:20 in Québec (support.ts).
 import {describe, expect, test} from 'vitest';
-import {quebecModel, twoDays, type HistoryState} from '../../../../src/features/quebec-grid/model.ts';
+import {quebecCard, quebecModel, twoDays, type HistoryState} from '../../../../src/features/quebec-grid/model.ts';
 import {deriveGridHistory} from '../../../../src/features/quebec-grid/history.ts';
 import type {Range} from '../../../../src/ui/ranges.ts';
 import type {GridInputs} from '../../../../src/features/quebec-grid/inputs.ts';
@@ -502,5 +502,15 @@ describe('every card in French is a card in English', () => {
           ? Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, shape(inner)]))
           : typeof value;
     expect(shape(model(fullGrid(), READY, 'day', 'fr'))).toEqual(shape(model(fullGrid())));
+  });
+});
+
+describe('one card alone', () => {
+  test('is what the whole model says of it, in every range', () => {
+    for (const range of ['day', 'week', 'month', 'year'] as const) {
+      const whole = model(fullGrid(), READY, range);
+      for (const key of ['now', 'demand', 'mix', 'ties', 'exchanges', 'day', 'daily'] as const)
+        expect(quebecCard(key, fullGrid(), READY, null, range, depsOf('en')), `${key} ${range}`).toEqual(whole[key]);
+    }
   });
 });

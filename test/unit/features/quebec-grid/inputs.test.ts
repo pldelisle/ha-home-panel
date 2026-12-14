@@ -1,5 +1,5 @@
 // readGrid, gridOf and quebecIds: the Québec grid of a house composed into the inputs the model takes, the one memo the page's items share and the ids the page subscribes to.
-// Pattern: example-based tests over literal houses (Meszaros, xUnit Test Patterns): a house with no demand sensor has no grid; the weather entity is read only when the house has it; the memo is by the hass, the config and the formatters.
+// Pattern: example-based tests over literal houses (Meszaros, xUnit Test Patterns): a house with no demand sensor has no grid; the weather entity is read only when the house has it; the memo is by the grid's state objects, the config and the formatters.
 import {describe, expect, test} from 'vitest';
 import {quebecIds} from '../../../../src/features/quebec-grid/ids.ts';
 import {gridOf, readGrid} from '../../../../src/features/quebec-grid/inputs.ts';
@@ -44,6 +44,15 @@ describe('the inputs', () => {
     // another config over the same hass reads again
     const again = {...store, config: {...store.config}};
     expect(gridOf(again)).not.toBe(gridOf(store));
+  });
+
+  test('are not read again for a new hass whose grid states are the same objects, and are when one of them changed', () => {
+    const store = storeOf(houseOf([], [DEMAND]));
+    const first = gridOf(store);
+    const elsewhere = {...store.hass!, states: {...store.hass!.states, 'light.kitchen': entity('light.kitchen', 'on')}};
+    expect(gridOf({...store, hass: elsewhere})).toBe(first);
+    const moved = {...store.hass!, states: {...store.hass!.states, [DEMAND.entity_id]: {...DEMAND, state: '21300'}}};
+    expect(gridOf({...store, hass: moved})?.reading.demand).toBe(21300);
   });
 });
 

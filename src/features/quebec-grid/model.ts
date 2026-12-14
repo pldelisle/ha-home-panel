@@ -1,5 +1,5 @@
 // quebecModel: what the Québec grid page says and draws, worked out from the grid's inputs, the recorder's history and the weather's trace: the demand right now with its pills, the five charts' data, the mix of the latest hour, the neighbours and what comes in.
-// Pattern: a pure function at the language seam (ADR 0013; Bernhardt, functional core): `quebecModel(inputs, history, deps)` returns one view for each card (its words, its figures and, for a chart, `TimeChart` data that `charts.ts` turns into a picture), every word
+// Pattern: a pure function at the language seam (ADR 0013; Bernhardt, functional core): `quebecModel(inputs, history, deps)` returns one view for each card (`quebecCard` one of them alone, for an item or the sheet) (its words, its figures and, for a chart, `TimeChart` data that `charts.ts` turns into a picture), every word
 // through `deps.t` and every number through `deps.fmt`. Times are instants in the house's zone (the provider converted the feeds'); "this time yesterday" and the day's hours are read in that zone. Hours not yet published are never a drop to zero: a series ends where the
 // data does, and the band says why.
 // Must not: import Lit or the DOM, read an entity (the provider does), read the clock or the zone but through `deps` (`now` and `fmt`), hold a string a person reads or a colour value (a catalog key says the words, a token the colour).
@@ -677,6 +677,33 @@ export const subOf = (inputs: GridInputs, {t, fmt}: ModelDeps): string => {
   return last ? t('quebec.sub', {time: fmt.time(last.at)}) : t('quebec.sub.plain');
 };
 
+/** The cards of the page, by what the model calls them. */
+export type CardKey = Exclude<keyof QuebecView, 'sub'>;
+
+/**
+ * One card of the page: what `quebecModel` says of it, worked out alone. An item draws one card and the sheet one chart, so neither works out the six others (the day shape's hourly means and the stacks read every row of the
+ * month) at each update.
+ */
+export function quebecCard<K extends CardKey>(
+  key: K,
+  inputs: GridInputs,
+  state: HistoryState,
+  outside: readonly Point[] | null,
+  range: Range,
+  deps: ModelDeps,
+): QuebecView[K] {
+  const cards: {[P in CardKey]: () => QuebecView[P]} = {
+    now: () => nowView(inputs, state.data, deps),
+    demand: () => demandCard(inputs, state, outside, peakOf('month', inputs, state.data, deps).value, range, deps),
+    mix: () => ({...mixCard(inputs, state, range, deps), ...mixOf(inputs, deps)}),
+    ties: () => tiesView(inputs, deps),
+    exchanges: () => exchangesCard(inputs, state, range, deps),
+    day: () => dayCard(inputs, state, deps),
+    daily: () => dailyCard(state, deps),
+  };
+  return cards[key]();
+}
+
 /**
  * Everything the page says and draws. `range` is the page's one (two days, a week, a month, a year); `history` is what the recorder has given (or why it has not); `outside` the weather entity's temperature over the two days, null while
  * it has none to draw. The month's peak is the demand card's dashed line in every range.
@@ -688,14 +715,15 @@ export function quebecModel(
   range: Range,
   deps: ModelDeps,
 ): QuebecView {
+  const card = <K extends CardKey>(key: K) => quebecCard(key, inputs, state, outside, range, deps);
   return {
-    now: nowView(inputs, state.data, deps),
-    demand: demandCard(inputs, state, outside, peakOf('month', inputs, state.data, deps).value, range, deps),
-    mix: {...mixCard(inputs, state, range, deps), ...mixOf(inputs, deps)},
-    ties: tiesView(inputs, deps),
-    exchanges: exchangesCard(inputs, state, range, deps),
-    day: dayCard(inputs, state, deps),
-    daily: dailyCard(state, deps),
+    now: card('now'),
+    demand: card('demand'),
+    mix: card('mix'),
+    ties: card('ties'),
+    exchanges: card('exchanges'),
+    day: card('day'),
+    daily: card('daily'),
     sub: subOf(inputs, deps),
   };
 }

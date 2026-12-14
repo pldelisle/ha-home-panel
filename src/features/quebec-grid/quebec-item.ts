@@ -1,5 +1,5 @@
 // <hp-quebec-item>: one item of the Québec grid dashboard (spec 55): the demand right now, the demand chart, where the electricity comes from, the neighbours, the exchanges, the shape of the day or the energy used each day, as the page grid's cell.
-// Pattern: humble object (Meszaros, xUnit Test Patterns) over the model: every word and figure is `quebecModel`'s, the charts are `<hp-quebec-chart>`'s over `timeChartPicture`, and the cards are glass in the recipe of Energy's flow card (the title row, the content, the whole card one button when it opens a sheet). A store
+// Pattern: humble object (Meszaros, xUnit Test Patterns) over the model: every word and figure is the model's (`quebecCard`, this cell's card alone), the charts are `<hp-quebec-chart>`'s over `timeChartPicture`, and the cards are glass in the recipe of Energy's flow card (the title row, the content, the whole card one button when it opens a sheet). A store
 // controller on `quebecIds` (ADR 0012), only while the page is on screen; the recorder's history is loaded through the panel's cache (`QuebecHistory`, ADR 0028) and the weather's temperature through `OutsideTrace` (the demand card, for the two days); the range is the bar's (`dashboardRangeContext`),
 // which the sheet's own tabs choose too. A tap on the Demand, Where it comes from, Neighbours or Exchanges card asks the sheet host for the chart sheet (ADR 0021, `<hp-quebec-pane>` answers); the other cards open nothing, so they are no button. Nothing here acts: the page only reads.
 // Must not: read an entity but through `inputs.ts` (`gridOf`), send a command (there is none), open a sheet itself (it asks), word a string the model does not, or hold the range (the pane does).
@@ -17,7 +17,7 @@ import type {Part} from './dashboard.ts';
 import {quebecIds} from './ids.ts';
 import {gridOf} from './inputs.ts';
 import {OutsideTrace, QuebecHistory, hostFor} from './loader.ts';
-import {quebecModel, type ChartCardView, type MixView, type NowView, type QuebecView, type TiesView} from './model.ts';
+import {quebecCard, type ChartCardView, type MixView, type NowView, type QuebecView, type TiesView} from './model.ts';
 import itemOwn from './quebec-item.element.css?inline';
 import './quebec-chart.ts'; // defines <hp-quebec-chart>
 import {CHART_SHEET, type CardSel} from './sheets.ts';
@@ -60,7 +60,8 @@ export class QuebecItemElement extends LitElement {
   private cache: StatisticsCache | undefined;
   private readonly history: QuebecHistory;
   private readonly outside: OutsideTrace;
-  private view: QuebecView | undefined;
+  // the one card this cell draws, worked out alone (`quebecCard`): the other six are the other cells'
+  private view: Partial<QuebecView> | undefined;
 
   constructor() {
     super();
@@ -105,11 +106,13 @@ export class QuebecItemElement extends LitElement {
     const {store} = this.storeController;
     const inputs = gridOf(store);
     this.view = inputs
-      ? quebecModel(inputs, this.history.state, this.outside.trace, this.range, {
-          t: store.t,
-          fmt: store.fmt,
-          now: Date.now(),
-        })
+      ? {
+          [this.which]: quebecCard(this.which, inputs, this.history.state, this.outside.trace, this.range, {
+            t: store.t,
+            fmt: store.fmt,
+            now: Date.now(),
+          }),
+        }
       : undefined;
   }
 
@@ -118,16 +121,18 @@ export class QuebecItemElement extends LitElement {
     if (!view) return nothing;
     switch (this.which) {
       case 'now':
-        return this.renderNow(view.now);
+        return view.now ? this.renderNow(view.now) : nothing;
       case 'mix':
-        return this.renderMix(view.mix);
+        return view.mix ? this.renderMix(view.mix) : nothing;
       case 'ties':
-        return this.renderTies(view.ties);
+        return view.ties ? this.renderTies(view.ties) : nothing;
       case 'demand':
       case 'exchanges':
       case 'day':
-      case 'daily':
-        return this.renderChart(view[this.which]);
+      case 'daily': {
+        const card = view[this.which];
+        return card ? this.renderChart(card) : nothing;
+      }
     }
   }
 
