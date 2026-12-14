@@ -39,6 +39,8 @@ export interface WallboxInputs {
   pause: WallboxSwitch;
   /** The charger's lock: on while it is locked. */
   lock: WallboxSwitch;
+  /** The "Charge now" helper: on while the house asked to charge at once, whatever the schedule or a Hilo challenge says. */
+  chargeNow: WallboxSwitch;
   /** The price per kWh the house set for the charger; null when it set none (the models estimate at `DEFAULT_KWH_PRICE`). */
   price: number | null;
   /** When the status sensor last changed, in milliseconds: since when the charger says what it says, unavailable included; null without the sensor. */
@@ -49,7 +51,7 @@ export interface WallboxInputs {
 const switchWithId = (states: HassEntities, id: string | null): WallboxSwitch => ({id, ...switchOf(states, id)});
 
 export function wallbox(states: HassEntities, config: ResolvedConfig): WallboxInputs {
-  const {evP, wbStatus, wbAmps, wbPause, wbLock, wbPrice} = config.entities;
+  const {evP, wbStatus, wbAmps, wbPause, wbLock, wbChargeNow, wbPrice} = config.entities;
   return {
     power: kilowattsOf(states, evP),
     status: textOf(states, wbStatus),
@@ -65,6 +67,7 @@ export function wallbox(states: HassEntities, config: ResolvedConfig): WallboxIn
     },
     pause: switchWithId(states, wbPause),
     lock: switchWithId(states, wbLock),
+    chargeNow: switchWithId(states, wbChargeNow),
     price: numberOf(states, wbPrice),
     statusSince: wbStatus && states[wbStatus] ? Date.parse(states[wbStatus].last_changed) : null,
   };
@@ -170,9 +173,10 @@ export const wallboxCommands = {
   }),
 };
 
-/** What the Car and Energy read of the charger, so no other subject draws it (spec 31): its switch, its lock and its sensors, as the config names them. */
+/** What the Car and Energy read of the charger, so no other subject draws it (spec 31): its switch, its lock, its charge-now helper and its sensors, as the config names them. */
 export const claimed = (
   _states: HassEntities,
   _registries: unknown,
   {entities: e}: Pick<ResolvedConfig, 'entities'>,
-): string[] => [e.evP, e.wbStatus, e.wbAmps, e.wbPause, e.wbLock, e.wbPrice].filter((id): id is string => !!id);
+): string[] =>
+  [e.evP, e.wbStatus, e.wbAmps, e.wbPause, e.wbLock, e.wbChargeNow, e.wbPrice].filter((id): id is string => !!id);

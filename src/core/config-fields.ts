@@ -160,6 +160,7 @@ const ENTITY_ROWS: Record<GroupId, EntityRow[]> = {
     ['ev_charger_current', ['number']],
     ['ev_charger_pause', ['switch']],
     ['ev_charger_lock', ['lock']],
+    ['ev_charge_now', ['input_boolean']],
     ['ev_charger_price', SENSOR],
   ],
   heatPump: [['heat_pump', ['climate']]],

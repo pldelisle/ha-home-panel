@@ -47,8 +47,10 @@ describe('carIds', () => {
       'number.charger_max_current',
       'sensor.charger_power',
       'sensor.charger_status',
+      // the Hilo challenge sensor, which the charge-now question reads (a default, so the config need not name it)
+      'sensor.hilo_gateway_defi_hilo',
       'switch.charger_pause',
     ]);
-    expect(carIds(storeOf(houseOf([])), null)).toEqual([]);
+    expect(carIds(storeOf(houseOf([])), null)).toEqual(['sensor.hilo_gateway_defi_hilo']);
   });
 });

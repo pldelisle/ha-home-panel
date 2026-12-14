@@ -9,6 +9,8 @@ export const K = {
   amps: overlayKey('amps'),
   /** The charger's lock, by its id. */
   chargerLock: overlayKey('charger-lock'),
+  /** The "Charge now" helper, by its id. */
+  chargeNow: overlayKey('charge-now'),
   /** The car's door lock, by its id. */
   doorLock: overlayKey('door-lock'),
   /** The remote start's switch (the ignition), by its id. */

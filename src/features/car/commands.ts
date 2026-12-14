@@ -1,5 +1,5 @@
 // The Car commands: what a tap on the charger's or the car's controls asks Home Assistant for, as `Command` data.
-// Pattern: Command (Gamma et al.) built by pure functions; the kit's `CommandRunner` sends them, an element holds the value each `holds` key names in the panel's overlay (ADR 0023). The pause switch is
+// Pattern: Command (Gamma et al.) built by pure functions; the kit's `CommandRunner` sends them, an element holds the value each `holds` key names in the panel's overlay (ADR 0023). Charge now is the helper's `input_boolean`. The pause switch is
 // the provider's (`wallboxCommands.pause`: the live pill runs it too). The rules are the legacy `carControl`'s, deleted in #253; the question before remote start and unlock is the element's `<hp-dialog>`.
 // Must not: send anything, read the store or the clock, or word a string (`done` is a catalog key, the runner words it; a name or a time arrives already written).
 import type {Command} from '../../core/commands.ts';
@@ -35,6 +35,15 @@ export const setAmps = (amps: Target, value: number): Command => ({
 
 /** Turns the charging switch on or off, shown at once: the provider's command, which the live pill's "Pause charging" runs too. */
 export const togglePause = wallboxCommands.pause;
+
+/** Turns the "Charge now" helper on or off, shown at once; Home Assistant's own automation does the charging. The element asks first while a Hilo challenge runs. */
+export const toggleChargeNow = (helper: Target, on: boolean): Command => ({
+  domain: 'input_boolean',
+  service: turn(on),
+  data: {entity_id: helper.id},
+  holds: [K.chargeNow(helper.id)],
+  done: {key: on ? 'car.chargeNowOn' : 'car.chargeNowOff'},
+});
 
 /** Locks or unlocks the charger, shown at once. */
 export const toggleChargerLock = (lock: Target, on: boolean): Command => ({

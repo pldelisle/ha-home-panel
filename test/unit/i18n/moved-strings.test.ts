@@ -514,6 +514,15 @@ describe.each([
       'car.chip.allShut',
       'car.chip.cabin',
       'car.history.sub',
+      // Charge now, which came after the move (the EV charging package's helper)
+      'car.action.chargeNow',
+      'car.action.chargeNowStop',
+      'car.action.chargeNowOff',
+      'car.action.chargeNowOn',
+      'car.action.chargeNowTitle',
+      'car.action.chargeNowLine',
+      'car.chargeNowOn',
+      'car.chargeNowOff',
     ],
   ],
   [

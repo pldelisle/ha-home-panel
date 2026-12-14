@@ -57,6 +57,8 @@ panel_custom:
         ev_charger_current: number.charger_max_current
         ev_charger_pause: switch.charger_pause_resume
         ev_charger_lock: lock.charger_lock
+        # the "Charge now" helper of the EV charging package; default: input_boolean.ev_charge_now when it exists. With it the Car's actions row offers Charge now in place of Pause charging
+        ev_charge_now: input_boolean.ev_charge_now
         ev_charger_price: sensor.charger_energy_price
         heat_pump: climate.heat_pump
         hydro_quebec_balance: sensor.hydro_quebec_balance

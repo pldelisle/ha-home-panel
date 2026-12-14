@@ -1863,6 +1863,15 @@ export const fr: Record<MessageKey, string> = {
   'car.action.pause': 'Suspendre la recharge',
   'car.action.resume': 'Reprendre la recharge',
   'car.action.paused': 'En pause',
+  'car.action.chargeNow': 'Recharger maintenant',
+  'car.action.chargeNowStop': 'Arrêter la recharge',
+  'car.action.chargeNowOff': 'Attend 23 h',
+  'car.action.chargeNowOn': 'Jusqu’au débranchement',
+  'car.action.chargeNowTitle': 'Recharger pendant le défi Hilo ?',
+  'car.action.chargeNowLine':
+    'La voiture rechargera pendant le défi, ce qui réduit votre récompense Hilo. Elle s’arrête au débranchement.',
+  'car.chargeNowOn': 'Recharge immédiate, jusqu’au débranchement',
+  'car.chargeNowOff': 'Recharge immédiate arrêtée',
   'car.ampsSet': 'Limite de la Wallbox réglée à {n} A',
   'car.chargerLocked': 'Borne verrouillée',
   'car.chargerUnlocked': 'Borne déverrouillée',
@@ -3374,6 +3383,9 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.entities.ev_charger_lock.label': 'Verrou de la borne',
   'houseSettings.entities.ev_charger_lock.help':
     'Le verrou de la borne de recharge. Sans valeur, ce qui en a besoin reste masqué.',
+  'houseSettings.entities.ev_charge_now.label': 'Recharger maintenant',
+  'houseSettings.entities.ev_charge_now.help':
+    'L’assistant qui lance la recharge tout de suite. Sans valeur, input_boolean.ev_charge_now est utilisé s’il existe.',
   'houseSettings.entities.ev_charger_price.label': 'Prix à la borne',
   'houseSettings.entities.ev_charger_price.help':
     "Le prix de l'énergie à la borne de recharge. Sans valeur, ce qui en a besoin reste masqué.",
