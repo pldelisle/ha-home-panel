@@ -16,11 +16,11 @@ The integration is installed by the household (HACS, then **Thread RSSI** in Dev
 
 What the panel reads, by attributes and never by entity id (the ids are the household's):
 
-| Entity | How it is found | What it carries |
-| --- | --- | --- |
+| Entity                       | How it is found                                                              | What it carries                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ---------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | A device's **status** sensor | a `sensor` of platform `thread_rssi` whose attribute `thread_rssi` is `node` | state: `ok`, `partial`, `empty`, `stale`, `unmeasured`, `not_polled`, `timeout`, `error`, `offline`, `source_down` (any other is unknown); attributes `thread_rssi_id` (an opaque id), `device` (its name), `role` (`leader`, `router`, `reed`, `end_device`, `sleepy`, `detached`, `border_router`), `role_cached`, `links[]` and, on a border router, `radio_neighbors`, `weakest_rssi`, `weakest_peer`, `weakest_peer_id`, `trel_count` |
-| a **link** of `links[]` | the status sensor's attribute | `peer` (a name, or `? <16 hex>` for an address Home Assistant can't name), `peer_id`, `peer_role`, `rssi` (dBm heard by this device), `reverse_rssi` (dBm heard by the peer), `lqi` (0 to 3), `error_rate` (%), `quality` (`good`, `fair`, `poor`, `unknown`, `trel`), `parent` (true for an end device's confirmed parent), `next_hop_for[]` |
-| a **signal** sensor | attribute `thread_rssi` is `signal` | `thread_rssi_id`, `metric` (`rssi`, `reverse_rssi`, `weakest_rssi`), and on a router's per-peer sensor `peer_id`; state in dBm, a measurement, so the recorder keeps its statistics |
+| a **link** of `links[]`      | the status sensor's attribute                                                | `peer` (a name, or `? <16 hex>` for an address Home Assistant can't name), `peer_id`, `peer_role`, `rssi` (dBm heard by this device), `reverse_rssi` (dBm heard by the peer), `lqi` (0 to 3), `error_rate` (%), `quality` (`good`, `fair`, `poor`, `unknown`, `trel`), `parent` (true for an end device's confirmed parent), `next_hop_for[]`                                                                                              |
+| a **signal** sensor          | attribute `thread_rssi` is `signal`                                          | `thread_rssi_id`, `metric` (`rssi`, `reverse_rssi`, `weakest_rssi`), and on a router's per-peer sensor `peer_id`; state in dBm, a measurement, so the recorder keeps its statistics                                                                                                                                                                                                                                                        |
 
 The status sensor's device (`entity.device_id`) is the Matter device in the registry, so its area, its display name and the connection map's node come from there. The integration polls every 5 to 60 minutes (10 by default); "Read 4 min ago" is the status sensor's `last_updated`.
 
@@ -70,21 +70,21 @@ A config option `network.thread.names`, a map of the last 16 hex digits of an ad
 
 ## Québec French (first list)
 
-| English | Français (Québec) |
-| --- | --- |
-| Thread | Thread |
-| Needs attention | À surveiller |
-| Every link is good | Tous les liens sont bons |
+| English                                             | Français (Québec)                                       |
+| --------------------------------------------------- | ------------------------------------------------------- |
+| Thread                                              | Thread                                                  |
+| Needs attention                                     | À surveiller                                            |
+| Every link is good                                  | Tous les liens sont bons                                |
 | Good links / Fair links / Weak link / Not answering | Liens bons / Liens moyens / Lien faible / Ne répond pas |
-| Parent | Parent |
-| Border router ·3a1f | Routeur de périphérie ·3a1f |
-| See all 24 devices | Voir les 24 appareils |
-| By router / Weakest first / Rooms | Par routeur / Plus faibles d'abord / Pièces |
-| Sensor hears Bureau lamp | Le capteur entend Lampe bureau |
-| Frame errors | Erreurs de trame |
-| Link quality (LQI) | Qualité du lien (LQI) |
-| Last heard 3 h ago | Entendu il y a 3 h |
-| Name | Nommer |
+| Parent                                              | Parent                                                  |
+| Border router ·3a1f                                 | Routeur de périphérie ·3a1f                             |
+| See all 24 devices                                  | Voir les 24 appareils                                   |
+| By router / Weakest first / Rooms                   | Par routeur / Plus faibles d'abord / Pièces             |
+| Sensor hears Bureau lamp                            | Le capteur entend Lampe bureau                          |
+| Frame errors                                        | Erreurs de trame                                        |
+| Link quality (LQI)                                  | Qualité du lien (LQI)                                   |
+| Last heard 3 h ago                                  | Entendu il y a 3 h                                      |
+| Name                                                | Nommer                                                  |
 
 ## Out of scope
 
