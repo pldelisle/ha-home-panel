@@ -143,19 +143,19 @@ const NETWORK_CURVES = [
   [/^sensor\.network_upload$/, 3e6, 2e6],
 ];
 
-/** The Québec grid's own ranges (spec 55), `[base, swing]` by id: the demand, the sources and the neighbours in MW, so the long ranges have something to draw; no other entity's curve moves. */
+/** The Québec grid's own ranges (spec 55), `[base, swing]` by id: the demand, the sources and the neighbours in kW, as Home Assistant answers a power statistic asked with `units: {power: 'kW'}` (the panel reads MW), so the long ranges have something to draw; no other entity's curve moves. */
 const QUEBEC_CURVES = [
-  [/^sensor\.quebec_grid_demand$/, 21000, 4000],
-  [/^sensor\.quebec_grid_production$/, 22000, 4000],
-  [/^sensor\.quebec_grid_production_hydro$/, 19500, 3500],
-  [/^sensor\.quebec_grid_production_wind$/, 900, 1200],
-  [/^sensor\.quebec_grid_production_solar$/, 0, 40],
-  [/^sensor\.quebec_grid_production_thermal$/, 20, 40],
-  [/^sensor\.quebec_grid_production_other$/, 350, 40],
-  [/^sensor\.quebec_grid_exchange_net$/, -2400, 1800],
-  [/^sensor\.quebec_grid_exchange_new_england$/, -300, 900],
-  [/^sensor\.quebec_grid_exchange_new_york$/, -1000, 400],
-  [/^sensor\.quebec_grid_exchange_ontario$/, -1300, 200],
+  [/^sensor\.quebec_grid_demand$/, 21000000, 4000000],
+  [/^sensor\.quebec_grid_production$/, 22000000, 4000000],
+  [/^sensor\.quebec_grid_production_hydro$/, 19500000, 3500000],
+  [/^sensor\.quebec_grid_production_wind$/, 900000, 1200000],
+  [/^sensor\.quebec_grid_production_solar$/, 0, 40000],
+  [/^sensor\.quebec_grid_production_thermal$/, 20000, 40000],
+  [/^sensor\.quebec_grid_production_other$/, 350000, 40000],
+  [/^sensor\.quebec_grid_exchange_net$/, -2400000, 1800000],
+  [/^sensor\.quebec_grid_exchange_new_england$/, -300000, 900000],
+  [/^sensor\.quebec_grid_exchange_new_york$/, -1000000, 400000],
+  [/^sensor\.quebec_grid_exchange_ontario$/, -1300000, 200000],
 ];
 
 /**

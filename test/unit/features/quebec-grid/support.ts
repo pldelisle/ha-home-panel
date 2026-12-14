@@ -6,7 +6,7 @@ import {createMessages} from '../../../../src/core/i18n/messages.ts';
 import type {PanelLocaleSpec} from '../../../../src/core/i18n/locale.ts';
 import type {GridInputs} from '../../../../src/features/quebec-grid/inputs.ts';
 import type {ModelDeps} from '../../../../src/features/quebec-grid/model.ts';
-import {deriveGridHistory, type GridHistoryData} from '../../../../src/features/quebec-grid/history.ts';
+import {KW_PER_MW, deriveGridHistory, type GridHistoryData} from '../../../../src/features/quebec-grid/history.ts';
 import {
   quebecGridSeries,
   type DemandRow,
@@ -93,7 +93,7 @@ export const bareGrid = (): GridInputs => ({
   weather: null,
 });
 
-/** The recorder's rows for the package's sensors: `count` buckets of `step` from `start`, the value of each by sensor and index. */
+/** The recorder's rows for the package's sensors: `count` buckets of `step` from `start`, the value of each by sensor and index in MW, written in kW as the recorder answers the API client's `units`. */
 export function rowsFor(
   start: number,
   step: number,
@@ -108,8 +108,8 @@ export function rowsFor(
       Array.from({length: count}, (_, index) => ({
         start: start + index * step,
         end: start + (index + 1) * step,
-        mean: value(id, index),
-        max: value(id, index) + 100,
+        mean: value(id, index) * KW_PER_MW,
+        max: (value(id, index) + 100) * KW_PER_MW,
       })),
     ]),
   );

@@ -1,6 +1,6 @@
 // The Québec grid's history as pure functions: the two windows it asks of the recorder, the series each range draws and the weather's trace behind the demand.
 // Pattern: functional core (Bernhardt, Boundaries), the data half of a humble object (Meszaros): `gridWindows` says what to ask (hourly means and maxima of the value sensors for 30 days, daily ones for a year, so a Week and a Month are slices of one read and a Year is
-// another), `deriveGridHistory` turns the replies into series of `[bucket middle, value]` that the model slices by range, and `outsideTrace` reads the weather entity's temperature out of its state history. The feeds are not recorded: the two-day charts do not come from here.
+// another), `deriveGridHistory` turns the replies (in kW, as the API client asks every power statistic) into series of `[bucket middle, MW]` that the model slices by range, and `outsideTrace` reads the weather entity's temperature out of its state history. The feeds are not recorded: the two-day charts do not come from here.
 // Must not: call the API client or the cache, word anything a person reads, or read the clock or the zone (`now` is passed in; the sensors' ids are the provider's).
 import {DAY_MS, HOUR_MS} from '../../core/figures.ts';
 import type {HistoryPoint} from '../../core/ha.ts';
@@ -51,11 +51,19 @@ export interface GridHistoryData {
   first: number | null;
 }
 
-/** An id's rows as points at the middle of their bucket, the rows with no value of `kind` left out. */
+/**
+ * The recorder answers a power sensor's statistics in kW whatever the sensor's own unit: the API client asks every read with `units: {power: 'kW'}` (src/core/api.ts), so the package's MW come back a thousand times larger.
+ * The series are in MW, as the feeds and the value sensors are.
+ */
+export const KW_PER_MW = 1000;
+
+/** An id's rows as points at the middle of their bucket, in MW, the rows with no value of `kind` left out. */
 function pointsOf(reply: StatsReply, id: string, bucketMs: number, kind: 'mean' | 'max'): Point[] {
   return (reply[id] ?? []).flatMap(row => {
     const value = row[kind];
-    return typeof value === 'number' && Number.isFinite(value) ? [[row.start + bucketMs / 2, value] as Point] : [];
+    return typeof value === 'number' && Number.isFinite(value)
+      ? [[row.start + bucketMs / 2, value / KW_PER_MW] as Point]
+      : [];
   });
 }
 

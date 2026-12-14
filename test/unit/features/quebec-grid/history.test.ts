@@ -45,17 +45,17 @@ describe('what the replies make', () => {
   const hydro = quebecGridSeries().sources.hydro;
   const START = Date.parse('2026-12-12T05:00:00Z');
 
-  test('are points at the middle of their bucket, the means for the series and the maxima for the peaks', () => {
+  test('are points at the middle of their bucket in MW (the recorder answers in kW), the means for the series and the maxima for the peaks', () => {
     const data = deriveGridHistory(
       {
         hour30: {
           [demand]: [
-            {start: START, end: START + HOUR, mean: 21000, max: 21500},
-            {start: START + HOUR, end: START + 2 * HOUR, mean: 22000, max: 22600},
+            {start: START, end: START + HOUR, mean: 21_000_000, max: 21_500_000},
+            {start: START + HOUR, end: START + 2 * HOUR, mean: 22_000_000, max: 22_600_000},
           ],
-          [hydro]: [{start: START, end: START + HOUR, mean: 20000, max: 20100}],
+          [hydro]: [{start: START, end: START + HOUR, mean: 20_000_000, max: 20_100_000}],
         },
-        day365: {[demand]: [{start: START, end: START + DAY, mean: 21500, max: 24000}]},
+        day365: {[demand]: [{start: START, end: START + DAY, mean: 21_500_000, max: 24_000_000}]},
       },
       NOW,
     );
