@@ -4,6 +4,7 @@ import {
   AlertChangeEvent,
   AskAboutEvent,
   BarChangeEvent,
+  ConfigEditEvent,
   EmptyEvent,
   ItemControlEvent,
   DoorViewDismissEvent,
@@ -110,4 +111,11 @@ test('an Ask about request bubbles and is composed, and carries the entity, its 
   expect(e.type).toBe('ask-about');
   expect([e.bubbles, e.composed]).toEqual([true, true]);
   expect(e.detail).toEqual({entity: 'sensor.office_temperature', name: 'Office', kind: 'measure', range: 'week'});
+});
+
+test('a config edit bubbles and is composed, and carries the option’s path and its new value', () => {
+  const e = new ConfigEditEvent('network.thread.names', {'0011223344556677': 'Den hub'});
+  expect(e.type).toBe('config-edit');
+  expect([e.bubbles, e.composed]).toEqual([true, true]);
+  expect(e.detail).toEqual({path: 'network.thread.names', value: {'0011223344556677': 'Den hub'}});
 });

@@ -292,3 +292,11 @@ describe('the Thread test house', () => {
     ).toBe(true);
   });
 });
+
+describe('threadRssi without a state', () => {
+  test('a registry entry whose state is not here yet is no node', () => {
+    const {states, registries, names} = readingOf(houseOf([status('bulb', 'd1', 'ok'), status('plug', 'd2', 'ok')]));
+    const rest = Object.fromEntries(Object.entries(states).filter(([id]) => id !== 'sensor.plug_status'));
+    expect(threadRssi(rest, registries, names, NO_NAMES)?.nodes.map(node => node.id)).toEqual(['n_bulb']);
+  });
+});

@@ -20,6 +20,7 @@ import {
 import {
   deviceIds,
   dnsIds,
+  threadIds,
   equipmentIds,
   healthTileIds,
   internetIds,
@@ -57,6 +58,7 @@ import {
   tileKeyOf,
 } from '../../../../src/features/network/sheets.ts';
 import {HEALTH_IDS} from '../../../../src/providers/home-health.ts';
+import {threadRssiIds} from '../../../../src/providers/thread-rssi.ts';
 import {registriesOf} from '../../../../src/core/registry.ts';
 import {dashboardDefaults} from '../../../../src/shell/page-layout.ts';
 import type {FeatureEnv} from '../../../../src/ui/feature.ts';
@@ -1567,6 +1569,12 @@ describe('the DNS card (Network 12)', () => {
     const [a, b] = [networkModel(inputs, modelDeps(store)), networkModel(bare.inputs, modelDeps(bare.store))];
     expect(a.internet).toEqual(b.internet);
     expect(a.line).toBe(b.line);
+  });
+
+  test('the Thread ids are the Thread RSSI sensors the registries hold, and none without a hass', () => {
+    const {store} = envOf(fullHouse);
+    expect(threadIds(store)).toEqual(threadRssiIds(registriesOf(store.hass!)));
+    expect(threadIds({hass: undefined})).toEqual([]);
   });
 
   test('the ids the card listens to are the two DNS sensors where the config puts them, and nothing else', () => {

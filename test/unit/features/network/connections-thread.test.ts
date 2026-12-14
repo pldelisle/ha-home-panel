@@ -173,6 +173,22 @@ describe('the tree of the Thread test house', () => {
     expect(withThread.byId.get(routerNodeId(NAMEABLE_HUB))?.name).toBe('Border router ·90b2');
   });
 
+  test('a Matter device the integration calls a border router is drawn as a coordinator', () => {
+    const otbr: ThreadInputs = {
+      ...thread,
+      nodes: thread.nodes.map(entry => (entry.deviceId === 't_speaker' ? {...entry, role: 'border_router'} : entry)),
+    };
+    const tree = connectionTree({
+      registries,
+      states,
+      manifests: null,
+      unifi: null,
+      names,
+      thread: {inputs: otbr, routerName: router => routerName(router, t)},
+    });
+    expect(tree.byId.get('t_speaker')?.coordinator).toBe(true);
+  });
+
   test('a device the integration does not report keeps the Thread group and the line that says the path is unknown', () => {
     expect(without.byId.get('t_garage')).toMatchObject({parent: '@group:thread', via: 'unknown', signal: null});
     expect(withThread.byId.get('t_bulb')).toMatchObject({parent: 't_speaker'});
