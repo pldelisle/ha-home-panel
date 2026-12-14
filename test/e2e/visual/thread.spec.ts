@@ -24,7 +24,7 @@ const showSheet = async (house: House) => {
   await fontsLoaded(house);
   await house.tab('network');
   await card(house)
-    .getByRole('button', {name: /^(See all|Voir les) 9/})
+    .getByRole('button', {name: /^(See all|Voir les) 10/})
     .click();
   await expect(sheet(house).locator('section.th-group').first()).toBeVisible();
   await settled(house);
