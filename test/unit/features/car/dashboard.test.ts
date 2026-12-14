@@ -69,6 +69,24 @@ describe('carLayout', () => {
     for (const part of ['lock', 'charging', 'odometer'] as const) expect(hasPart(part, inputs), part).toBe(true);
   });
 
+  test('Charge now is a tile after the charger only where the house has the helper and it answers', () => {
+    const {store} = envOf(fullHouse);
+    const inputs = carOf(store)!;
+    const helper = {id: 'input_boolean.ev_charge_now', on: false, available: true};
+    expect(hasPart('chargeNow', inputs)).toBe(false);
+    const withHelper = {...inputs, charger: {...inputs.charger, chargeNow: helper}};
+    expect(hasPart('chargeNow', withHelper)).toBe(true);
+    expect(
+      carLayout(withHelper)
+        .map(item => item.key)
+        .slice(1, 3),
+    ).toEqual(['car:charger', 'car:chargeNow']);
+    expect(carLayout(withHelper)[2].size).toBe('s');
+    expect(
+      hasPart('chargeNow', {...inputs, charger: {...inputs.charger, chargeNow: {...helper, available: false}}}),
+    ).toBe(false);
+  });
+
   test('a car whose tracker gives no coordinates has no map', () => {
     const {store} = envOf(fullHouse);
     const inputs = carOf(store)!;

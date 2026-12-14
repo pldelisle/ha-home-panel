@@ -34,7 +34,7 @@ import {forShadow} from '../../ui/styles/host.ts';
 import {carArt, carTop} from './car-art.ts';
 import itemOwn from './car-item.element.css?inline';
 import './car-map.ts'; // defines <hp-car-map>
-import {lockCar, setAmps, togglePause, unlockCar} from './commands.ts';
+import {lockCar, setAmps, toggleChargeNow, togglePause, unlockCar} from './commands.ts';
 import {carActions, chargerControls, type ActionsView, type ChargerView} from './controls.ts';
 import {partOf, type CarPart} from './dashboard.ts';
 import {carIds} from './ids.ts';
@@ -99,8 +99,8 @@ export class CarItemElement extends LitElement {
   declare which: CarPart;
   /** The page is on screen: a hidden one listens to no entity, asks for no history and keeps what it drew. */
   declare active: boolean;
-  /** The unlock question is on screen: the lock's badge asks before it sends. */
-  declare private asking: boolean;
+  /** The question on screen: the lock's badge asks before it unlocks, Charge now's before it charges during a Hilo challenge. */
+  declare private asking: 'unlock' | 'chargeNow' | false;
   /** Ford's photo did not load: the drawn car stands in for it until the page goes. */
   declare private imageFailed: boolean;
 
@@ -185,7 +185,9 @@ export class CarItemElement extends LitElement {
       historyError: this.history.error,
     });
     // a question the model no longer asks must not come back later, unasked
-    if (this.asking && !carActions(this.inputs, {t, fmt, overlay: this.overlay})?.lock?.confirm) this.asking = false;
+    const asked = carActions(this.inputs, {t, fmt, overlay: this.overlay});
+    if (this.asking === 'unlock' && !asked?.lock?.confirm) this.asking = false;
+    if (this.asking === 'chargeNow' && !asked?.chargeNow?.confirm) this.asking = false;
   }
 
   protected override render() {
@@ -204,6 +206,8 @@ export class CarItemElement extends LitElement {
         return this.renderLock(inputs);
       case 'charging':
         return this.renderCharging(inputs);
+      case 'chargeNow':
+        return this.renderChargeNow();
       case 'map':
         return this.renderMap(inputs);
       case 'tires':
@@ -446,12 +450,12 @@ export class CarItemElement extends LitElement {
     };
     return html`${this.tile(model, {
       label: lock.label,
-      run: () => (lock.confirm ? (this.asking = true) : this.ask(lockCar(ref), true)),
+      run: () => (lock.confirm ? (this.asking = 'unlock') : this.ask(lockCar(ref), true)),
     })}${
       lock.confirm
         ? html`<hp-dialog
             data-ask="unlock"
-            .open=${this.asking}
+            .open=${this.asking === 'unlock'}
             .heading=${lock.confirm.title}
             .line=${lock.confirm.line}
             .cancelLabel=${lock.confirm.cancel}
@@ -490,6 +494,44 @@ export class CarItemElement extends LitElement {
       },
       pause ? {label: pause.label, run: () => this.ask(togglePause({id: pause.id}, pause.paused), pause.paused)} : null,
     );
+  }
+
+  // Charge now: Off or On with what follows (waits for 23:00, until unplugged) and the badge turns it on or off; on during a Hilo challenge, it asks first
+  private renderChargeNow() {
+    const now = this.actions?.chargeNow;
+    const {t} = this.storeController.store;
+    if (!now) return nothing;
+    return html`${this.tile(
+      {
+        name: t('car.action.chargeNow'),
+        kind: now.line,
+        state: t(now.on ? 'car.chargeNow.on' : 'car.chargeNow.off'),
+        icon: 'bolt',
+        tone: 'car',
+        active: now.on,
+      },
+      {
+        label: now.label,
+        run: () =>
+          now.confirm ? (this.asking = 'chargeNow') : this.ask(toggleChargeNow({id: now.id}, !now.on), !now.on),
+      },
+    )}${
+      now.confirm
+        ? html`<hp-dialog
+            data-ask="chargeNow"
+            .open=${this.asking === 'chargeNow'}
+            .heading=${now.confirm.title}
+            .line=${now.confirm.line}
+            .cancelLabel=${now.confirm.cancel}
+            .confirmLabel=${now.confirm.confirm}
+            @dialog-cancel=${() => (this.asking = false)}
+            @dialog-confirm=${() => {
+              this.asking = false;
+              this.ask(toggleChargeNow({id: now.id}, true), true);
+            }}
+          ></hp-dialog>`
+        : nothing
+    }`;
   }
 
   // the odometer: a figure tile

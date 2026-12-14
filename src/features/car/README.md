@@ -15,7 +15,7 @@ src/features/car/
   README.md
   glance.ts                glance(store): the Home pane's Car tile (the charge, the range, the plug, the locks), #267
   index.ts                 carFeature: the descriptor, `available` from `findCar`
-  dashboard.ts             the page, pure: PARTS, carBar(inputs, {t, fmt}) (the bar and its chips), hasPart, carLayout(inputs), the keys `car:<part>`
+  dashboard.ts             the page, pure (Charge now is a part, `car:chargeNow`, where the house has the helper): PARTS, carBar(inputs, {t, fmt}) (the bar and its chips), hasPart, carLayout(inputs), the keys `car:<part>`
   kinds.ts                 carKinds: one item kind for each part, known while the house has what it shows
   car-item.ts              <hp-car-item>: draws every kind, told which by `which`: the hero card (its lock and plug icons and the charging line), the charger, this charge, the car's numbers, lock, charging and odometer tiles, the tires card and the history's daily bars; the quick actions run here
   car-pane.ts              <hp-car-pane>: the sheets only: the detail sheet (`detailOpen`, `detail`, the part's trend, then its controls) and the history sheet; the store controller on `carIds`, `CarHistory`, `CarTrend`

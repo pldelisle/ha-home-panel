@@ -1864,6 +1864,8 @@ export const fr: Record<MessageKey, string> = {
   'car.action.resume': 'Reprendre la recharge',
   'car.action.paused': 'En pause',
   'car.action.chargeNow': 'Recharger maintenant',
+  'car.chargeNow.on': 'Activée',
+  'car.chargeNow.off': 'Désactivée',
   'car.action.chargeNowStop': 'Arrêter la recharge',
   'car.action.chargeNowOff': 'Attend 23 h',
   'car.action.chargeNowOn': 'Jusqu’au débranchement',

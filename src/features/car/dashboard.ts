@@ -1,6 +1,6 @@
 // carBar, carLayout and the item keys: what Car is as a dashboard (spec 44, ADR 0047): the header bar's properties and the default items of the page, from the car and the charger of the house.
 // Pattern: pure functions over plain data at the language seam (ADR 0013; Bernhardt, functional core), the shape Climate's `dashboard.ts` set: `carBar(inputs, deps): HeaderBarView`, `carLayout(inputs): LayoutItem[]` and the keys
-// the item kinds (`kinds.ts`) are named by, every word through `deps.t`. By default the page is the car (`l`), the charger, this charge, the car's numbers, the map, the tires and the charging history (the lock, the charging switch and the odometer stay kinds); a house with no FordPass
+// the item kinds (`kinds.ts`) are named by, every word through `deps.t`. By default the page is the car (`l`), the charger, Charge now (where the house has the helper), this charge, the car's numbers, the map, the tires and the charging history (the lock, the charging switch and the odometer stay kinds); a house with no FordPass
 // car has none of them, and an item whose devices the house lacks (no Wallbox, no tire readings, no coordinates) is left out, so the page has no empty tile.
 // Must not: import Lit or the DOM, read an entity (`readCarFeature` does), read the clock, word a string but through `deps.t`, or know the shell: a feature never imports it (ADR 0017).
 import type {Formatters} from '../../core/i18n/format.ts';
@@ -15,6 +15,7 @@ import {whereOf} from './model.ts';
 export const PARTS = [
   'hero',
   'charger',
+  'chargeNow',
   'session',
   'numbers',
   'lock',
@@ -76,6 +77,9 @@ export function hasPart(part: CarPart, {car, charger}: CarFeatureInputs): boolea
       return car.lockAvailable;
     case 'charging':
       return charger.pause.id !== null;
+    case 'chargeNow':
+      // the override of a charger that only charges at night: the house's helper, while it answers
+      return charger.chargeNow.id !== null && charger.chargeNow.available;
     case 'tires':
       return Object.values(car.tires).some(tire => tire.psi !== null || tire.state !== null);
     case 'odometer':
@@ -95,6 +99,7 @@ export function hasPart(part: CarPart, {car, charger}: CarFeatureInputs): boolea
 const SIZES: Record<CarPart, Size> = {
   hero: 'l',
   charger: 'w',
+  chargeNow: 's',
   session: 's',
   numbers: 's',
   lock: 's',
@@ -109,7 +114,16 @@ const SIZES: Record<CarPart, Size> = {
  * The parts the page shows with nothing saved. The lock and the charging switch are the hero's chips and the odometer is a line of the numbers card, so the three are not drawn twice;
  * they stay kinds the library offers.
  */
-const DEFAULT_PARTS: readonly CarPart[] = ['hero', 'charger', 'session', 'numbers', 'map', 'tires', 'history'];
+const DEFAULT_PARTS: readonly CarPart[] = [
+  'hero',
+  'charger',
+  'chargeNow',
+  'session',
+  'numbers',
+  'map',
+  'tires',
+  'history',
+];
 
 /**
  * The items of the page with nothing saved, the same for a phone, a tablet and a wide screen (a `w` and an `l` are the phone's full width): the car (`l`), the charger (`w`), this charge and the car's numbers (`s`),
