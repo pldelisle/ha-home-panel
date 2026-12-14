@@ -7,6 +7,7 @@
 import {threadAddress} from '../core/config.ts';
 import type {EntityRegistryEntry, HassEntities, HassEntity, Registries} from '../core/hass.ts';
 import type {Names} from '../core/i18n/names.ts';
+import {areaOf} from '../core/registry.ts';
 import {isAvailable, numberAttributeOf, textAttributeOf} from '../core/states.ts';
 
 /** What a status sensor says; any other value (and `unavailable`) is `unknown`. */
@@ -235,7 +236,8 @@ export function threadRssi(
     const deviceId = entry.device_id ?? null;
     const device = deviceId ? registries.devices?.[deviceId] : undefined;
     const given = textAttributeOf(states, entry.entity_id, 'device');
-    const areaId = device?.area_id ?? entry.area_id ?? '';
+    // the entity's own area, else its device's, as Home Assistant reads it
+    const areaId = areaOf(entry.entity_id, registries);
     return {
       id,
       entityId: entry.entity_id,

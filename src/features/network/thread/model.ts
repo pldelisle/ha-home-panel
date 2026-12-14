@@ -711,19 +711,21 @@ export function threadDevice(
 }
 
 /**
- * The two signal sensors of a link: what the device hears (`rssi`) and what its peer hears (`reverse_rssi`). A sensor that names its peer belongs to that link; an end device's current-parent sensors have no peer, and
- * stand for the link that is its parent. Null while either is missing, which is when the chart is not drawn.
+ * The two signal sensors of a link: what the device hears (`rssi`) and what its peer hears (`reverse_rssi`). A sensor that names its peer belongs to that link. An end device's current sensors have no peer: the
+ * integration gives them to its first link (`sensor.py`, `_link`: the confirmed parent, else the strongest it hears, which is the order the links come in), and an end device with one link has only those, so they stand for
+ * that first link whether or not its parent is confirmed; a router has none. Null while either is missing, which is when the chart is not drawn.
  */
 export function signalsOf(
   inputs: Pick<ThreadInputs, 'signals'>,
-  node: Pick<ThreadNode, 'id'>,
-  link: Pick<ThreadLink, 'peerId' | 'parent'>,
+  node: Pick<ThreadNode, 'id' | 'role' | 'links'>,
+  link: ThreadLink,
 ): {heard: string; heardBy: string} | null {
   const own = inputs.signals.filter(signal => signal.nodeId === node.id);
+  const current = !isRouting(node.role) && (link.parent || node.links[0] === link);
   const find = (metric: 'rssi' | 'reverse_rssi'): string | undefined =>
     (
       own.find(signal => signal.metric === metric && signal.peerId === link.peerId && link.peerId !== null) ??
-      (link.parent ? own.find(signal => signal.metric === metric && signal.peerId === null) : undefined)
+      (current ? own.find(signal => signal.metric === metric && signal.peerId === null) : undefined)
     )?.id;
   const [heard, heardBy] = [find('rssi'), find('reverse_rssi')];
   return heard && heardBy ? {heard, heardBy} : null;

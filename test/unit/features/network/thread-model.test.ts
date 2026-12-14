@@ -9,6 +9,7 @@ import {threadRssi, type ThreadInputs} from '../../../../src/providers/thread-rs
 import {
   CARD_ROWS,
   meterStrip,
+  signalsOf,
   threadCard,
   threadDevice,
   threadSheet,
@@ -238,6 +239,21 @@ describe('the device sheet', () => {
       heardBy: 'sensor.garage_door_sensor_thread_heard_by',
     });
     expect(device('n_front_door').signals).toBeNull();
+  });
+
+  test("an end device's current sensors (no peer) stand for its first link even when its parent is not confirmed; a router has none", () => {
+    const link = {...inputs.nodes.find(node => node.id === 'n_garage_door_sensor')!.links[0], parent: false};
+    const signals = [
+      {id: 'sensor.a', nodeId: 'n_x', metric: 'rssi' as const, peerId: null},
+      {id: 'sensor.b', nodeId: 'n_x', metric: 'reverse_rssi' as const, peerId: null},
+    ];
+    expect(signalsOf({signals}, {id: 'n_x', role: 'sleepy', links: [link]}, link)).toEqual({
+      heard: 'sensor.a',
+      heardBy: 'sensor.b',
+    });
+    expect(signalsOf({signals}, {id: 'n_x', role: 'router', links: [link]}, link)).toBeNull();
+    const second = {...link, peerId: 'n_other'};
+    expect(signalsOf({signals}, {id: 'n_x', role: 'sleepy', links: [link, second]}, second)).toBeNull();
   });
 
   test('a router with several peers lists them weakest first, and the peer asked for chooses the link and its sensors', () => {

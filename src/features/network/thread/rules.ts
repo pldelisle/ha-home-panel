@@ -120,8 +120,9 @@ const linkKey = (node: Pick<ThreadNode, 'id'>, link: Pick<ThreadLink, 'peerId' |
   [node.id, link.peerId ?? link.address ?? ''].sort().join('|');
 
 /**
- * The standing of each device, the link it stands for counted once: a router's weakest link is often an end device's parent, and both report it, so the end device (the one the link is about) keeps it and the router, whose
- * weakest link is that one, says nothing more of it. A device that does not answer keeps its place whatever its link was.
+ * The standing of each device, the link it stands for counted once: two routers each report the link between them (the integration leaves a router's children out of its links, `mesh.py`, so a parent link is
+ * reported by the end device alone), so when two routers stand for the same link the first by name keeps it and the other says nothing more of it; end devices come first, so a link one of them stands for is theirs.
+ * A device that does not answer keeps its place whatever its link was.
  */
 function standings(inputs: Pick<ThreadInputs, 'nodes'>): Standing[] {
   const seen = new Set<string>();

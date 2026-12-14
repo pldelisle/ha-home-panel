@@ -140,7 +140,10 @@ export class ThreadDeviceElement extends LitElement {
 
   // The chart once the rows of both sensors are in and have a point each; before, a line that says why not: the history is on its way, it failed, or the link has none to draw yet.
   private chart(view: ThreadDeviceView) {
-    const {built} = this;
+    // a reply is drawn only for the link it was asked for: another peer picked waits for its own
+    const asked = view.signals ? `/${view.signals.heard}/${view.signals.heardBy}` : null;
+    const loaded = asked !== null && this.loaded?.key.endsWith(asked) ? this.loaded : undefined;
+    const built = loaded && this.built?.loaded === loaded ? this.built : undefined;
     if (built && view.signals) {
       return html`<div class="legend">
           <span><b style="background: var(--l-thread)"></b>${view.legend.heard}</span>
@@ -151,7 +154,7 @@ export class ThreadDeviceElement extends LitElement {
     const {t} = this.storeController.store;
     const note = this.failed
       ? t('network.history.failed')
-      : view.signals && !this.loaded
+      : view.signals && !loaded
         ? t('network.history.loading')
         : view.chartEmpty;
     return html`<p class="loading">${note}</p>`;
