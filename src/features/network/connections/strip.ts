@@ -6,6 +6,7 @@ import type {HassEntities, Registries} from '../../../core/hass.ts';
 import type {Formatters} from '../../../core/i18n/format.ts';
 import type {Translate} from '../../../core/i18n/messages.ts';
 import type {IconName} from '../../../ui/icons.ts';
+import {signalWord} from '../thread/model.ts';
 import {nodeIcons} from './icons.ts';
 import {openOf, type OpenRequest} from './open.ts';
 import {pathOf, type ConnectionModel, type EdgeKind, type NodeState} from './model.ts';
@@ -29,6 +30,8 @@ export interface StripView {
   sentence: string;
   /** The device's own link, in a word. */
   link: string;
+  /** How well a Thread device hears its parent ("Weak signal"), from the Thread RSSI integration (spec 56); null for any other device. */
+  signal: string | null;
   state: NodeState;
   stateWord: string;
   seen: string;
@@ -78,6 +81,7 @@ export function stripOf(
     hops,
     sentence: pathWords(path, tree.byId, t),
     link: linkWord(node.link!, t),
+    signal: node.signal && node.signal !== 'unknown' && node.signal !== 'lan' ? signalWord(node.signal, t) : null,
     state: node.state,
     stateWord: t(`network.connections.state.${node.state}`),
     seen:

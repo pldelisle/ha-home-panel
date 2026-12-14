@@ -47,6 +47,8 @@ export interface LayoutEdge {
   to: string;
   /** The line's kind, as the model gives it; the drawing picks the dash from it. */
   via: EdgeKind;
+  /** The line joins a Thread device to a parent it hears weakly (spec 56): drawn in the critical colour, and said in the device's words. */
+  weak: boolean;
   /** An SVG path (`M x y` then `V` and `H` steps). */
   path: string;
 }
@@ -94,7 +96,7 @@ function build(model: ConnectionModel, shift: number, homeX: number): Connection
     return placed;
   };
   const line = (from: string, to: string, path: string): void => {
-    edges.push({from, to, via: node(to).via as EdgeKind, path});
+    edges.push({from, to, via: node(to).via as EdgeKind, weak: node(to).signal === 'weak', path});
   };
   const x0 = LAYOUT.margin + shift;
   const home = put(HOME_ID, {x: homeX, y: LAYOUT.margin, ...LAYOUT.home, leaf: false});

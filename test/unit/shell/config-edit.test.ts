@@ -5,7 +5,7 @@ const saved = (config: Record<string, unknown>) => ({version: 1, config});
 
 const apiOf = (held: unknown, fail?: Error) => ({
   getSystemData: vi.fn(() => Promise.resolve(held)),
-  setSystemData: vi.fn((_key: string, _value: unknown) => (fail ? Promise.reject(fail) : Promise.resolve())),
+  setSystemData: vi.fn(() => (fail ? Promise.reject(fail) : Promise.resolve())),
 });
 
 describe('editableConfig', () => {

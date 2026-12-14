@@ -48,6 +48,8 @@ import {
   AP_SHEET,
   INTERNET_SHEET,
   CONNECTIONS_SHEET,
+  THREAD_DEVICE_SHEET,
+  THREAD_SHEET,
   SWITCH_SHEET,
   TILE_SHEET,
   apKeyOf,
@@ -308,7 +310,7 @@ describe('the inputs', () => {
   });
 
   test('a house with no integration and no bridge has none of either', () => {
-    expect(inputsOf(houseOf([])).inputs).toEqual({unifi: null, health: null, watch: []});
+    expect(inputsOf(houseOf([])).inputs).toEqual({unifi: null, health: null, thread: null, watch: []});
   });
 
   test('a house with the bridge alone has its health and no UniFi', () => {
@@ -1034,7 +1036,15 @@ describe('the descriptor', () => {
       color: 'var(--m-teal)',
       phoneBar: false,
     });
-    expect(networkFeature.overSheets).toEqual([SWITCH_SHEET, AP_SHEET, TILE_SHEET, INTERNET_SHEET, CONNECTIONS_SHEET]);
+    expect(networkFeature.overSheets).toEqual([
+      SWITCH_SHEET,
+      AP_SHEET,
+      TILE_SHEET,
+      INTERNET_SHEET,
+      CONNECTIONS_SHEET,
+      THREAD_SHEET,
+      THREAD_DEVICE_SHEET,
+    ]);
     expect([SWITCH_SHEET, AP_SHEET, TILE_SHEET, INTERNET_SHEET, CONNECTIONS_SHEET]).toEqual([
       'network.switch',
       'network.ap',

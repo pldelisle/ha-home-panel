@@ -7,7 +7,7 @@
 // The partial states are `sheetStateOf`'s (`states.ts`): until the registries have arrived the sheet says the devices are being read and draws no picture; while the manifests are on their way the picture is drawn from the tables with the same line; a house with no equipment layer or no device says so under the picture.
 // Must not: read an entity but through `source.ts` (the model's tree), place or draw a box (the layout and <hp-connection-drawing> do), send a command (this map is for monitoring), import another feature (a device's own sheet is asked for through the usual sheet event, with the ids `open.ts` names), or hold a string the household reads.
 import {ContextConsumer} from '@lit/context';
-import {LitElement, html, nothing, svg, unsafeCSS, type TemplateResult} from 'lit';
+import {LitElement, html, nothing, svg, unsafeCSS, type PropertyValues, type TemplateResult} from 'lit';
 import type {PanelApi} from '../../core/api.ts';
 import {registriesOf} from '../../core/registry.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
@@ -24,7 +24,7 @@ import linesCss from './connection-lines.element.css?inline';
 import outlineCss from './connection-outline.element.css?inline';
 import {FOLD, type NodePickEvent} from './connection-drawing.ts';
 import './connection-drawing.ts'; // defines <hp-connection-drawing>
-import {chipsOf, pressChip, summaryOf, type Chip, type Selection} from './connections/controls.ts';
+import {chipsOf, linksOf, pressChip, summaryOf, type Chip, type Selection} from './connections/controls.ts';
 import {nodeIcons} from './connections/icons.ts';
 import {connectionLayout} from './connections/layout.ts';
 import {keptFor, outlineOf, type OutlineGroup, type OutlineRow} from './connections/outline.ts';
@@ -64,12 +64,15 @@ const LEGEND: readonly EdgeKind[] = [
 
 export class ConnectionMapElement extends LitElement {
   static override properties = {
+    detail: {attribute: false},
     selection: {state: true},
     query: {state: true},
     shown: {state: true},
     chosen: {state: true},
     groups: {state: true},
   };
+  /** What the sheet host was asked to show: `{links: ['thread']}` opens with that link type's chip pressed (the Thread card's On the map); none for the Whole house button. */
+  declare detail: unknown;
   /** The chips pressed. */
   declare private selection: Selection;
   /** The search field's text. */
@@ -113,6 +116,7 @@ export class ConnectionMapElement extends LitElement {
 
   constructor() {
     super();
+    this.detail = undefined;
     this.selection = {links: new Set(), offline: false};
     this.query = '';
     this.shown = new Set();
@@ -125,7 +129,9 @@ export class ConnectionMapElement extends LitElement {
     super.disconnectedCallback();
   }
 
-  protected override willUpdate(): void {
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    // a request that names link types opens the sheet with their chips pressed
+    if (changed.has('detail')) this.selection = {links: new Set(linksOf(this.detail)), offline: false};
     const {store} = this.storeController;
     const answer = this.loader?.get(this);
     this.tree = connectionTreeOf(store, answer ?? null);
@@ -335,7 +341,12 @@ export class ConnectionMapElement extends LitElement {
     const {t} = this.storeController.store;
     const seen = tree.byId.get(row.id)?.lastSeen ?? null;
     const sub = chosen
-      ? [chosen.link, chosen.stateWord, seen === null ? '' : t('network.connections.outline.seen', {when: chosen.seen})]
+      ? [
+          chosen.link,
+          chosen.signal,
+          chosen.stateWord,
+          seen === null ? '' : t('network.connections.outline.seen', {when: chosen.seen}),
+        ]
           .filter(Boolean)
           .join(' · ')
       : row.sub;
@@ -478,6 +489,12 @@ export class ConnectionMapElement extends LitElement {
       <dl class="facts">
         <dt>${t('network.connections.strip.link')}</dt>
         <dd>${strip.link}</dd>
+        ${
+          strip.signal
+            ? html`<dt>${t('network.connections.strip.signal')}</dt>
+                <dd>${strip.signal}</dd>`
+            : nothing
+        }
         <dt>${t('network.connections.strip.state')}</dt>
         <dd>${strip.stateWord}</dd>
         <dt>${t('network.connections.strip.seen')}</dt>

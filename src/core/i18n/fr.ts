@@ -419,6 +419,7 @@ export const fr: Record<MessageKey, string> = {
   'network.connections.strip.hint': 'Touchez un appareil pour voir son chemin jusqu’à Home Assistant',
   'network.connections.strip.path': 'Chemin jusqu’à Home Assistant',
   'network.connections.strip.link': 'Lien',
+  'network.connections.strip.signal': 'Signal',
   'network.connections.strip.state': 'État',
   'network.connections.strip.seen': 'Vu',
   'network.connections.strip.network': 'Réseau',

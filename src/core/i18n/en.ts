@@ -434,6 +434,7 @@ export const en = {
   'network.connections.strip.hint': 'Tap a device to see its path to Home Assistant',
   'network.connections.strip.path': 'Path to Home Assistant',
   'network.connections.strip.link': 'Link',
+  'network.connections.strip.signal': 'Signal',
   'network.connections.strip.state': 'State',
   'network.connections.strip.seen': 'Last seen',
   'network.connections.strip.network': 'Network',

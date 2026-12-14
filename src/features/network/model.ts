@@ -225,6 +225,9 @@ type LineDeps = Pick<NetworkModelDeps, 't' | 'fmt' | 'now'>;
 export const hasInternet = ({unifi, health}: NetworkInputs): boolean =>
   !!health?.internet || !!health?.scopes.internet || (unifi?.latency.length ?? 0) > 0;
 
+/** Whether the house has the Thread signal (spec 56): the Thread RSSI integration has a device's status sensor. Without it there is no Thread tile, no card and no sheet. */
+export const hasThread = ({thread}: NetworkInputs): boolean => thread !== null;
+
 /** The count of devices on the network in words, or '' when the house has no tracker to count: "nothing known" is not "0 devices". */
 function lineOf(unifi: UnifiInputs | null, t: Translate): string {
   return unifi && unifi.clients.total > 0 ? t('network.devices', {n: unifi.clients.connected}) : '';

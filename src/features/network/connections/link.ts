@@ -5,7 +5,7 @@
 // the call needs no admin and what a house without the manifests gets), and Home Assistant's registries (`via_device_id`, `connections`, which any signed-in person has).
 // What `linkOf` gives: `zigbee`, `zwave`, `thread`, `bluetooth`, `cloud` or `network` (a local-network device whose cable or Wi-Fi is not known). `ethernet` and `wifi` are in the type because the map
 // draws them, but they come from the UniFi trackers (ticket 4), never from here. A device with `via_device_id` keeps its own link: the via device is its hub, not its path.
-// A Matter device is `thread` only when the registry says so: a `thread` connection, or a via device that is a Thread border router (Matter's own integration sets neither today, so Matter reads as `network`).
+// A Matter device is `thread` only when the registry says so: a `thread` connection, a via device that is a Thread border router (Matter's own integration sets neither today, so Matter reads as `network`), or a sensor of the Thread RSSI integration (spec 56).
 // Must not: draw anything, word anything a person reads, call Home Assistant, read the clock, match on a name or an entity id, class a device the owner's rule leaves out (below), or import the shell or another feature.
 // The owner's rule (spec 27, amendment 6; spec 54, Rules): nothing about the NAS or the home server is ever classed or drawn, so `linkOf` answers null for an integration in `EXCLUDED_INTEGRATIONS`
 // and for a device whose model or manufacturer says NAS or names a NAS maker. A device with no entity has no platform to class by: null too, and the map leaves it out, except a radio coordinator
@@ -45,7 +45,14 @@ export const EXCLUDED_INTEGRATIONS: ReadonlySet<string> = new Set([
 const NAS_WORDS =
   /(?<![a-z])(?:ready)?nas(?![a-z])|diskstation|rackstation|synology|qnap|truenas|ixsystems|unraid|asustor|terramaster/i;
 
-const RADIO: Readonly<Record<string, Link>> = {zha: 'zigbee', zwave_js: 'zwave', thread: 'thread', otbr: 'thread'};
+// `thread_rssi` is the Thread RSSI integration (spec 56): it adds its sensors to the Matter device it reads, so a device that has them is on Thread, which Matter's own entities never say
+const RADIO: Readonly<Record<string, Link>> = {
+  zha: 'zigbee',
+  zwave_js: 'zwave',
+  thread: 'thread',
+  otbr: 'thread',
+  thread_rssi: 'thread',
+};
 
 /** The integrations that are one border router's own: any of their devices is a radio coordinator. */
 const OWN_COORDINATOR_PLATFORMS: ReadonlySet<string> = new Set(['thread', 'otbr']);

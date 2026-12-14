@@ -4,6 +4,7 @@
 // Must not: import Lit, the DOM or the shell, read the clock, hold text a person reads (a catalog key says it), or decide where a device hangs (the model does).
 import type {MessageKey} from '../../../core/i18n/en.ts';
 import type {Translate} from '../../../core/i18n/messages.ts';
+import {signalWord} from '../thread/model.ts';
 import type {Link} from './link.ts';
 import {type Branch, type ConnectionCounts, type ConnectionNode, type EdgeKind, type PathStep} from './model.ts';
 
@@ -103,7 +104,13 @@ export function nodeWords(node: ConnectionNode, t: Translate): NodeWords {
     default:
       return {
         title: node.name as string,
-        sub: node.state === 'offline' ? t('network.connections.offline') : roleWord(node, t),
+        // a Thread device that hears its parent weakly says so where it is read (spec 56): the line is drawn in the critical colour too, but colour is never the only word
+        sub:
+          node.state === 'offline'
+            ? t('network.connections.offline')
+            : node.signal === 'weak'
+              ? signalWord('weak', t)
+              : roleWord(node, t),
       };
   }
 }
@@ -118,14 +125,12 @@ export function pathWords(path: readonly PathStep[], byId: ReadonlyMap<string, C
   let said = '';
   path.slice(0, -1).forEach(({via}, index) => {
     const hop = via === 'network' ? '' : t(PATH_WORDS[via as Exclude<EdgeKind, 'network'>]);
-    // a group's line repeats the line of the device under it: said once
+    // a group's line repeats the line of the device under it, and a device's the line of the one it goes through when they are the same (Thread through two routers): said once, until another line is
     if (hop && hop !== said) parts.push(hop);
     said = hop || said;
     const next = byId.get(path[index + 1].id) as ConnectionNode;
-    if (next.role === 'device' || next.role === 'equipment') {
+    if (next.role === 'device' || next.role === 'equipment')
       parts.push(t('network.connections.path.through', {name: next.name as string}));
-      said = '';
-    }
   });
   parts.push(t('network.connections.path.home'));
   return parts.join(', ');

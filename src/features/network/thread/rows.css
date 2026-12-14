@@ -1,0 +1,149 @@
+/*
+ * The rows of a Thread list (spec 56), adopted by the card and the sheet (`threadRow`): a button with the device's name over its room and role, then, in the card, the peer it hears ("→ Bureau lamp" and a Parent tag) or when it was last heard,
+ * then the signal bars with both readings ("-89 / -86") and the frame errors; a device that does not answer has a dot and "Not answering" where the signal is. A narrow list (a phone) puts the peer on a line under the name and the figures at the end of the first; a wide one
+ * puts everything on one line. The list is a container of its own, so the sheet's two columns and the card's full width each choose by their own width.
+ */
+.th-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  container-type: inline-size;
+}
+.th-list > li {
+  border-top: 1px solid var(--line);
+}
+.th-list > li:first-child {
+  border-top: 0;
+}
+.th-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: 'who sig err';
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 0;
+  border: 0;
+  border-radius: var(--shape-control-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.th-row:hover {
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+.th-row:focus-visible {
+  outline: var(--focus-width, 2px) solid var(--focus-color, var(--c-home));
+  outline-offset: -2px;
+}
+.th-row.via {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: 'who sig err' 'via via via';
+}
+.th-who {
+  grid-area: who;
+  display: grid;
+  min-width: 0;
+}
+.th-who b {
+  font-size: calc(14.5px * var(--tx, 1));
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.th-who small {
+  color: var(--fg2);
+  font-size: calc(12px * var(--tx, 1));
+  font-weight: 600;
+}
+.th-via {
+  grid-area: via;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx, 1));
+  font-weight: 600;
+}
+.th-via svg {
+  flex: none;
+}
+.th-peer {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.th-par {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--shape-code);
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  font-size: calc(11px * var(--tx, 1));
+  font-style: normal;
+  font-weight: 700;
+}
+.th-sig {
+  grid-area: sig;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.th-dbm {
+  font-size: calc(13.5px * var(--tx, 1));
+  font-weight: 700;
+  white-space: nowrap;
+}
+.th-dbm small {
+  margin: 0 4px;
+  color: var(--fg2);
+  font-weight: 600;
+}
+.th-err {
+  grid-area: err;
+  min-width: 3.2em;
+  text-align: end;
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx, 1));
+  font-weight: 600;
+  white-space: nowrap;
+}
+.th-err.hi {
+  color: var(--crit);
+  font-weight: 700;
+}
+.th-state {
+  grid-column: sig-start / err-end;
+  grid-row: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  font-size: calc(13px * var(--tx, 1));
+  font-weight: 700;
+  white-space: nowrap;
+}
+.th-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--crit);
+}
+/* a wide list: the peer between the name and the figures, all on one line */
+@container (width >= 620px) {
+  .th-row.via {
+    grid-template-columns: minmax(0, 1fr) auto auto 3.2em;
+    grid-template-areas: 'who via sig err';
+    column-gap: 18px;
+  }
+  .th-row.via .th-via {
+    justify-content: flex-end;
+  }
+  .th-row.via .th-sig {
+    min-width: 128px;
+  }
+}

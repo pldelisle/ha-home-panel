@@ -1,12 +1,13 @@
 // Where the connection map reads from (spec 54, ticket 3): the manifests of the integrations through the API client, the tree of the house at the store's hass, and the entity ids the sheet listens to.
 // Pattern: lazy load (Fowler, PoEAA) over the provider's `loadManifests` (one read for each API client, shared by the button on the map card and the sheet, as `historyFor` shares the strips), and a memoized read like `networkOf`:
-// the tree is rebuilt only when the hass, the names, the manifests, the equipment or the household's hidden devices change. A host that asks is told to draw again when the manifests arrive; until then (and for a house whose call fails) the provider's tables class the devices.
+// the tree is rebuilt only when the hass, the names, the manifests, the equipment, the Thread signal or the household's hidden devices change. A host that asks is told to draw again when the manifests arrive; until then (and for a house whose call fails) the provider's tables class the devices.
 // Must not: call Home Assistant but through the API client, retry a failed call (the tables stand in), draw or word anything, read the clock, or keep a reply for another API client.
 import type {PanelApi} from '../../../core/api.ts';
 import type {PanelStore} from '../../../core/store.ts';
 import {registriesOf} from '../../../core/registry.ts';
 import {loadManifests, type Manifests} from '../../../providers/integration-manifests.ts';
 import {networkOf} from '../inputs.ts';
+import {routerName} from '../thread/model.ts';
 import {clientsOf} from './clients.ts';
 import {connectionTree, type ConnectionModel} from './model.ts';
 
@@ -51,12 +52,19 @@ export function manifestLoaderFor(api: Pick<PanelApi, 'manifests'>): ManifestLoa
   return loader;
 }
 
-type Reading = Pick<PanelStore, 'hass' | 'names' | 'config'>;
+type Reading = Pick<PanelStore, 'hass' | 'names' | 'config' | 't'>;
 
 // the tree last read for a hass, as `networkOf` keeps its inputs: a button and a sheet that ask for the same house read it once
 const memo = new WeakMap<
   object,
-  {names: object; unifi: object | null; manifests: object | null; hide: readonly string[]; tree: ConnectionModel}
+  {
+    names: object;
+    unifi: object | null;
+    thread: object | null;
+    manifests: object | null;
+    hide: readonly string[];
+    tree: ConnectionModel;
+  }
 >();
 
 /** The tree of the house as the store has it now, classed with these manifests (null: the provider's tables), or null before Home Assistant has answered. */
@@ -64,14 +72,32 @@ export function connectionTreeOf(store: Reading, manifests: Manifests | null): C
   const {hass, names, config} = store;
   if (!hass) return null;
   const hide = config.network.hide;
-  const unifi = networkOf(store)?.unifi ?? null;
+  const inputs = networkOf(store);
+  const unifi = inputs?.unifi ?? null;
+  const thread = inputs?.thread ?? null;
   const hit = memo.get(hass);
-  if (hit && hit.names === names && hit.unifi === unifi && hit.manifests === manifests && hit.hide === hide)
+  if (
+    hit &&
+    hit.names === names &&
+    hit.unifi === unifi &&
+    hit.thread === thread &&
+    hit.manifests === manifests &&
+    hit.hide === hide
+  )
     return hit.tree;
   const registries = registriesOf(hass);
   const clients = clientsOf(unifi, registries, hass.states, names);
-  const tree = connectionTree({registries, states: hass.states, manifests, unifi, names, clients, hide});
-  memo.set(hass, {names, unifi, manifests, hide, tree});
+  const tree = connectionTree({
+    registries,
+    states: hass.states,
+    manifests,
+    unifi,
+    names,
+    clients,
+    hide,
+    thread: thread && {inputs: thread, routerName: router => routerName(router, store.t)},
+  });
+  memo.set(hass, {names, unifi, thread, manifests, hide, tree});
   return tree;
 }
 

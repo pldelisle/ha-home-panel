@@ -37,6 +37,9 @@ export const ICONS = {
   globe: svg`<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c-2.6 2.5-3.8 5.3-3.8 8.5s1.2 6 3.8 8.5M12 3.5c2.6 2.5 3.8 5.3 3.8 8.5s-1.2 6-3.8 8.5"/>`,
   // the DNS card of the Network subject (spec 27): a signpost, two arrows pointing opposite ways from one post, which is what a lookup does: it says which way a name goes
   dns: svg`<path d="M12 3v18M12 5.5H6.5l-2.5 2.75L6.5 11H12M12 12.5h5.5l2.5 2.75L17.5 18H12"/>`,
+  // the Thread signal (spec 56): an arrow from a device to its parent router, and a pen for the button that names a border router
+  arrow: svg`<path d="M4.5 12h15M14 6.5l5.5 5.5-5.5 5.5"/>`,
+  pen: svg`<path d="M4 20l1-4.2L16.2 4.6a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.2 19zM14.5 6.3l3.2 3.2"/>`,
   download: svg`<path d="M12 4v10M7.5 10 12 14.5l4.5-4.5M5 19h14"/>`,
   wind: svg`<path d="M4 17c2-6 14-6 16 0M7 13l-1-3M12 12V8M17 13l1-3"/>`,
   // the Québec grid subject (spec 55): a transmission tower, a leaf (the other renewables), two opposed arrows (the neighbours' exchanges) and four bars of different heights (the demand)
