@@ -1,0 +1,182 @@
+# Québec grid - Hydro-Québec open data for the Home panel's "Québec grid" pane (package), 2026-12-14.
+#
+# The pane is modelled on https://electricite-quebec.info (HEC Montréal), which reads the same
+# three public Hydro-Québec feeds. Licence: CC BY-NC 4.0, credit Hydro-Québec (the pane shows it).
+#
+#   Demand        every 15 min, rolling 48 h, almost live
+#                 https://www.hydroquebec.com/data/documents-donnees/donnees-ouvertes/json/demande.json
+#   Production    hourly (at :30) by source, rolling 48 h. Hydro, wind, solar, other: about 90 min
+#                 late. Thermal (Bécancour): about 6 h late.
+#                 https://www.hydroquebec.com/data/documents-donnees/donnees-ouvertes/json/production.json
+#   Exchanges     hourly flows with the four neighbours, rolling 48 h, + = out of Québec (export),
+#                 - = into Québec (import). New Brunswick is often empty. Importations_Sources says
+#                 what the imports are made of (gas, nuclear, hydro, wind...).
+#                 https://donnees.solutions.hydroquebec.com/donnees-ouvertes/data/json/importexport.json
+#
+# Times in the feeds are Montréal local time without an offset (e.g. "2026-12-13T23:15:00").
+#
+# Two kinds of sensors:
+#   1. Value sensors (MW, state_class measurement): the latest published value. HA keeps their
+#      history and hourly long-term statistics, which the pane uses for Week, Month, Year, the
+#      30-day day shape and the peaks. Their history is stamped when HA read the value, so
+#      production and exchanges sit 1.5 to 3 h later than the hour they describe.
+#   2. Feed sensors (*_feed): state = time of the newest data point, attribute `details` = the
+#      feed's 48 h as published. The pane draws its 2-day charts from these with the real times.
+#      They are large and change every poll: leave them out of the recorder in configuration.yaml
+#      (recorder: exclude: entities: [sensor.quebec_grid_demand_feed, sensor.quebec_grid_production_feed, sensor.quebec_grid_exchange_feed]).
+#
+# Contract for the panel (entity ids are fixed; the pane shows when sensor.quebec_grid_demand exists):
+#   sensor.quebec_grid_demand                    MW, latest 15-min demand
+#   sensor.quebec_grid_production                MW, total production (latest complete hour)
+#   sensor.quebec_grid_production_hydro|wind|solar|thermal|other   MW, by source (each its latest hour)
+#   sensor.quebec_grid_exchange_net              MW, net exchange, + out of Québec, - into Québec
+#   sensor.quebec_grid_exchange_new_england|new_york|ontario|new_brunswick   MW, same sign
+#   sensor.quebec_grid_demand_feed               attribute details[] = {date, valeurs: {demandeTotal}}
+#   sensor.quebec_grid_production_feed           attribute details[] = {date, valeurs: {total, hydraulique, eolien, solaire, thermique, autres}}
+#   sensor.quebec_grid_exchange_feed             attribute details[] = {date, Exportations: {...}, Importations_Sources: {...}}
+#
+# Backfill (optional): a one-time script can load past hours into the value sensors' long-term statistics
+# (Hydro-Québec publishes hourly history from 2019 on donnees.hydroquebec.com).
+
+rest:
+  # --- demand, polled every 5 min (the feed moves every 15)
+  - resource: https://www.hydroquebec.com/data/documents-donnees/donnees-ouvertes/json/demande.json
+    scan_interval: 300
+    timeout: 20
+    sensor:
+      - name: Québec grid demand
+        unique_id: quebec_grid_demand
+        icon: mdi:transmission-tower
+        unit_of_measurement: MW
+        device_class: power
+        state_class: measurement
+        availability: >-
+          {{ value_json is defined and value_json.details is defined
+             and (value_json.details | selectattr('valeurs.demandeTotal', 'number') | list | count) > 0 }}
+        value_template: >-
+          {{ (value_json.details | selectattr('valeurs.demandeTotal', 'number') | list | last).valeurs.demandeTotal }}
+      - name: Québec grid demand feed
+        unique_id: quebec_grid_demand_feed
+        icon: mdi:transmission-tower
+        value_template: "{{ value_json.recentHour }}"
+        json_attributes:
+          - details
+
+  # --- production by source, polled every 15 min (the feed moves once an hour)
+  - resource: https://www.hydroquebec.com/data/documents-donnees/donnees-ouvertes/json/production.json
+    scan_interval: 900
+    timeout: 20
+    sensor:
+      - name: Québec grid production
+        unique_id: quebec_grid_production
+        icon: mdi:transmission-tower-export
+        unit_of_measurement: MW
+        device_class: power
+        state_class: measurement
+        # `total` is 0 in hours not yet published, so take the last hour with hydro in it
+        availability: >-
+          {{ value_json is defined and value_json.details is defined
+             and (value_json.details | selectattr('valeurs.hydraulique', 'number') | list | count) > 0 }}
+        value_template: >-
+          {{ (value_json.details | selectattr('valeurs.hydraulique', 'number') | list | last).valeurs.total }}
+      - name: Québec grid production hydro
+        unique_id: quebec_grid_production_hydro
+        icon: mdi:water
+        unit_of_measurement: MW
+        device_class: power
+        state_class: measurement
+        availability: "{{ value_json is defined and (value_json.details | default([]) | selectattr('valeurs.hydraulique', 'number') | list | count) > 0 }}"
+        value_template: "{{ (value_json.details | selectattr('valeurs.hydraulique', 'number') | list | last).valeurs.hydraulique }}"
+      - name: Québec grid production wind
+        unique_id: quebec_grid_production_wind
+        icon: mdi:wind-turbine
+        unit_of_measurement: MW
+        device_class: power
+        state_class: measurement
+        availability: "{{ value_json is defined and (value_json.details | default([]) | selectattr('valeurs.eolien', 'number') | list | count) > 0 }}"
+        value_template: "{{ (value_json.details | selectattr('valeurs.eolien', 'number') | list | last).valeurs.eolien }}"
+      - name: Québec grid production solar
+        unique_id: quebec_grid_production_solar
+        icon: mdi:solar-power
+        unit_of_measurement: MW
+        device_class: power
+        state_class: measurement
+        availability: "{{ value_json is defined and (value_json.details | default([]) | selectattr('valeurs.solaire', 'number') | list | count) > 0 }}"
+        value_template: "{{ (value_json.details | selectattr('valeurs.solaire', 'number') | list | last).valeurs.solaire }}"
+      - name: Québec grid production thermal
+        unique_id: quebec_grid_production_thermal
+        icon: mdi:fire
+        unit_of_measurement: MW
+        device_class: power
+        state_class: measurement
+        availability: "{{ value_json is defined and (value_json.details | default([]) | selectattr('valeurs.thermique', 'number') | list | count) > 0 }}"
+        value_template: "{{ (value_json.details | selectattr('valeurs.thermique', 'number') | list | last).valeurs.thermique }}"
+      - name: Québec grid production other
+        unique_id: quebec_grid_production_other
+        icon: mdi:leaf
+        unit_of_measurement: MW
+        device_class: power
+        state_class: measurement
+        availability: "{{ value_json is defined and (value_json.details | default([]) | selectattr('valeurs.autres', 'number') | list | count) > 0 }}"
+        value_template: "{{ (value_json.details | selectattr('valeurs.autres', 'number') | list | last).valeurs.autres }}"
+      - name: Québec grid production feed
+        unique_id: quebec_grid_production_feed
+        icon: mdi:transmission-tower-export
+        value_template: "{{ value_json.recentHour }}"
+        json_attributes:
+          - details
+
+  # --- exchanges with the neighbours, polled every 15 min (the feed moves once an hour)
+  - resource: https://donnees.solutions.hydroquebec.com/donnees-ouvertes/data/json/importexport.json
+    scan_interval: 900
+    timeout: 20
+    sensor:
+      - name: Québec grid exchange net
+        unique_id: quebec_grid_exchange_net
+        icon: mdi:swap-horizontal
+        unit_of_measurement: MW
+        device_class: power
+        state_class: measurement
+        availability: "{{ value_json is defined and (value_json.details | default([]) | selectattr('Exportations.solde_net_total', 'number') | list | count) > 0 }}"
+        value_template: "{{ (value_json.details | selectattr('Exportations.solde_net_total', 'number') | list | last).Exportations.solde_net_total }}"
+      - name: Québec grid exchange New England
+        unique_id: quebec_grid_exchange_new_england
+        icon: mdi:swap-horizontal
+        unit_of_measurement: MW
+        device_class: power
+        state_class: measurement
+        availability: "{{ value_json is defined and (value_json.details | default([]) | selectattr('Exportations.NewEngland', 'number') | list | count) > 0 }}"
+        value_template: "{{ (value_json.details | selectattr('Exportations.NewEngland', 'number') | list | last).Exportations.NewEngland }}"
+      - name: Québec grid exchange New York
+        unique_id: quebec_grid_exchange_new_york
+        icon: mdi:swap-horizontal
+        unit_of_measurement: MW
+        device_class: power
+        state_class: measurement
+        availability: "{{ value_json is defined and (value_json.details | default([]) | selectattr('Exportations.NewYork', 'number') | list | count) > 0 }}"
+        value_template: "{{ (value_json.details | selectattr('Exportations.NewYork', 'number') | list | last).Exportations.NewYork }}"
+      - name: Québec grid exchange Ontario
+        unique_id: quebec_grid_exchange_ontario
+        icon: mdi:swap-horizontal
+        unit_of_measurement: MW
+        device_class: power
+        state_class: measurement
+        availability: "{{ value_json is defined and (value_json.details | default([]) | selectattr('Exportations.Ontario', 'number') | list | count) > 0 }}"
+        value_template: "{{ (value_json.details | selectattr('Exportations.Ontario', 'number') | list | last).Exportations.Ontario }}"
+      - name: Québec grid exchange New Brunswick
+        unique_id: quebec_grid_exchange_new_brunswick
+        icon: mdi:swap-horizontal
+        unit_of_measurement: MW
+        device_class: power
+        state_class: measurement
+        availability: "{{ value_json is defined and (value_json.details | default([]) | selectattr('Exportations.NewBrunswick', 'number') | list | count) > 0 }}"
+        value_template: "{{ (value_json.details | selectattr('Exportations.NewBrunswick', 'number') | list | last).Exportations.NewBrunswick }}"
+      - name: Québec grid exchange feed
+        unique_id: quebec_grid_exchange_feed
+        icon: mdi:swap-horizontal
+        value_template: >-
+          {{ (value_json.details | selectattr('Exportations.solde_net_total', 'number') | list | last).date
+             if value_json.details is defined and (value_json.details | selectattr('Exportations.solde_net_total', 'number') | list | count) > 0
+             else none }}
+        json_attributes:
+          - details
