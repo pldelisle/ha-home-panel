@@ -73,9 +73,9 @@ describe('the card', () => {
   test('counts the devices and the border routers, and says when it was read', () => {
     expect(card).toMatchObject({
       title: 'Thread',
-      sub: '9 devices · 3 border routers · read 1 min ago',
+      sub: '10 devices · 2 border routers · read 1 min ago',
       issues: 5,
-      seeAll: 'See all 9 devices',
+      seeAll: 'See all 10 devices',
     });
     expect(card.figures.map(figure => [figure.id, figure.n, figure.label])).toEqual([
       ['good', 3, 'Good links'],
@@ -87,7 +87,7 @@ describe('the card', () => {
 
   test('lists what needs attention, the ones not answering first and then the weakest, at most four rows', () => {
     expect(CARD_ROWS).toBe(4);
-    expect(card.rows.map(row => row.name)).toEqual(['Side door', 'Garage door sensor', 'Hall repeater', 'Hall motion']);
+    expect(card.rows.map(row => row.name)).toEqual(['Side door', 'Garage door sensor', 'Bureau lamp', 'Hall motion']);
     expect(card.allGood).toBeNull();
   });
 
@@ -118,8 +118,8 @@ describe('the card', () => {
 
   test('in Québec French', () => {
     const view = threadCard(inputs, fr)!;
-    expect(view.sub).toMatch(/^9 appareils · 3 routeurs de périphérie · lu /);
-    expect(view.seeAll).toBe('Voir les 9 appareils');
+    expect(view.sub).toMatch(/^10 appareils · 2 routeurs de périphérie · lu /);
+    expect(view.seeAll).toBe('Voir les 10 appareils');
     expect(view.rows[0].lastHeard).toBe('Entendu il y a 3 h');
     expect(view.figures.map(figure => figure.label)).toEqual([
       'Liens bons',
@@ -142,20 +142,28 @@ describe('the card', () => {
 describe('the sheet', () => {
   test('by router: the border routers first, then the routers somebody’s parent, each with its children', () => {
     const view = sheet('router');
-    expect(view.sub).toBe('9 devices, grouped by the router they hear');
+    expect(view.sub).toBe('10 devices, grouped by the router they hear');
     expect(titles(view)).toEqual([
       'Border router ·3a1f',
       'Border router ·90b2',
-      'Den speaker',
       'Bureau lamp',
+      'Den speaker',
       'Hall repeater',
       'Other devices',
     ]);
     const group = (title: string) => view.groups.find(entry => entry.title === title)!;
+    // the children of a router come from their own parent links: the integration never lists them among the router's
     expect(group('Bureau lamp').rows.map(row => row.name)).toEqual([
+      'Attic sensor',
       'Den speaker',
       'Garage door sensor',
       'Hall repeater',
+    ]);
+    expect(group('Hall repeater').rows.map(row => row.name)).toEqual([
+      'Bureau lamp',
+      'Den speaker',
+      'Front door',
+      'Hall motion',
     ]);
     expect(group('Border router ·3a1f').nameable).toBeNull();
   });
@@ -177,7 +185,7 @@ describe('the sheet', () => {
   test('weakest first: one list, the devices that do not answer, then the weakest reading', () => {
     const view = sheet('weakest');
     expect(view.groups).toHaveLength(1);
-    expect(view.groups[0].rows.slice(0, 2).map(row => row.name)).toEqual(['Side door', 'Bureau lamp']);
+    expect(view.groups[0].rows.slice(0, 2).map(row => row.name)).toEqual(['Side door', 'Garage door sensor']);
     expect(view.groups[0].rows.map(row => row.name)).toContain('Garage door sensor');
   });
 
@@ -191,7 +199,7 @@ describe('the sheet', () => {
     expect(issues.groups[0].rows.map(row => row.name)).toEqual([
       'Side door',
       'Garage door sensor',
-      'Hall repeater',
+      'Bureau lamp',
       'Hall motion',
       'Den speaker',
     ]);
@@ -204,7 +212,7 @@ describe('the sheet', () => {
   test('the words: three arrangements and the legend', () => {
     const view = sheet('router', {}, fr);
     expect(view.modes.map(mode => mode.label)).toEqual(['Par routeur', 'Plus faibles d’abord', 'Pièces']);
-    expect(view.legend.map(entry => entry.label)).toEqual(['Bon', 'Moyen', 'Faible']);
+    expect(view.legend.map(entry => entry.label)).toEqual(['≥\u00a0−75', '−76…−85', '<\u00a0−85\u00a0dBm']);
   });
 });
 
@@ -258,7 +266,7 @@ describe('the device sheet', () => {
 
   test('a router with several peers lists them weakest first, and the peer asked for chooses the link and its sensors', () => {
     const first = device('n_hall_repeater');
-    expect(first.peers.map(peer => peer.label)).toEqual(['Border router ·90b2', 'Bureau lamp', 'Den speaker']);
+    expect(first.peers.map(peer => peer.label)).toEqual(['Bureau lamp', 'Border router ·90b2', 'Den speaker']);
     expect(first.peers[0].id).toBe(first.peer);
     const chosen = device('n_hall_repeater', 'n_bureau_lamp');
     expect(chosen.peer).toBe('n_bureau_lamp');

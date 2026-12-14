@@ -1,6 +1,10 @@
-// The Thread signal test house (spec 56): the connection-map house (a UniFi network, and Thread devices of its own) plus the sensors of the Thread RSSI integration for ten Thread devices, with neutral names.
-// The mesh: the Den speaker is a border router and the leader; the Bureau lamp and the Hall repeater are routers; two more border routers are only addresses (an Apple or Google hub, which the integration can only give as `? <16 hex>`; the house names
-// one of them in its config, and the other is "Border router ·3a1f"). The Kitchen bulb, the Front door and the Garage door sensor hang off the Den speaker and the Bureau lamp, the Hall motion off the Hall repeater, the Attic sensor off the named hub.
+// The Thread signal test house (spec 56): the connection-map house (a UniFi network, and Thread devices of its own) plus the sensors of the Thread RSSI integration for ten Thread devices, with neutral names. It is written as the integration writes
+// its attributes (`mesh.py` `build_mesh` and `sensor.py` `extra_state_attributes`, read at version 1.6.1): a router's `links` never hold its children, the child's own link to its parent says `parent: true` (or, while the child gave no table, is
+// the parent's reading alone: no `rssi`), a link's `quality` is the weaker of the sides that were measured, and an address the integration can't name is `? <16 hex>` with the role `unknown` and no reverse reading (it has no table, and it can never be a parent).
+// The mesh: the Den speaker is the leader and a router, the Bureau lamp and the Hall repeater are routers. There is no node of role `border_router`, which the integration gives only to a border router of Home Assistant's OpenThread Border Router integration
+// (a device of its own, not a Matter device): the two border routers here are an Apple or Google hub the integration only knows by its address (the house names one of them in its config; the other is "Border router ·3a1f"). The Den speaker reaches the
+// first by the local network (TREL), the Bureau lamp by radio, and the Hall repeater hears the second. Five end devices hang off the routers: the Kitchen bulb and the Side door off the Den speaker, the Garage door sensor and the Attic sensor off the Bureau lamp,
+// the Front door and the Hall motion off the Hall repeater.
 // Every kind of reading is here: good, fair and weak links, a TREL link (over the local network, not rated), a sensor that does not answer (a timeout, three hours ago), a stale reading, a device nobody measured yet, an error rate over 10 %.
 // Pattern: Object Mother (Fowler, ObjectMother) written with a Test Data Builder (Meszaros; Freeman and Pryce), extending the connection-map house as the full house extends the bare one; plain data.
 // Must not: hold behaviour or read a clock (times are markers from clock.mjs); nothing in it belongs to a real house: the names, ids and addresses are made up (the addresses are not from any real radio).
@@ -45,6 +49,14 @@ for (const [id, area] of [
 ])
   b.data.devices[id].area_id = area;
 
+/** The integration's rating of a link (`quality` in `mesh.py`): the weaker of the sides that were measured, so a link only one side measured is rated by that side; unknown when neither was. */
+const rate = (rssi, reverseRssi) => {
+  const measured = [rssi, reverseRssi].filter(value => value !== null);
+  if (!measured.length) return 'unknown';
+  const worst = Math.min(...measured);
+  return worst >= -75 ? 'good' : worst >= -85 ? 'fair' : 'poor';
+};
+
 /** One link of a status sensor, as the integration writes it: the peer's name, its id, its role, what each side heard. */
 const link = (peer, peerId, peerRole, rssi, reverseRssi, extra = {}) => ({
   peer,
@@ -54,19 +66,13 @@ const link = (peer, peerId, peerRole, rssi, reverseRssi, extra = {}) => ({
   reverse_rssi: reverseRssi,
   lqi: 3,
   error_rate: 0.4,
-  quality:
-    rssi === null || reverseRssi === null
-      ? 'unknown'
-      : Math.min(rssi, reverseRssi) >= -75
-        ? 'good'
-        : Math.min(rssi, reverseRssi) >= -85
-          ? 'fair'
-          : 'poor',
+  quality: rate(rssi, reverseRssi),
   parent: false,
   next_hop_for: [],
   ...extra,
 });
-const hub = (address, extra = {}) => link(`? ${address}`, `peer_${address}`, 'border_router', null, null, extra);
+/** A border router the integration only knows by its address: `? <16 hex>`, a role it can't know, and no reading of what it hears (it gives no table). */
+const hub = (address, rssi, extra = {}) => link(`? ${address}`, `peer_${address}`, 'unknown', rssi, null, extra);
 
 /** The status sensor of a device: its state is the integration's status, its attributes the node. */
 const node = (deviceId, name, role, status, links, extra = {}) => {
@@ -106,60 +112,47 @@ const signal = (deviceId, name, metric, peerId, peerName = '') =>
     {platform: 'thread_rssi', device_id: deviceId},
   );
 
-// the Den speaker: the leader and a border router, with a TREL link to the hub that has no name
-node(
-  't_speaker',
-  'Den speaker',
-  'border_router',
-  'ok',
-  [
-    link('Bureau lamp', 'n_bureau_lamp', 'router', -66, -70),
-    link('Hall repeater', 'n_hall_repeater', 'router', -79, -81, {quality: 'fair'}),
-    hub(UNNAMED_HUB, {quality: 'trel', lqi: null, error_rate: null}),
-  ],
-  {
-    radio_neighbors: 2,
-    weakest_rssi: -81,
-    weakest_peer: 'Hall repeater',
-    weakest_peer_id: 'n_hall_repeater',
-    trel_count: 1,
-  },
-);
-// the Bureau lamp: a router, with a good link to the Den speaker and two end devices it is the parent of
-node('t_lamp', 'Bureau lamp', 'router', 'ok', [
-  link('Den speaker', 'n_den_speaker', 'border_router', -66, -70, {next_hop_for: ['Hall repeater']}),
-  link('Hall repeater', 'n_hall_repeater', 'router', -82, -84, {quality: 'fair', error_rate: 3.1}),
-  link('Garage door sensor', 'n_garage_door_sensor', 'sleepy', -86, -89, {quality: 'poor', error_rate: 12.5}),
+// The routers list the routers they hear, never their children; the two routers of a link each report it from their side (what one hears is what the other's `reverse_rssi` says).
+// the Den speaker: the leader, with a TREL link to the hub that has no name (a link over the local network is not rated and has no reading)
+node('t_speaker', 'Den speaker', 'leader', 'ok', [
+  link('Bureau lamp', 'n_bureau_lamp', 'router', -66, -70),
+  link('Hall repeater', 'n_hall_repeater', 'router', -79, -81),
+  hub(UNNAMED_HUB, null, {quality: 'trel', lqi: null, error_rate: null}),
 ]);
-// the Hall repeater: a router that hears two border routers; its strongest link is to the Bureau lamp
+// the Bureau lamp: a router that hears the Den speaker well, the hub that has no name, and the Hall repeater fairly
+node('t_lamp', 'Bureau lamp', 'router', 'ok', [
+  link('Den speaker', 'n_den_speaker', 'leader', -70, -66, {next_hop_for: ['Hall repeater']}),
+  hub(UNNAMED_HUB, -74, {lqi: 2, error_rate: 0.8}),
+  link('Hall repeater', 'n_hall_repeater', 'router', -84, -82, {error_rate: 3.1}),
+]);
+// the Hall repeater: a router that hears the hub the household named, and two routers
 node('t_repeater', 'Hall repeater', 'router', 'ok', [
-  link('Bureau lamp', 'n_bureau_lamp', 'router', -82, -84, {quality: 'fair', error_rate: 3.1}),
-  hub(NAMEABLE_HUB, {rssi: -83, reverse_rssi: -85, quality: 'fair', lqi: 1}),
-  link('Den speaker', 'n_den_speaker', 'border_router', -79, -81, {quality: 'fair'}),
+  link('Den speaker', 'n_den_speaker', 'leader', -81, -79),
+  link('Bureau lamp', 'n_bureau_lamp', 'router', -82, -84, {error_rate: 3.1}),
+  hub(NAMEABLE_HUB, -83, {lqi: 1}),
 ]);
 // the end devices: each with one link, its parent
 node('t_bulb', 'Kitchen bulb', 'end_device', 'ok', [
-  link('Den speaker', 'n_den_speaker', 'border_router', -61, -64, {parent: true, error_rate: 0.1}),
+  link('Den speaker', 'n_den_speaker', 'leader', -61, -64, {parent: true, error_rate: 0.1}),
 ]);
-// the Front door hears the hub that has no name: its parent is that address
 node('t_front', 'Front door', 'sleepy', 'ok', [
-  hub(UNNAMED_HUB, {rssi: -70, reverse_rssi: -72, quality: 'good', parent: true}),
+  link('Hall repeater', 'n_hall_repeater', 'router', -70, -72, {parent: true}),
 ]);
 node('t_motion', 'Hall motion', 'sleepy', 'ok', [
-  link('Hall repeater', 'n_hall_repeater', 'router', -79, -83, {parent: true, quality: 'fair', lqi: 2, error_rate: 2}),
+  link('Hall repeater', 'n_hall_repeater', 'router', -79, -83, {parent: true, lqi: 2, error_rate: 2}),
 ]);
 node('t_garage', 'Garage door sensor', 'sleepy', 'ok', [
-  link('Bureau lamp', 'n_bureau_lamp', 'router', -89, -86, {parent: true, quality: 'poor', lqi: 1, error_rate: 12.5}),
+  link('Bureau lamp', 'n_bureau_lamp', 'router', -89, -86, {parent: true, lqi: 1, error_rate: 12.5}),
 ]);
-// a device that stopped answering: its status is a timeout since three hours ago
+// a device that stopped answering: its status is a timeout since three hours ago, and it gave no table, so its link is its parent's reading alone
 node('t_side', 'Side door', 'sleepy', 'timeout', [
-  link('Den speaker', 'n_den_speaker', 'border_router', -72, -74, {parent: true}),
+  link('Den speaker', 'n_den_speaker', 'leader', null, -74, {parent: true, lqi: null, error_rate: null}),
 ]);
 b.data.states['sensor.side_door_thread_status'].last_changed = fromNow(-3 * 3600e3);
-// a device nobody has measured yet, and a stale reading under the named hub
+// a device nobody has measured yet, and a stale reading under the Bureau lamp
 node('t_pantry', 'Pantry sensor', 'end_device', 'unmeasured', []);
 node('t_attic', 'Attic sensor', 'end_device', 'stale', [
-  hub(NAMEABLE_HUB, {rssi: -72, reverse_rssi: -74, quality: 'good', parent: true}),
+  link('Bureau lamp', 'n_bureau_lamp', 'router', -72, -74, {parent: true}),
 ]);
 
 // the signal sensors the chart reads: the end devices' parents (no peer) and one router's two peers

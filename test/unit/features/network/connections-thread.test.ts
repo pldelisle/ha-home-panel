@@ -151,10 +151,14 @@ describe('the tree of the Thread test house', () => {
     expect(withThread.byId.get('t_bulb')?.signal).toBe('good');
   });
 
-  test('a router hangs off the border router or router it hears best, and the Den speaker keeps its place under Home Assistant', () => {
-    expect(parentOf(withThread, 't_lamp')).toBe('t_speaker');
-    expect(parentOf(withThread, 't_repeater')).toBe('t_speaker');
+  test('a router hangs off the border router or router it hears best, outward from the border routers, and an end device off its parent', () => {
+    expect(parentOf(withThread, 't_lamp')).toBe(routerNodeId(UNNAMED_HUB));
+    // the connection-map house has the Den speaker as a radio coordinator, which keeps its place under Home Assistant
     expect(parentOf(withThread, 't_speaker')).toBe(HOME_ID);
+    expect(parentOf(withThread, 't_repeater')).toBe('t_speaker');
+    expect(parentOf(withThread, 't_front')).toBe('t_repeater');
+    expect(parentOf(withThread, 't_motion')).toBe('t_repeater');
+    expect(parentOf(withThread, 't_attic')).toBe('t_lamp');
   });
 
   test('a border router known by its address is a node of its own under the Thread group, called by the last four digits', () => {
@@ -167,8 +171,6 @@ describe('the tree of the Thread test house', () => {
       link: 'thread',
     });
     expect(withThread.byId.get(routerNodeId(NAMEABLE_HUB))?.name).toBe('Border router ·90b2');
-    expect(parentOf(withThread, 't_front')).toBe(routerNodeId(UNNAMED_HUB));
-    expect(parentOf(withThread, 't_attic')).toBe(routerNodeId(NAMEABLE_HUB));
   });
 
   test('a device the integration does not report keeps the Thread group and the line that says the path is unknown', () => {
@@ -198,7 +200,7 @@ describe('the tree of the Thread test house', () => {
 
   test('the path of a device says the routers it goes through, and a weak link is a word of its own', () => {
     expect(pathWords(pathOf(withThread, 't_garage'), withThread.byId, t)).toBe(
-      'Garage door sensor, over Thread, through Bureau lamp, through Den speaker, to Home Assistant',
+      'Garage door sensor, over Thread, through Bureau lamp, through Border router ·3a1f, path unknown, to Home Assistant',
     );
     expect(nodeWords(withThread.byId.get('t_garage')!, t).sub).toBe('Weak signal');
     expect(nodeWords(withThread.byId.get('t_bulb')!, t).sub).toBe('Thread');

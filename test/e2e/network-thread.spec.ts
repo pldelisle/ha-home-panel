@@ -22,7 +22,7 @@ const group = (house: House, title: string) =>
 const openSheet = async (house: House) => {
   await fontsLoaded(house);
   await house.tab('network');
-  await card(house).getByRole('button', {name: 'See all 9 devices'}).click();
+  await card(house).getByRole('button', {name: 'See all 10 devices'}).click();
   await expect(host(house)).toHaveAttribute('open', '');
 };
 
@@ -34,7 +34,7 @@ test.describe('the health tile', () => {
     await expect(tile(house)).toHaveAttribute('aria-label', 'Thread: Fair. Thread · 1 weak link');
     await tile(house).locator('hp-stat-tile button').click();
     await expect(host(house).locator('h2')).toHaveText('Thread');
-    await expect(host(house).locator('> [slot="sub"]')).toHaveText('9 devices, grouped by the router they hear');
+    await expect(host(house).locator('> [slot="sub"]')).toHaveText('10 devices, grouped by the router they hear');
   });
 
   test('is in French on a French panel', async ({house}) => {
@@ -51,7 +51,7 @@ test.describe('the Thread card', () => {
   }) => {
     await house.tab('network');
     await expect(card(house).locator('.th-sub')).toHaveText(
-      /^9 devices · 3 border routers · read \d+ min ago$|^9 devices · 3 border routers · read just now$/,
+      /^10 devices · 2 border routers · read \d+ min ago$|^10 devices · 2 border routers · read just now$/,
     );
     await expect(card(house).locator('.th-figure')).toHaveText([
       '3 Good links',
@@ -60,7 +60,7 @@ test.describe('the Thread card', () => {
       '1 Not answering',
     ]);
     await expect(card(house).getByRole('button', {name: '5 issues'})).toBeVisible();
-    await expect(names(card(house))).toHaveText(['Side door', 'Garage door sensor', 'Hall repeater', 'Hall motion']);
+    await expect(names(card(house))).toHaveText(['Side door', 'Garage door sensor', 'Bureau lamp', 'Hall motion']);
   });
 
   test('a row says the signal in words, never by colour alone', async ({house}) => {
@@ -79,7 +79,7 @@ test.describe('the Thread card', () => {
     await expect(sheet(house).locator('button.th-issues')).toHaveAttribute('aria-pressed', 'true');
     await house.page.keyboard.press('Escape');
     await expect(sheet(house)).toHaveCount(0);
-    await card(house).getByRole('button', {name: 'See all 9 devices'}).click();
+    await card(house).getByRole('button', {name: 'See all 10 devices'}).click();
     await expect(sheet(house).locator('button.th-issues')).toHaveAttribute('aria-pressed', 'false');
   });
 
@@ -100,13 +100,14 @@ test.describe('the Thread sheet', () => {
     await expect(sheet(house).locator('section.th-group h3')).toHaveText([
       'Border router ·3a1f',
       'Border router ·90b2',
-      'Den speaker',
       'Bureau lamp',
+      'Den speaker',
       'Hall repeater',
       'Other devices',
     ]);
     const bureau = group(house, 'Bureau lamp');
     await expect(bureau.locator('button.th-row .th-who b')).toHaveText([
+      'Attic sensor',
       'Den speaker',
       'Garage door sensor',
       'Hall repeater',
@@ -149,7 +150,7 @@ test.describe('the Thread sheet', () => {
     await house.setLanguage('fr');
     await fontsLoaded(house);
     await house.tab('network');
-    await card(house).getByRole('button', {name: 'Voir les 9 appareils'}).click();
+    await card(house).getByRole('button', {name: 'Voir les 10 appareils'}).click();
     await expect(host(house).getByRole('radio', {name: 'Plus faibles d’abord'})).toBeVisible();
     await expect(sheet(house).locator('section.th-group h3')).toContainText(['Routeur de périphérie ·3a1f']);
   });
@@ -212,8 +213,8 @@ test.describe('a border router the config names', () => {
 
   test('has its name everywhere, and no Name button of its own', async ({house}) => {
     await house.tab('network');
-    await expect(card(house).locator('.th-sub')).toContainText('3 border routers');
-    await card(house).getByRole('button', {name: 'See all 9 devices'}).click();
+    await expect(card(house).locator('.th-sub')).toContainText('2 border routers');
+    await card(house).getByRole('button', {name: 'See all 10 devices'}).click();
     await expect(sheet(house).locator('section.th-group h3').first()).toHaveText('Border router ·90b2');
     await expect(sheet(house).locator('section.th-group h3')).toContainText(['Hall hub']);
     await expect(group(house, 'Hall hub').locator('button.th-name')).toHaveCount(0);
@@ -269,11 +270,11 @@ test.describe('the device sheet', () => {
   });
 
   test('a router with several peers picks the link, and the chart follows it', async ({house}) => {
-    await house.tab('network');
-    await rows(card(house)).nth(2).click();
+    await openSheet(house);
+    await group(house, 'Bureau lamp').locator('button.th-row[data-key="n_hall_repeater"]').click();
     await expect(device(house).locator('hp-sheet h2')).toHaveText('Hall repeater');
     const pick = device(house).getByLabel('Link to');
-    await expect(pick.locator('option')).toHaveText(['Border router ·90b2', 'Bureau lamp', 'Den speaker']);
+    await expect(pick.locator('option')).toHaveText(['Bureau lamp', 'Border router ·90b2', 'Den speaker']);
     await pick.selectOption({label: 'Bureau lamp'});
     await expect(device(house).locator('.th-card[data-dir="heard"]')).toHaveAccessibleName(
       /^Hall repeater hears Bureau lamp: -82 dBm/,
@@ -303,8 +304,6 @@ test.describe('the connection map', () => {
     const map = house.root().locator('hp-connection-map');
     await expect(map.locator('hp-connection-drawing g.node').first()).toBeVisible();
     await map.locator('button.chip[data-chip="thread"]').click();
-    // the Den speaker has more devices than a hub shows: they fold into a count node, which opens in place
-    await map.locator('g.node[data-id="@count:t_speaker"]').click();
     await expect(map.locator('hp-connection-drawing path.edge.weak')).toHaveCount(1);
     await map.locator('g.node[data-id="t_garage"]').click();
     await expect(map.locator('section.strip')).toContainText('Weak signal');
