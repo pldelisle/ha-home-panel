@@ -1,4 +1,4 @@
-// carControls: the actions row (with its two questions), the charger's card as strings, numbers and flags, from the inputs and the values held while a tap awaits Home Assistant.
+// carControls: the actions row (with its three questions), the charger's card as strings, numbers and flags, from the inputs and the values held while a tap awaits Home Assistant.
 // Pattern: a pure view-model function, a humble object's other half (Meszaros, Fowler), as `carModel`: it reads no clock, no `hass` and no store, words every message through `deps.t` and every number through `deps.fmt`,
 // and takes a held value from `deps.overlay` (ADR 0023). The rules began as the legacy `renderCarControls`, `depState` and `depDesc` (deleted in #253) and were reshaped by docs/apple-hig-audit-car-2026-11-17.md; the elements, which hold the dialogs, call it.
 // Must not: import the DOM, Lit or the shell, read the clock, hold text the household reads (a catalog key says it), or decide a command (commands.ts does).
@@ -89,7 +89,9 @@ export interface ActionsView {
     /** The front seats' remote-start setting in words; `''` when the car reports none. */
     seats: string;
   } | null;
-  /** Pause or resume the Wallbox; null while the charger does not answer. */
+  /** Charge now or stop it, when the house has the helper (it replaces Pause: Home Assistant's automation owns pausing); turning it on during a Hilo challenge asks first. Null without the helper. */
+  chargeNow: {id: string; label: string; line: string; on: boolean; confirm: ConfirmView | null} | null;
+  /** Pause or resume the Wallbox; null while the charger does not answer, and while Charge now takes its place. */
   pause: {id: string; label: string; line: string; paused: boolean} | null;
   /** The car's button that honks and flashes; null when it has none. */
   honk: {id: string; label: string} | null;
@@ -106,7 +108,7 @@ const HEATERS: readonly {key: Heater; name: MessageKey}[] = [
 const heaterState = (car: CarInputs, key: Heater): {on: boolean; available: boolean} =>
   ({windshield: car.comfort.defrostFront, rear: car.comfort.defrostRear, wheel: car.comfort.wheel})[key];
 
-/** The actions row: lock, start, the charger's pause and the horn, each only where the house can do it. Null while the house has no car. */
+/** The actions row: lock, start, Charge now or else the charger's pause, and the horn, each only where the house can do it. Null while the house has no car. */
 export function carActions(inputs: CarFeatureInputs, {t, fmt, overlay}: ControlsDeps): ActionsView | null {
   const {car, ref, charger} = inputs;
   if (!car || !ref) return null;
@@ -115,6 +117,8 @@ export function carActions(inputs: CarFeatureInputs, {t, fmt, overlay}: Controls
   const running = overlay(K.ignition(ref.id('switch', 'ignition')), ignition.on);
   const {pause} = charger;
   const charging = pause.id === null ? pause.on : overlay(pauseHold(pause.id), pause.on);
+  const {chargeNow} = charger;
+  const now = chargeNow.id === null ? chargeNow.on : overlay(K.chargeNow(chargeNow.id), chargeNow.on);
   const cancel = t('car.action.cancel');
   return {
     lock: !car.lockAvailable
@@ -156,19 +160,39 @@ export function carActions(inputs: CarFeatureInputs, {t, fmt, overlay}: Controls
           optionsFoot: t('car.action.startOptionsFoot'),
           seats: seatWords(car.seats, t),
         },
-    pause:
-      pause.id === null || !pause.available
+    chargeNow:
+      chargeNow.id === null || !chargeNow.available
         ? null
         : {
-            id: pause.id,
-            label: t(charging ? 'car.action.pause' : 'car.action.resume'),
-            line: !charging
-              ? t('car.action.paused')
-              : charger.power === null || charger.power <= 0
-                ? ''
-                : power(fmt, charger.power * 1000),
-            paused: !charging,
+            id: chargeNow.id,
+            label: t(now ? 'car.action.chargeNowStop' : 'car.action.chargeNow'),
+            line: t(now ? 'car.action.chargeNowOn' : 'car.action.chargeNowOff'),
+            on: now,
+            confirm:
+              !now && inputs.challengeRunning
+                ? {
+                    title: t('car.action.chargeNowTitle'),
+                    line: t('car.action.chargeNowLine'),
+                    confirm: t('car.action.chargeNow'),
+                    cancel,
+                  }
+                : null,
           },
+    pause:
+      chargeNow.id !== null && chargeNow.available
+        ? null
+        : pause.id === null || !pause.available
+          ? null
+          : {
+              id: pause.id,
+              label: t(charging ? 'car.action.pause' : 'car.action.resume'),
+              line: !charging
+                ? t('car.action.paused')
+                : charger.power === null || charger.power <= 0
+                  ? ''
+                  : power(fmt, charger.power * 1000),
+              paused: !charging,
+            },
     honk: car.honkButton === null ? null : {id: car.honkButton, label: t('car.comfort.honk')},
   };
 }

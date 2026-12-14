@@ -232,6 +232,7 @@ describe('the descriptors', () => {
     ['entities.ev_charger_current', ['number'], undefined],
     ['entities.ev_charger_pause', ['switch'], undefined],
     ['entities.ev_charger_lock', ['lock'], undefined],
+    ['entities.ev_charge_now', ['input_boolean'], undefined],
     ['entities.heat_pump', ['climate'], undefined],
     ['entities.weather', ['weather'], undefined],
     ['entities.sun', ['sun'], undefined],

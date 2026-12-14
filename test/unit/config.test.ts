@@ -74,6 +74,15 @@ test('Hilo gateway: found under its _2 name', () => {
   expect(resolveConfig({}, states).entities.gateway).toBe('sensor.hilo_gateway_2');
 });
 
+test('Charge now helper: found at input_boolean.ev_charge_now, unset without it, and the config wins', () => {
+  const helper = Object.fromEntries([st('input_boolean.ev_charge_now'), st('input_boolean.mine')]);
+  expect(resolveConfig({}, helper).entities.wbChargeNow).toBe('input_boolean.ev_charge_now');
+  expect(resolveConfig({}, states).entities.wbChargeNow).toBe(null);
+  expect(resolveConfig({entities: {ev_charge_now: 'input_boolean.mine'}}, helper).entities.wbChargeNow).toBe(
+    'input_boolean.mine',
+  );
+});
+
 test('rooms: discovered from thermostats except the heat pump, with Hilo-style sensor names', () => {
   const c = resolveConfig({entities: {heat_pump: 'climate.heat_pump'}}, states);
   expect(c.rooms.map(r => r.climate)).toStrictEqual(['climate.bedroom', 'climate.thermostat_living_room']);

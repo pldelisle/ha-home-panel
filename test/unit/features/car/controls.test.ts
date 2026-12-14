@@ -300,3 +300,71 @@ describe('the Start confirmation', () => {
     ]);
   });
 });
+
+describe('the actions row, Charge now', () => {
+  const helper = (state: string) => entity('input_boolean.ev_charge_now', state);
+  const challenge = (state: string) => entity('sensor.hilo_gateway_defi_hilo', state);
+  const rowOf = (over: Record<string, State | null>, language: Language = 'en', held: Record<string, unknown> = {}) => {
+    const hass = carHouse(over);
+    return carActions(inputsOf(hass), depsFor(hass, language, held));
+  };
+
+  test('without the helper there is no Charge now, and Pause charging stays', () => {
+    const view = rowOf({});
+    expect(view?.chargeNow).toBeNull();
+    expect(view?.pause?.label).toBe('Pause charging');
+  });
+
+  test('with the helper it replaces Pause, says it waits for 23:00 and does not ask outside a challenge', () => {
+    const view = rowOf({
+      'input_boolean.ev_charge_now': helper('off'),
+      'sensor.hilo_gateway_defi_hilo': challenge('off'),
+    });
+    expect(view?.pause).toBeNull();
+    expect(view?.chargeNow).toEqual({
+      id: 'input_boolean.ev_charge_now',
+      label: 'Charge now',
+      line: 'Waits for 23:00',
+      on: false,
+      confirm: null,
+    });
+  });
+
+  test.each(['pre_heat', 'reduction', 'on'])('turning it on asks first while the challenge is %s', state => {
+    const view = rowOf({
+      'input_boolean.ev_charge_now': helper('off'),
+      'sensor.hilo_gateway_defi_hilo': challenge(state),
+    });
+    expect(view?.chargeNow?.confirm).toEqual({
+      title: 'Charge during the Hilo challenge?',
+      line: 'The car will charge through the challenge, which lowers your Hilo reward. It stops when you unplug.',
+      confirm: 'Charge now',
+      cancel: 'Cancel',
+    });
+  });
+
+  test.each(['off', 'recovery', 'scheduled'])('it does not ask while the challenge is %s', state => {
+    const view = rowOf({
+      'input_boolean.ev_charge_now': helper('off'),
+      'sensor.hilo_gateway_defi_hilo': challenge(state),
+    });
+    expect(view?.chargeNow?.confirm).toBeNull();
+  });
+
+  test('on, it offers to stop, says until unplugged and never asks, even in a challenge', () => {
+    const view = rowOf({
+      'input_boolean.ev_charge_now': helper('on'),
+      'sensor.hilo_gateway_defi_hilo': challenge('reduction'),
+    });
+    expect(view?.chargeNow).toMatchObject({label: 'Stop charge now', line: 'Until unplugged', on: true, confirm: null});
+  });
+
+  test('a held tap shows at once, and the French words are French’s', () => {
+    const held = {[K.chargeNow('input_boolean.ev_charge_now')]: true};
+    expect(rowOf({'input_boolean.ev_charge_now': helper('off')}, 'en', held)?.chargeNow?.on).toBe(true);
+    expect(rowOf({'input_boolean.ev_charge_now': helper('off')}, 'fr')?.chargeNow).toMatchObject({
+      label: 'Recharger maintenant',
+      line: 'Attend 23 h',
+    });
+  });
+});

@@ -878,6 +878,8 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
   // (it still holds the default here: the config's own value, which may clear it, is applied just below)
   if (!has(DEFAULT_ENTITIES.gateway))
     entities.gateway = ids.find(i => /^sensor\.hilo_gateway(_\d+)?$/.test(i)) || entities.gateway;
+  // the charge-now helper of the EV charging package, when the house has it
+  if (has('input_boolean.ev_charge_now')) entities.wbChargeNow = 'input_boolean.ev_charge_now';
   Object.assign(entities, given);
   // rooms: the configured list, else every thermostat except the heat pump
   const rooms = (cfg.rooms ? asList(cfg.rooms) : ids.filter(i => i.startsWith('climate.') && i !== entities.hp).sort())

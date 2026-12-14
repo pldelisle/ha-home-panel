@@ -9,6 +9,7 @@ import {
   toggleChargerLock,
   toggleHeater,
   togglePause,
+  toggleChargeNow,
   unlockCar,
 } from '../../../../src/features/car/commands.ts';
 import {K} from '../../../../src/features/car/keys.ts';
@@ -25,6 +26,17 @@ describe('the charger', () => {
       holds: ['number.charger_max_current:amps'],
       done: {key: 'car.ampsSet', values: {n: 32}},
     });
+  });
+
+  test('toggleChargeNow turns the helper on or off and holds it under its own key', () => {
+    expect(toggleChargeNow({id: 'input_boolean.ev_charge_now'}, true)).toEqual({
+      domain: 'input_boolean',
+      service: 'turn_on',
+      data: {entity_id: 'input_boolean.ev_charge_now'},
+      holds: ['input_boolean.ev_charge_now:charge-now'],
+      done: {key: 'car.chargeNowOn'},
+    });
+    expect(toggleChargeNow({id: 'input_boolean.ev_charge_now'}, false)).toMatchObject({service: 'turn_off'});
   });
 
   test('togglePause is the provider’s, which the live pill runs too: one definition', () => {

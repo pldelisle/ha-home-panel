@@ -31,6 +31,7 @@ describe('the test house', () => {
       amps: {id: 'number.charger_max_current', value: 32, min: 6, max: 40, available: true},
       pause: {id: 'switch.charger_pause', on: true, available: true},
       lock: {id: 'lock.charger_lock', on: false, available: true},
+      chargeNow: {id: null, on: false, available: false},
       price: null,
       statusSince: Date.parse('2026-11-07T18:00:00.000Z'),
     });
