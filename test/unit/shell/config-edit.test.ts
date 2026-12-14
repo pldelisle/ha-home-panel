@@ -51,6 +51,26 @@ describe('editSavedConfig', () => {
     });
   });
 
+  test('writes nothing when the option already holds the value, saved or in the YAML block', async () => {
+    const held = saved({network: {thread: {names: {[address]: 'Hall hub'}}}});
+    const api = apiOf(held);
+    expect(await editSavedConfig({api, yaml: undefined, known: held, path, value: 'Hall hub'})).toEqual({
+      done: 'unchanged',
+    });
+    const fromYaml = apiOf(null);
+    expect(
+      await editSavedConfig({
+        api: fromYaml,
+        yaml: {network: {thread: {names: {[address]: 'Hall hub'}}}},
+        known: null,
+        path,
+        value: 'Hall hub',
+      }),
+    ).toEqual({done: 'unchanged'});
+    expect(api.setSystemData).not.toHaveBeenCalled();
+    expect(fromYaml.setSystemData).not.toHaveBeenCalled();
+  });
+
   test('takes what the key holds instead of writing over a change made elsewhere', async () => {
     const elsewhere = saved({names: {a: 'b'}});
     const api = apiOf(elsewhere);

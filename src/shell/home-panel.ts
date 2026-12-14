@@ -2231,6 +2231,7 @@ export class HomePanel extends LitElement {
       value,
     });
     const say = (message: string, sticky = false): void => this.toastAct({type: 'show', message, sticky});
+    if (result.done === 'unchanged') return;
     if (result.done === 'saved') {
       this.savedConfig.take(result.value);
       say(this.store.t('houseSettings.saved'));

@@ -28,6 +28,8 @@ export function editableConfig(yaml: unknown, saved: unknown): {source: ConfigSo
 /** What a write came to: written (the value the key holds now), or not, and why. */
 export type ConfigEditResult =
   | {done: 'saved'; value: SavedConfigData}
+  /** The option already holds the value: nothing was written (a YAML block is not turned into saved options for nothing). */
+  | {done: 'unchanged'}
   /** The key holds something other than what the screen knew: that, to take in place of the change. */
   | {done: 'conflict'; value: SavedConfigData | null}
   /** Home Assistant refused the read or the write (not an admin, no connection); `reason` is its words. */
@@ -46,13 +48,15 @@ export interface ConfigEdit {
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
-/** Writes one option; never throws. */
+/** Writes one option, only when it changes it; never throws. */
 export async function editSavedConfig({api, yaml, known, path, value}: ConfigEdit): Promise<ConfigEditResult> {
   try {
     const now = await api.getSystemData(CONFIG_KEY, {stale: false});
     if (!same(now, known)) return {done: 'conflict', value: now as SavedConfigData | null};
     const {config} = editableConfig(yaml, now);
-    const next: SavedConfigData = {version: SAVED_VERSION, config: setAt(config, path, value)};
+    const changed = setAt(config, path, value);
+    if (same(changed, config)) return {done: 'unchanged'};
+    const next: SavedConfigData = {version: SAVED_VERSION, config: changed};
     await api.setSystemData(CONFIG_KEY, next);
     return {done: 'saved', value: next};
   } catch (error) {
