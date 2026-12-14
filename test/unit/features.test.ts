@@ -1,4 +1,4 @@
-// The registry of the thirteen subjects (src/shell/features.ts): the order of the rail, the phone's bar, the catalog labels and
+// The registry of the fourteen subjects (src/shell/features.ts): the order of the rail, the phone's bar, the catalog labels and
 // the tab that gives way to Home. Pure data and one pure function, tested with literal inputs.
 import {describe, expect, test} from 'vitest';
 import {resolveBlur} from '../../src/core/blur.ts';
@@ -24,7 +24,7 @@ import {roomList} from '../../src/shell/rooms.ts';
 import {FR_MAP} from '../../src/i18n/fr.js';
 
 describe('the registry', () => {
-  test('lists the thirteen subjects in dock order: the twelve tabs, and Devices after Media, which has a tab only for a device with no room', () => {
+  test('lists the fourteen subjects in dock order: the thirteen tabs, and Devices after Media, which has a tab only for a device with no room', () => {
     expect(FEATURES.map(f => f.key)).toEqual([
       'home',
       'lights',
@@ -32,6 +32,7 @@ describe('the registry', () => {
       'weather',
       'car',
       'energy',
+      'quebec',
       'review',
       'air',
       'media',
@@ -55,6 +56,7 @@ describe('the registry', () => {
       'var(--c-ev)',
       'var(--c-grid)',
       'var(--c-home)',
+      'var(--c-home)',
       'var(--ok)',
       'var(--c-home)',
       'var(--m-blue)',
@@ -69,10 +71,10 @@ describe('the registry', () => {
   // read the same
   test('reads the rail in French as the rewrite map did', () => {
     const labels: [keyof typeof en, string][] = [
-      // Devices has no rail label yet (spec 31, B16), the Review came after the map (spec 45) and so did Network (spec 27): the map never knew them
-      ...FEATURES.filter(f => f.key !== 'devices' && f.key !== 'review' && f.key !== 'network').map(
-        f => [f.title, en[f.title]] as [keyof typeof en, string],
-      ),
+      // Devices has no rail label yet (spec 31, B16), the Review came after the map (spec 45) and so did Network (spec 27) and the Québec grid (spec 55): the map never knew them
+      ...FEATURES.filter(
+        f => f.key !== 'devices' && f.key !== 'review' && f.key !== 'network' && f.key !== 'quebec',
+      ).map(f => [f.title, en[f.title]] as [keyof typeof en, string]),
     ];
     for (const [key, english] of labels) expect(fr[key], key).toBe(FR_MAP[english]);
   });
@@ -86,6 +88,7 @@ describe('the registry', () => {
     expect(UNDER_MORE.map(f => f.key)).toEqual([
       'weather',
       'energy',
+      'quebec',
       'review',
       'air',
       'media',
@@ -98,7 +101,7 @@ describe('the registry', () => {
 });
 
 describe('isFeatureKey', () => {
-  test('knows the thirteen keys and nothing else', () => {
+  test('knows the fourteen keys and nothing else', () => {
     expect(FEATURES.every(f => isFeatureKey(f.key))).toBe(true);
     expect(isFeatureKey('phone')).toBe(false);
     expect(isFeatureKey('')).toBe(false);

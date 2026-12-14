@@ -26,6 +26,7 @@ export default defineConfig({
         'src/features/car/keys.ts', // the overlay keys, one typed function each; proven through the commands' and the controls' unit tests
         'src/features/car/loader.ts', // a controller over the statistics cache, tested with a fake cache, store and host; the pane that mounts it is proven by the harness
         'src/features/car/map.ts', // the map's loader and mount over the frontend's helpers, tested with a fake page; the element that holds it is proven by the harness
+        'src/features/quebec-grid/{dashboard,kinds,sheets,loader}.ts', // the Québec grid's bar, layout, kinds, sheet id and loaders (spec 55): pure functions, and controllers tested with a fake cache and host; the three elements that draw them are proven by the harness
         'src/features/network/map.ts', // the network map's layout and its sentence, pure functions over the equipment (spec 27); <hp-network-map> that draws them is proven by the harness
         'src/features/network/{wifi-history,ap-sheet-model}.ts', // a Wi-Fi network's history (the series, the figures, the words and the chart's options) and an access point's sheet worded, pure functions (spec 27, Network 16); <hp-network-tile-history> and <hp-ap-sheet> that draw them are proven by the harness
         'src/features/network/internet-history.ts', // the Internet detail's sensors, series, options and sparkline, pure functions (spec 27, Network 15); the sheet and the card that draw them are proven by the harness
@@ -89,6 +90,7 @@ export default defineConfig({
           {
             statements: 100,
           },
+        'src/features/quebec-grid/{dashboard,kinds,sheets,loader}.ts': {statements: 100},
         'src/features/car/controls.ts': {statements: 100},
         'src/features/car/keys.ts': {statements: 100},
         'src/features/ask/loader.ts': {statements: 100},

@@ -1,0 +1,73 @@
+/*
+ * <hp-quebec-chart>'s own rules: its host, the box it measures and the drawing's lines and words. The marks' colours are tokens set on each mark; the words are the panel's body face at the text size the person chose (`--tx`).
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+.qg-box {
+  width: 100%;
+}
+svg {
+  display: block;
+  overflow: visible;
+}
+.qg-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.qg-axis,
+.qg-band {
+  font-family: var(--f-body);
+  font-size: calc(11px * var(--tx));
+  font-weight: 600;
+  fill: var(--fg2);
+}
+/* the sentence that stands in the picture's place */
+.qg-empty {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: var(--fg2);
+  font-family: var(--f-body);
+  font-size: calc(13px * var(--tx));
+  font-weight: 600;
+}
+/* the legend under the picture: a key and a name each, side by side as far as the width goes */
+.qg-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg2);
+  font-family: var(--f-body);
+  font-size: calc(12px * var(--tx));
+  font-weight: 600;
+}
+.qg-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.qg-key {
+  flex: none;
+  display: inline-block;
+  width: 14px;
+}
+.qg-key-line {
+  height: 3px;
+  border-radius: var(--shape-bar);
+  background: var(--k);
+}
+.qg-key-dash {
+  height: 0;
+  border-top: 3px dashed var(--k);
+}
+.qg-key-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--shape-icon-sm);
+  background: var(--k);
+}
