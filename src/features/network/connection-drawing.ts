@@ -291,7 +291,7 @@ export class ConnectionDrawingElement extends LitElement {
   }
 
   private edge(edge: LayoutEdge) {
-    return svg`<path class="edge ${EDGE_CLASS[edge.via]} ${this.onPath(edge) ? 'hit' : ''}" d=${edge.path} />`;
+    return svg`<path class="edge ${EDGE_CLASS[edge.via]} ${edge.weak ? 'weak' : ''} ${this.onPath(edge) ? 'hit' : ''}" d=${edge.path} />`;
   }
 
   private node(box: LayoutNode) {

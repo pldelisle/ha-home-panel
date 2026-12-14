@@ -310,6 +310,8 @@ export const FIELDS: readonly Field[] = [
   entities('network.watch', 'devices', ['device_tracker', 'binary_sensor']),
   // and the connection map's hidden devices (spec 54) are what the household does not want drawn: a device's id or its display name, a line of text for each
   listOf('network.map.hide', 'devices', text('network.map.hide[]', 'devices')),
+  // and the names of the border routers the Thread RSSI integration can only give as an address (spec 56): a row for each, the last 16 hex digits of the address and a name, the shell's Thread names field
+  descriptor('network.thread.names', 'devices', {kind: 'custom', element: 'hp-thread-names-field'}),
   yesno('idle_stack.enabled', 'stack'),
   yesno('idle_stack.sunrise_lights_off', 'stack'),
   // a row per reminder, put in order, with its time (a native time field, written as a quoted HH:MM), its title, its text and its lead: the shell's reminders editor (spec 42, Install 13),

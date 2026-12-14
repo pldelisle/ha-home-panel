@@ -57,6 +57,9 @@
   stroke: var(--l-cloud);
   stroke-dasharray: 11 6;
 }
+.edge.weak {
+  stroke: var(--crit);
+}
 .edge.net {
   stroke: var(--l-net);
   stroke-width: 1.6;

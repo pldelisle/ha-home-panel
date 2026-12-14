@@ -1,0 +1,65 @@
+/*
+ * <hp-thread-names-field>'s own rules: drawn as the kit's fields are (its label above, its help and problem lines under it); each name is a row of its address, a box to rename it and Remove,
+ * and the add form is the same row with an empty address.
+ */
+:host {
+  display: block;
+}
+.tn {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tn-label {
+  font-weight: 600;
+  font-size: calc(13px * var(--tx));
+}
+.tn-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.tn-row,
+.tn-add {
+  display: grid;
+  grid-template-columns: minmax(0, 10em) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.tn-add {
+  grid-template-columns: minmax(0, 10em) minmax(0, 1fr) auto;
+}
+.tn-address {
+  font-size: calc(12px * var(--tx));
+  color: var(--fg2);
+  overflow-wrap: anywhere;
+}
+.tn-input {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--shape-control);
+  background: var(--card);
+  color: var(--fg);
+  font: inherit;
+  font-size: calc(15px * var(--tx));
+}
+.tn-help,
+.tn-problem {
+  margin: 0;
+  font-size: calc(12px * var(--tx));
+}
+.tn-help {
+  color: var(--fg2);
+}
+.tn-problem {
+  color: var(--crit);
+}
+.tn-problem span {
+  display: block;
+}

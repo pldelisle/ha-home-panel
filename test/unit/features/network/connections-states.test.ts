@@ -291,7 +291,11 @@ describe('the words of the table in Québec French', () => {
 // resolveConfig stays what the store reads
 describe('the config’s network block', () => {
   test('reads the hidden devices as the config’s order, each once and trimmed, one name or a list', () => {
-    expect(resolveConfig({network: {map: {hide: 'Den speaker'}}}).network).toEqual({watch: [], hide: ['Den speaker']});
+    expect(resolveConfig({network: {map: {hide: 'Den speaker'}}}).network).toEqual({
+      watch: [],
+      hide: ['Den speaker'],
+      thread: {names: {}},
+    });
     expect(
       resolveConfig({network: {map: {hide: [' Den speaker', 't_bulb', 'Den speaker ', '']}}}).network.hide,
     ).toEqual(['Den speaker', 't_bulb']);

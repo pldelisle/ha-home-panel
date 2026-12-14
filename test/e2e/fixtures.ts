@@ -123,9 +123,16 @@ const isGoogleFont = (url: string | URL) => GOOGLE_FONT_HOSTS.includes(new URL(u
 export type Bend = {id: string; daysAgo: number; factor: number};
 
 export type HouseOpts = {
-  /** which made-up house: everything, only the sun, one weather entity and one light, the connection map's (a UniFi network and a device of every link type; `-plain` without the UniFi network, `-one` with Zigbee alone, `-offline` with every device offline), or the Québec grid's (the bare house with the package's sensors and two days of feeds) */
+  /** which made-up house: everything, only the sun, one weather entity and one light, the connection map's (a UniFi network and a device of every link type; `-plain` without the UniFi network, `-one` with Zigbee alone, `-offline` with every device offline), the Thread signal's (the connection map's with the Thread RSSI integration), or the Québec grid's (the bare house with the package's sensors and two days of feeds) */
   house?:
-    'full' | 'bare' | 'connections' | 'connections-plain' | 'connections-one' | 'connections-offline' | 'quebec-grid';
+    | 'full'
+    | 'bare'
+    | 'connections'
+    | 'thread'
+    | 'connections-plain'
+    | 'connections-one'
+    | 'connections-offline'
+    | 'quebec-grid';
   /** the panel's `config:` block */
   cfg?: object | null;
   lang?: 'en' | 'fr';

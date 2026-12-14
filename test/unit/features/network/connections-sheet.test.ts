@@ -358,7 +358,7 @@ describe('the descriptor', () => {
           sheetDetail: () => undefined,
         } as unknown as FeatureEnv),
       );
-    expect(draw(true)).toContain('<hp-connection-map>');
-    expect(draw(false)).not.toContain('<hp-connection-map>');
+    expect(draw(true)).toContain('<hp-connection-map');
+    expect(draw(false)).not.toContain('<hp-connection-map');
   });
 });

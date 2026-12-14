@@ -25,3 +25,33 @@ export const tileKeyOf = keyOf;
 export const INTERNET_SHEET = 'network.internet';
 /** The connection map (spec 54): every device of the house and the path it takes to reach Home Assistant, over the screen on every shape. It needs no detail: it is the whole house, and the sheet keeps its own filters and choice while it is open. */
 export const CONNECTIONS_SHEET = 'network.connections';
+/** The Thread sheet (spec 56): every Thread device by router, by its weakest link or by room, over the screen on every shape. Its request may say `{mode, issues}` to open on an arrangement, and the sheet draws only while it is open. */
+export const THREAD_SHEET = 'network.thread';
+/** A Thread device's sheet: both directions of its link and the last 24 hours; its request says `{key: <thread_rssi_id>, back?: {mode, issues}}` (a `back` is where the Thread sheet was, so Back returns to it). */
+export const THREAD_DEVICE_SHEET = 'network.thread.device';
+
+/** What the Thread sheet is asked to open on, and what Back returns it to. */
+export interface ThreadView {
+  mode?: 'router' | 'weakest' | 'rooms';
+  issues?: boolean;
+}
+
+const MODES = ['router', 'weakest', 'rooms'];
+
+/** The arrangement the Thread sheet opens on, from the request's detail; the default (by router, every device) for any other. */
+export function threadViewOf(detail: unknown): Required<ThreadView> {
+  const view = detail as ThreadView | null | undefined;
+  return {
+    mode: view?.mode && MODES.includes(view.mode) ? view.mode : 'router',
+    issues: view?.issues === true,
+  };
+}
+
+/** The device a request for the Thread device sheet names, and where Back goes (`undefined` when it came from elsewhere); `key` undefined for any other detail. */
+export function threadDeviceOf(detail: unknown): {key: string | undefined; back: Required<ThreadView> | undefined} {
+  const asked = detail as {key?: unknown; back?: unknown} | null | undefined;
+  return {
+    key: typeof asked?.key === 'string' && asked.key ? asked.key : undefined,
+    back: asked?.back ? threadViewOf(asked.back) : undefined,
+  };
+}

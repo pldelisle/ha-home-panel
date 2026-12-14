@@ -99,6 +99,7 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'network.connections.sentence.zwave',
   'network.connections.sentence.bluetooth',
   'network.connections.summary',
+  'network.connections.strip.signal',
   // a number and a word that read the same in both: the port's and the SFP port's name, how many, and the screen reader's "Port 3, 1 Gb/s"
   'network.port',
   'network.sfp',
@@ -113,6 +114,12 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'network.item.dns',
   // an access point's state and its devices, a middle dot between them
   'network.ap.sub',
+  // Thread: the protocol's name, a unit and a word Québec French writes as English does (spec 56)
+  'network.thread.title',
+  'network.thread.tile.detail',
+  'network.thread.parent',
+  'network.thread.dbm',
+  'network.thread.fact.parent',
   'network.internet.chartTitle',
   'auto.short',
   'nav.sections',

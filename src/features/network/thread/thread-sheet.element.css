@@ -1,0 +1,183 @@
+/*
+ * <hp-thread-sheet>'s own rules (spec 56): the element holds only the sheet, which is fixed to the screen, so it takes no box of its own; inside it, the search pill in the header, a tools line (the segmented control, the Issues toggle and the legend), and the groups: a card for each
+ * router (a tablet lays two columns, a phone one) whose head names the router and says what it is, and whose rows are rows.css. Name is a text button at the head's end; its field opens over the group's head.
+ */
+:host {
+  display: contents;
+}
+.th-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  min-width: 0;
+  width: 220px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border-radius: var(--shape-pill);
+  background: var(--card2);
+  color: var(--fg2);
+}
+.th-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: calc(13px * var(--tx, 1));
+  font-weight: 600;
+}
+.th-search:focus-within {
+  outline: var(--focus-width, 2px) solid var(--focus-color, var(--c-home));
+}
+/* a phone has no search field: its list is short enough to scroll, and the header has the room for the title */
+:host([compact]) .th-search {
+  display: none;
+}
+.th-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 4px 0 14px;
+}
+.th-spacer {
+  flex: 1;
+}
+.th-issues[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--c-home) 28%, var(--card));
+  box-shadow: inset 0 0 0 1.5px var(--c-home);
+}
+.th-count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: var(--shape-pill);
+  display: inline-grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  font-size: calc(11.5px * var(--tx, 1));
+}
+.th-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg2);
+  font-size: calc(11.5px * var(--tx, 1));
+  font-weight: 600;
+}
+.th-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.th-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+}
+:host([compact]) .th-groups {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* the weakest first list is one column of one card, however wide the screen */
+.th-groups[data-mode='weakest'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.th-group {
+  position: relative;
+  padding: 12px 14px;
+  border-radius: var(--shape-card);
+  background: var(--card2);
+  min-width: 0;
+}
+.th-ghead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+  min-width: 0;
+}
+.th-gic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  aspect-ratio: 1;
+  border-radius: var(--shape-tile-badge);
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  color: var(--fg2);
+}
+.th-gtitle {
+  flex: 1;
+  min-width: 0;
+}
+.th-gtitle h3 {
+  margin: 0;
+  font-size: calc(14.5px * var(--tx, 1));
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.th-gtitle p {
+  margin: 0;
+  color: var(--fg2);
+  font-size: calc(12px * var(--tx, 1));
+  font-weight: 600;
+}
+.th-name {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--t-home);
+  font: inherit;
+  font-size: calc(12.5px * var(--tx, 1));
+  font-weight: 700;
+  cursor: pointer;
+}
+.th-namer {
+  display: grid;
+  gap: 6px;
+  padding: 8px 0 10px;
+}
+.th-namer label {
+  color: var(--fg2);
+  font-size: calc(12px * var(--tx, 1));
+  font-weight: 600;
+}
+.th-namerow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.th-namerow input {
+  flex: 1 1 10em;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--shape-control);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+}
+.th-empty {
+  margin: 24px 0;
+  text-align: center;
+  color: var(--fg2);
+  font-weight: 600;
+}

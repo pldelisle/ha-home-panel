@@ -1,4 +1,4 @@
-// The Network item kinds (spec 44, spec 40, "The item registry"): an area's health tile, the Internet card, the DNS card, a Wi-Fi network's tile, an access point's tile, a gateway's or a switch's card, the map of how the equipment connects and the Devices card, each as a kind a page of the page grid can hold.
+// The Network item kinds (spec 44, spec 40, "The item registry"): an area's health tile, the Internet card, the DNS card, a Wi-Fi network's tile, an access point's tile, a gateway's or a switch's card, the map of how the equipment connects, the Devices card and the Thread card (with the Thread health tile among the health tiles, spec 56), each as a kind a page of the page grid can hold.
 // Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); `<hp-network-item>` draws the three tiles, told which by
 // `which` and `sel`, `<hp-internet-card>` the Internet card, `<hp-dns-card>` the DNS card, `<hp-equipment-card>` the card, which opens the device's sheet of ports, `<hp-network-map>` the map and `<hp-devices-card>` the Devices card. A kind is known while the house has what it shows: an area whose scope sensor
 // exists and is not absent from the rules (#287's note 3), a Wi-Fi network the integration lists, an access point or a gateway or a switch it has a device for (an item of a device that is gone is hidden), the map while it has a gateway,
@@ -16,6 +16,9 @@ import {
   HEALTH_PREFIX,
   INTERNET_KEY,
   MAP_KEY,
+  THREAD_AREA,
+  THREAD_KEY,
+  THREAD_TILE_KEY,
   WIFI_PREFIX,
   apKey,
   apOfKey,
@@ -32,9 +35,10 @@ import './dns-card.ts'; // defines <hp-dns-card>
 import './equipment-card.ts'; // defines <hp-equipment-card>
 import {networkOf} from './inputs.ts';
 import './internet-card.ts'; // defines <hp-internet-card>
-import {hasDevices, hasDns, hasInternet} from './model.ts';
+import {hasDevices, hasDns, hasInternet, hasThread} from './model.ts';
 import './network-item.ts'; // defines <hp-network-item>
 import './network-map.ts'; // defines <hp-network-map>
+import './thread/thread-card.ts'; // defines <hp-thread-card>
 import type {ItemPart} from './network-item.ts';
 import {HEALTH_AREAS, HEALTH_SCOPES} from './rules.ts';
 
@@ -63,19 +67,30 @@ const hasMap = (env: FeatureEnv): boolean => {
   return !!unifi && hasGateway(unifi);
 };
 
-/** `network:health:<scope>`: an area's health tile (Internet, DNS, Network or Ad blocking), its state in a word and the line of its top issue. */
+const hasThreadArea = (env: FeatureEnv): boolean => {
+  const inputs = networkOf(env.store);
+  return !!inputs && hasThread(inputs);
+};
+
+/**
+ * `network:health:<scope>`: an area's health tile (Internet, DNS, Network or Ad blocking), its state in a word and the line of its top issue; and `network:health:thread` (spec 56), the Thread network's: its word, "Thread" with the worst problem and a meter of how the links are, which
+ * opens the Thread sheet. The Thread tile is known while the house has the Thread RSSI integration, and comes after the bridge's tiles.
+ */
 export const healthKind: ItemKind = {
   prefix: HEALTH_PREFIX,
   group: 'sensors',
   sizes: ['s', 'w'],
   default: 's',
-  keys: env => healthScopesOf(env).map(healthKey),
-  known: (key, env) => healthScopesOf(env).some(scope => scope === healthOfKey(key)),
+  keys: env => [...healthScopesOf(env).map(healthKey), ...(hasThreadArea(env) ? [THREAD_TILE_KEY] : [])],
+  known: (key, env) =>
+    key === THREAD_TILE_KEY ? hasThreadArea(env) : healthScopesOf(env).some(scope => scope === healthOfKey(key)),
   name: (key, env) => {
+    if (key === THREAD_TILE_KEY) return env.store.t('network.healthItem', {area: env.store.t('network.thread.title')});
     const scope = HEALTH_SCOPES.find(candidate => candidate === healthOfKey(key));
     return scope ? env.store.t('network.healthItem', {area: env.store.t(HEALTH_AREAS[scope])}) : key;
   },
-  template: (key, size, env, ctx) => draw('health', healthOfKey(key))(key, size, env, ctx),
+  template: (key, size, env, ctx) =>
+    draw('health', key === THREAD_TILE_KEY ? THREAD_AREA : healthOfKey(key))(key, size, env, ctx),
 };
 
 /** `network:wifi:<entity id>`: a Wi-Fi network's tile, its name and how many devices are on it. */
@@ -199,11 +214,27 @@ export const devicesKind: ItemKind = {
     html`<hp-devices-card data-key=${key} data-size=${size} data-fit .active=${ctx.active}></hp-devices-card>`,
 };
 
+/**
+ * `network:thread`: how well the Thread devices and their routers hear each other (spec 56): the four figures, what needs attention, worst first, and the way into the Thread sheet and the map. As tall as its list (`data-fit`). Known while the house has the Thread RSSI integration.
+ */
+export const threadKind: ItemKind = {
+  prefix: THREAD_KEY,
+  group: 'cards',
+  sizes: ['w', 'row'],
+  default: 'w',
+  keys: env => (hasThreadArea(env) ? [THREAD_KEY] : []),
+  known: (key, env) => key === THREAD_KEY && hasThreadArea(env),
+  name: (_key, env) => env.store.t('network.item.thread'),
+  template: (key, size, _env, ctx) =>
+    html`<hp-thread-card data-key=${key} data-size=${size} data-fit .active=${ctx.active}></hp-thread-card>`,
+};
+
 /** Every kind Network contributes, in the order the library and a layout meet them. */
 export const networkKinds: readonly ItemKind[] = [
   healthKind,
   internetKind,
   dnsKind,
+  threadKind,
   wifiKind,
   apKind,
   deviceKind,

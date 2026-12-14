@@ -65,3 +65,9 @@ export function summaryOf(counts: ConnectionCounts, t: Translate): string {
     ? t('network.connections.summary', {devices, offline: t('network.connections.offlineCount', {n: counts.offline})})
     : devices;
 }
+
+/** The link types a request for the sheet names (`{links: ['thread']}`, which the Thread card's On the map sends): those that are link types, in the order of the chips; none for any other detail. */
+export function linksOf(detail: unknown): Link[] {
+  const asked = (detail as {links?: unknown} | null | undefined)?.links;
+  return Array.isArray(asked) ? ORDER.filter(link => asked.includes(link)) : [];
+}

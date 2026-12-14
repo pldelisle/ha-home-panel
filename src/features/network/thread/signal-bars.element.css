@@ -1,0 +1,42 @@
+/*
+ * <hp-signal-bars>'s own rules (spec 56): three bars of growing height side by side, bottom-aligned; the ones the rating fills take its colour (`--ok` good, `--warn` fair, `--crit` weak), the rest a faint wash of the text colour. The rating is the host's attribute, so the
+ * colour is the host's and a row or a card needs no rule of its own for it.
+ */
+:host {
+  display: inline-flex;
+  flex: none;
+  --bar-on: var(--fg3);
+}
+:host([rating='good']) {
+  --bar-on: var(--ok);
+}
+:host([rating='fair']) {
+  --bar-on: var(--warn);
+}
+:host([rating='weak']) {
+  --bar-on: var(--crit);
+}
+.bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+.bars i {
+  display: block;
+  width: 4px;
+  border-radius: var(--shape-bar-sm);
+  background: color-mix(in srgb, var(--fg) 16%, transparent);
+}
+.bars i:nth-child(1) {
+  height: 6px;
+}
+.bars i:nth-child(2) {
+  height: 10px;
+}
+.bars i:nth-child(3) {
+  height: 14px;
+}
+.bars i.on {
+  background: var(--bar-on);
+}

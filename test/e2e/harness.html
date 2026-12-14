@@ -18,6 +18,7 @@
       //   ?house=bare  only the sun, one weather entity and one light: every optional section must stay hidden
       //   ?house=connections  the bare house with a UniFi network and a device of every link type (test/houses/connections.mjs, spec 54)
       //   ?house=quebec-grid  the bare house with the Québec grid's fifteen sensors and the three feeds of two real days (test/houses/quebec-grid.mjs, spec 55)
+      //   ?house=thread  the connections house with the sensors of the Thread RSSI integration for ten Thread devices (test/houses/thread.mjs, spec 56)
       //   ?house=connections-plain | connections-one | connections-offline  the same house without UniFi, with one link type only, or with every device offline (test/houses/connections-partial.mjs)
       //   &refuse_forecast=N  Home Assistant refuses the first N forecast subscriptions (the controller asks again)
       //   &forecast=1  a daily forecast for today and the next five days, which the weather subscription delivers (off by default,
@@ -43,13 +44,15 @@
       // The house is data in test/houses/ (the unit tests read the same modules); the page's own clock and zone decide
       // what its time markers mean. Nothing here describes the house: this page is its hass, and the test's side of the seam.
       let {house: blueprint} = await import(
-        kind.startsWith('connections')
-          ? '/houses/connections.mjs'
-          : kind === 'quebec-grid'
-            ? '/houses/quebec-grid.mjs'
-            : full
-              ? '/houses/full.mjs'
-              : '/houses/bare.mjs'
+        kind === 'thread'
+          ? '/houses/thread.mjs'
+          : kind.startsWith('connections')
+            ? '/houses/connections.mjs'
+            : kind === 'quebec-grid'
+              ? '/houses/quebec-grid.mjs'
+              : full
+                ? '/houses/full.mjs'
+                : '/houses/bare.mjs'
       );
       if (kind.startsWith('connections-'))
         blueprint = (await import('/houses/connections-partial.mjs')).variant(

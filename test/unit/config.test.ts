@@ -1,6 +1,6 @@
 // resolveConfig(): panel config + the house's states → what the panel runs with
 import {test, expect} from 'vitest';
-import {checkConfig, resolveConfig, guessIcon, DEFAULT_ENTITIES} from '../../src/core/config.ts';
+import {checkConfig, resolveConfig, guessIcon, threadAddress, DEFAULT_ENTITIES} from '../../src/core/config.ts';
 
 const st = (id: string, attrs: Record<string, unknown> = {}) =>
   [id, {entity_id: id, state: 'on', attributes: attrs}] as const;
@@ -373,15 +373,20 @@ test('devices.battery_low is the percent a battery is low at: 20 by default, and
 });
 
 test("network.watch (spec 27): a single id or a list, in the config's order; empty without the block", () => {
-  expect(resolveConfig({}, {}).network).toStrictEqual({watch: [], hide: []});
-  expect(resolveConfig({network: {}}, {}).network).toStrictEqual({watch: [], hide: []});
+  expect(resolveConfig({}, {}).network).toStrictEqual({watch: [], hide: [], thread: {names: {}}});
+  expect(resolveConfig({network: {}}, {}).network).toStrictEqual({watch: [], hide: [], thread: {names: {}}});
   expect(resolveConfig({network: {watch: 'device_tracker.printer'}}, {}).network).toStrictEqual({
     watch: ['device_tracker.printer'],
     hide: [],
+    thread: {names: {}},
   });
   expect(
     resolveConfig({network: {watch: ['device_tracker.printer', 'binary_sensor.gateway_link']}}, {}).network,
-  ).toStrictEqual({watch: ['device_tracker.printer', 'binary_sensor.gateway_link'], hide: []});
+  ).toStrictEqual({
+    watch: ['device_tracker.printer', 'binary_sensor.gateway_link'],
+    hide: [],
+    thread: {names: {}},
+  });
 });
 
 test("network.map.hide (spec 54): a device id or a display name, or a list, in the config's order, each once and trimmed; empty without the option", () => {
@@ -389,13 +394,31 @@ test("network.map.hide (spec 54): a device id or a display name, or a list, in t
   expect(resolveConfig({network: {map: {hide: 'Den speaker'}}}, {}).network).toStrictEqual({
     watch: [],
     hide: ['Den speaker'],
+    thread: {names: {}},
   });
   expect(
     resolveConfig(
       {network: {watch: 'device_tracker.printer', map: {hide: [' Den speaker', 'a1b2c3', 'Den speaker ', '']}}},
       {},
     ).network,
-  ).toStrictEqual({watch: ['device_tracker.printer'], hide: ['Den speaker', 'a1b2c3']});
+  ).toStrictEqual({
+    watch: ['device_tracker.printer'],
+    hide: ['Den speaker', 'a1b2c3'],
+    thread: {names: {}},
+  });
+});
+
+test('network.thread.names (spec 56): a name for each border router, by the last 16 hex digits of its address, trimmed and lower case; what has no name or no address is dropped', () => {
+  const names = (raw: Record<string, string>) =>
+    resolveConfig({network: {thread: {names: raw}}}, {}).network.thread.names;
+  expect(names({'AA:BB:CC:DD:EE:FF:00:11:22': ' Hall hub '})).toStrictEqual({bbccddeeff001122: 'Hall hub'});
+  expect(names({'3a1f2b4c5d6e7f80': 'Den speaker hub', abc: 'Too short', '0123456789abcdef': '  '})).toStrictEqual({
+    '3a1f2b4c5d6e7f80': 'Den speaker hub',
+  });
+  expect(resolveConfig({network: {thread: {}}}, {}).network.thread.names).toStrictEqual({});
+  expect(threadAddress('? 3A1F2B4C5D6E7F80')).toBe('3a1f2b4c5d6e7f80');
+  expect(threadAddress('3a1f')).toBeNull();
+  expect(checkConfig({network: {thread: {names: {'3a1f2b4c5d6e7f80': 'Hub'}}}})).toStrictEqual([]);
 });
 
 test('lights_key: the defaults, a configured set and scenes by time of day, and what is wrong with them', () => {

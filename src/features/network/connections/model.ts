@@ -12,9 +12,12 @@ import type {HassEntities, Registries} from '../../../core/hass.ts';
 import {fold} from '../../../core/fold.ts';
 import type {Names} from '../../../core/i18n/names.ts';
 import type {Manifests} from '../../../providers/integration-manifests.ts';
+import type {ThreadInputs, ThreadRouter} from '../../../providers/thread-rssi.ts';
 import type {UnifiDevice, UnifiInputs} from '../../../providers/unifi-network.ts';
 import {mapLayout} from '../map.ts';
+import type {Rating} from '../thread/rules.ts';
 import {coordinatorsOf, hubsOf, linksOf, type Link} from './link.ts';
+import {routerNodeId, threadPlacement} from './thread.ts';
 
 /** The id of the root: Home Assistant. Registry ids are never prefixed with `@`. */
 export const HOME_ID = '@home';
@@ -45,6 +48,8 @@ export interface ConnectionNode {
   lastSeen: number | null;
   /** A radio coordinator or a Thread border router. */
   coordinator: boolean;
+  /** How well the line to the parent carries, for a Thread device whose parent the Thread RSSI integration reports (spec 56); null for every other node. */
+  signal: Rating | null;
   parent: string | null;
   children: string[];
   /** How many devices hang below it, at any depth. */
@@ -101,6 +106,11 @@ export interface ConnectionInputs {
   clients?: readonly ConnectionClient[];
   /** The household's `network.map.hide` (spec 54): device registry ids or display names (case and accents aside) of the devices and clients to leave out. The equipment is never left out: it is the tree the rest hangs off. */
   hide?: readonly string[];
+  /**
+   * What the Thread RSSI integration reports (spec 56): the parent of each Thread device, so it hangs off it and not off the Thread group. Null or left out for a house without the integration. `routerName` says what a border router the
+   * integration only knows by its address is called (the model carries no words).
+   */
+  thread?: {inputs: ThreadInputs; routerName: (router: ThreadRouter) => string} | null;
 }
 
 /** The filters: the link types chosen (none chosen is all) and Offline only; both must hold. */
@@ -165,6 +175,7 @@ const blank = (id: string, role: NodeRole, fields: Partial<ConnectionNode> = {})
   state: 'online',
   lastSeen: null,
   coordinator: false,
+  signal: null,
   parent: null,
   children: [],
   devices: 0,
@@ -409,6 +420,39 @@ export function connectionTree(inputs: ConnectionInputs): ConnectionModel {
   }
   cutCycles(viaParent);
   for (const [id, parent] of viaParent) given.set(id, {parent, via: nodes.get(id)?.link as Link});
+
+  // the Thread devices the integration reports hang off their parent, over Thread (spec 56); a border router the integration only knows by its address is a node of its own, under the Thread group
+  if (inputs.thread) {
+    const threadIds = new Set(
+      [...nodes.values()].filter(node => node.role === 'device' && node.link === 'thread').map(({id}) => id),
+    );
+    const placed = threadPlacement(inputs.thread.inputs, threadIds);
+    for (const id of placed.borderRouters) (nodes.get(id) as ConnectionNode).coordinator = true;
+    for (const router of placed.routers) {
+      const id = routerNodeId(router.address);
+      nodes.set(
+        id,
+        blank(id, 'device', {
+          name: inputs.thread.routerName(router),
+          link: 'thread',
+          coordinator: true,
+          state: 'unknown',
+        }),
+      );
+    }
+    const threadParent = new Map<string, string>();
+    for (const [id, {parent, signal}] of placed.parents) {
+      const node = nodes.get(id);
+      if (!node || !nodes.has(parent) || (node.coordinator && given.has(id))) continue;
+      threadParent.set(id, parent);
+      node.signal = signal;
+    }
+    cutCycles(threadParent);
+    for (const [id, parent] of threadParent) given.set(id, {parent, via: 'thread'});
+    // a line cut loose says nothing of the signal
+    for (const id of placed.parents.keys())
+      if (!threadParent.has(id) && nodes.has(id)) (nodes.get(id) as ConnectionNode).signal = null;
+  }
 
   // 2: the rest hang under the house's one coordinator of their radio, else under the group of their link
   const coordinatorOf = (link: Link): string | null => {

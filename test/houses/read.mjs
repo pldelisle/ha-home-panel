@@ -141,6 +141,9 @@ const NETWORK_CURVES = [
   [/^sensor\.network_rtt_google$/, 13, 8],
   [/^sensor\.network_download$/, 30e6, 25e6],
   [/^sensor\.network_upload$/, 3e6, 2e6],
+  // the Thread signal's two readings, in dBm (spec 56): the device hears a little better than its peer
+  [/^sensor\..*_thread_heard_by(_[a-z_]+)?$/, -82, 6],
+  [/^sensor\..*_thread_heard(_[a-z_]+)?$/, -80, 9],
 ];
 
 /** The Québec grid's own ranges (spec 55), `[base, swing]` by id: the demand, the sources and the neighbours in kW, as Home Assistant answers a power statistic asked with `units: {power: 'kW'}` (the panel reads MW), so the long ranges have something to draw; no other entity's curve moves. */

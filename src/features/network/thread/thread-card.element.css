@@ -1,0 +1,125 @@
+/*
+ * <hp-thread-card>'s own rules (spec 56; spec 44): its host, a block that is a cell of the page grid (the card is as tall as its list, `data-fit`), and the card on the glass recipe: a head (the badge, the title with its line, and two pills), four figures in wells, then "Needs attention"
+ * with its list (the rows are rows.css) and See all, centred. The head's pills wrap under the title on a narrow card. The type scales with the text size (`--tx`).
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+.thread-card {
+  box-sizing: border-box;
+  display: grid;
+  row-gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--shape-card);
+  color: var(--fg);
+  font-family: var(--f-body);
+}
+.th-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.th-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  aspect-ratio: 1;
+  border-radius: var(--shape-tile-badge);
+  background: color-mix(in srgb, var(--m-amber) 30%, transparent);
+  color: var(--fg);
+}
+.th-title {
+  flex: 1 1 12em;
+  min-width: 0;
+}
+.th-name {
+  margin: 0;
+  font-size: calc(17px * var(--tx, 1));
+  font-weight: 800;
+  line-height: 1.2;
+}
+.th-sub {
+  margin: 0;
+  color: var(--fg2);
+  font-size: calc(12.5px * var(--tx, 1));
+  font-weight: 600;
+}
+.th-map {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--fg) 30%, transparent);
+}
+.th-count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: var(--shape-pill);
+  display: inline-grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  font-size: calc(11.5px * var(--tx, 1));
+}
+.th-figures {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.th-figure {
+  padding: 10px 12px;
+  border-radius: var(--shape-well);
+  background: var(--card2);
+}
+.th-figure dt {
+  font-family: var(--f-num);
+  font-size: calc(22px * var(--tx, 1));
+  font-weight: 800;
+  line-height: 1.2;
+}
+.th-figure dd {
+  margin: 0;
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx, 1));
+  font-weight: 600;
+}
+@media (max-width: 560px) {
+  .th-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.th-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  color: var(--fg2);
+  font-size: calc(12.5px * var(--tx, 1));
+  font-weight: 600;
+}
+.th-list-head h3 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 700;
+}
+@media (max-width: 560px) {
+  .th-list-head span {
+    display: none;
+  }
+}
+.th-clear {
+  margin: 0;
+  padding: 6px 0;
+  color: var(--fg2);
+  font-size: calc(14px * var(--tx, 1));
+  font-weight: 600;
+}
+.th-more {
+  display: flex;
+  justify-content: center;
+}

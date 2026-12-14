@@ -1,4 +1,4 @@
-// The events an element sends up: a request to open a sheet, to close one, a tab or a room view to show, a message for the toast, `hp-empty`, an element with nothing to show, `bar-change`, a card that read what its page's bar says, `alert-change`, a tab's alert that reads more than the states, and `ask-about`, a sensor to open the Ask sheet on (spec 36).
+// The events an element sends up: a request to open a sheet, a change to one option of the saved config (`config-edit`), to close one, a tab or a room view to show, a message for the toast, `hp-empty`, an element with nothing to show, `bar-change`, a card that read what its page's bar says, `alert-change`, a tab's alert that reads more than the states, and `ask-about`, a sensor to open the Ask sheet on (spec 36).
 // Pattern: events up, properties down (Lit docs, Events): an element never imports the shell, it dispatches one of these
 // from itself, and the shell, listening on its root, calls the sheet host or draws the toast; whoever composed the element hears `hp-empty` (the idle screen, since #276).
 // Must not: carry state the shell has to hand back, or be dispatched with `composed: false`: they cross shadow roots.
@@ -131,8 +131,25 @@ export class ItemControlEvent extends CustomEvent<{key: string; action: ItemActi
   }
 }
 
+/** A change to one option of the saved config an admin makes outside House settings (spec 56: naming a border router): the option's place (`network.thread.names.3a1f...`) and its value. */
+export interface ConfigEditDetail {
+  path: string;
+  value: unknown;
+}
+
+/**
+ * An element asks the shell to write one option of the saved config, as House settings does (ADR 0079: written as it is made, the key read first so a change made elsewhere is not written over). The shell checks nothing but the write itself:
+ * Home Assistant refuses it for a person who is not an admin, and an element offers the control to admins only.
+ */
+export class ConfigEditEvent extends CustomEvent<ConfigEditDetail> {
+  constructor(path: string, value: unknown) {
+    super('config-edit', {bubbles: true, composed: true, detail: {path, value}});
+  }
+}
+
 declare global {
   interface HTMLElementEventMap {
+    'config-edit': ConfigEditEvent;
     'item-control': ItemControlEvent;
     'sheet-request': SheetRequestEvent;
     'sheet-dismiss': SheetDismissEvent;

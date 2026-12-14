@@ -1,10 +1,11 @@
-// networkIds, wifiIds, equipmentIds, mapIds, switchIds, apIds, tileIds, deviceIds, healthTileIds, internetIds, dnsIds: the entity ids the Network page reads, so the store tells it only when one changes.
+// networkIds, threadIds, wifiIds, equipmentIds, mapIds, switchIds, apIds, tileIds, deviceIds, healthTileIds, internetIds, dnsIds: the entity ids the Network page reads, so the store tells it only when one changes.
 // Pattern: the union of what the rules read, with no id twice, after the store's per-element subscription (ADR 0012); it takes the store's public members and walks the registries only, never the states: the store ticks on every
 // state change and the list must stay cheap.
 // Must not: read a state's value or the clock, import a feature or the shell, or name an entity id (the house does).
 import {registriesOf} from '../../core/registry.ts';
 import type {PanelStore} from '../../core/store.ts';
 import {AP_KEYS, COUNT_KEYS, DNS_KEYS, INTERNET_KEYS, healthIds} from '../../providers/home-health.ts';
+import {threadRssiIds} from '../../providers/thread-rssi.ts';
 import {unifiIds} from '../../providers/unifi-network.ts';
 
 /** The translation keys of the entities the Wi-Fi networks' and the access points' tiles read: a network's device count, an access point's state and the devices on it. */
@@ -156,3 +157,12 @@ export function apIds({hass, config}: Pick<PanelStore, 'hass' | 'config'>): stri
 
 /** The ids a Wi-Fi network's history sheet reads: the network's own device count, which the sheet names ("4 devices now") beside the chart. The chart's rows are the recorder's, through the cache, not an entity's states. */
 export const tileIds = (key: string | undefined): string[] => (key ? [key] : []);
+
+/**
+ * The ids the Thread tile, card and sheets read: every enabled sensor of the Thread RSSI integration (a device's status and its links, and the signal sensors, which change when it polls, every ten minutes by default). It reads the registries only, never a state,
+ * and a house without the integration has none, so listening costs nothing.
+ */
+export function threadIds({hass}: Pick<PanelStore, 'hass'>): string[] {
+  if (!hass) return [];
+  return threadRssiIds(registriesOf(hass));
+}

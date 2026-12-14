@@ -5,7 +5,7 @@
 // a scope's state changes (ids.ts's `healthTileIds` already wakes the tile); a tile with no strip (not read yet, or the read failed) draws none.
 // An online access point the bridge has an airtime for draws it as a ring around its icon (the kit's `<hp-ring>` through the stat tile's `ring`), in the subject's colour whatever the value; its figure is in the line under the name, for a screen reader.
 // A Wi-Fi network's tile opens its history (`TILE_SHEET`, `{key: <the entity id of its count>}`) and an access point's its sheet (`AP_SHEET`, `{key: <its device id>}`), both over the screen (ADR 0021): the kit's tile is a button and says `tile-open`, which this cell
-// turns into the request. A health tile opens nothing, so it is the kit's `still` tile, a `<div>` and not a button: no Tab stop, no pointer, read as its text.
+// turns into the request. The Thread tile (`sel` `thread`, spec 56) is the one health tile that opens something, the Thread sheet; every other health tile opens nothing, so it is the kit's `still` tile, a `<div>` and not a button: no Tab stop, no pointer, read as its text.
 // Must not: read an entity but through `inputs.ts` (`networkOf`), send a command, draw a sheet (`<hp-ap-sheet>` and `<hp-network-tile-history>` do), or word a string the model does not.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
@@ -21,12 +21,14 @@ import {forShadow} from '../../ui/styles/host.ts';
 import {common} from '../../ui/styles/index.ts';
 import './health-strip.ts'; // defines <hp-health-strip>
 import {stripSentence, type StripView} from './history.ts';
-import {healthTileIds, wifiIds} from './ids.ts';
+import {healthTileIds, threadIds, wifiIds} from './ids.ts';
 import {networkOf} from './inputs.ts';
 import {historyFor, stripAsk, type NetworkHistory} from './loader.ts';
 import {networkModel, type NetworkViewModel} from './model.ts';
 import itemOwn from './network-item.element.css?inline';
-import {AP_SHEET, TILE_SHEET} from './sheets.ts';
+import {AP_SHEET, THREAD_SHEET, TILE_SHEET} from './sheets.ts';
+import {THREAD_AREA} from './dashboard.ts';
+import {meterStrip, threadTile} from './thread/model.ts';
 
 /** Which part of Network an element is: an area's health tile, a Wi-Fi network's tile or an access point's. */
 export type ItemPart = 'health' | 'wifi' | 'ap';
@@ -51,7 +53,8 @@ export class NetworkItemElement extends LitElement {
   static override styles = [common, unsafeCSS(forShadow(itemOwn))];
 
   private readonly storeController = new StoreController(this, {
-    ids: store => (this.which === 'health' ? healthTileIds(store) : wifiIds(store)),
+    ids: store =>
+      this.which === 'health' ? (this.sel === THREAD_AREA ? threadIds(store) : healthTileIds(store)) : wifiIds(store),
   });
   // reflects the design, the theme and the glass onto the host, which the kit's tile reads
   private readonly appearance = new AppearanceConsumer(this);
@@ -95,7 +98,7 @@ export class NetworkItemElement extends LitElement {
     this.view = inputs
       ? networkModel(inputs, {t: store.t, fmt: store.fmt, now: Date.now(), isAdmin: store.isAdmin})
       : undefined;
-    this.strip = this.which === 'health' ? this.readStrip() : undefined;
+    this.strip = this.which === 'health' && this.sel !== THREAD_AREA ? this.readStrip() : undefined;
   }
 
   // the area's last 24 hours: the tile on screen asks the loader (a no-op while the strips are fresh for the scopes' states), whichever tile it is, and draws what the loader holds of its own area
@@ -112,8 +115,42 @@ export class NetworkItemElement extends LitElement {
     return this.history.strips(store.generation)[this.sel as ScopeKey];
   }
 
+  // the Thread tile (spec 56): its state's word in the state's colour, "Thread" with the worst problem, and a meter of how the links are (the strip's element, one stretch for each share of the devices); a tap opens the Thread sheet
+  private renderThread() {
+    const {store} = this.storeController;
+    const inputs = networkOf(store);
+    const tile = threadTile(inputs?.thread ?? null, {t: store.t, fmt: store.fmt, now: Date.now()});
+    if (!tile) {
+      this.removeAttribute('role');
+      this.removeAttribute('aria-label');
+      return nothing;
+    }
+    this.setAttribute('role', 'group');
+    this.setAttribute('aria-label', tile.aria);
+    return html`<hp-stat-tile
+      .icon=${'thread'}
+      .size=${22}
+      .label=${tile.line}
+      .value=${tile.word}
+      .tone=${'tint'}
+      .color=${tile.color}
+      @tile-open=${this.openThread}
+    >
+      ${
+        tile.meter.length
+          ? html`<hp-health-strip
+              slot="foot"
+              .strip=${meterStrip(tile.meter)}
+              .label=${tile.meterWords}
+            ></hp-health-strip>`
+          : nothing
+      }
+    </hp-stat-tile>`;
+  }
+
   // a health tile: the area, its state's word in the state's colour and the top issue's line, which names its area and state to a screen reader through the cell (a group with a name)
   private renderHealth() {
+    if (this.sel === THREAD_AREA) return this.renderThread();
     const tile = this.view?.health.find(candidate => candidate.scope === this.sel);
     if (!tile) {
       this.removeAttribute('role');
@@ -167,6 +204,12 @@ export class NetworkItemElement extends LitElement {
   }
 
   // arrow fields, so the template hands the same function at every render
+
+  // a tap on the Thread tile: the Thread sheet, over the screen
+  private readonly openThread = (event: Event): void => {
+    event.stopPropagation();
+    this.dispatchEvent(new SheetRequestEvent(THREAD_SHEET));
+  };
 
   // a tap on the tile: the Wi-Fi network's history or the access point's sheet, over the screen
   private readonly open = (event: Event): void => {

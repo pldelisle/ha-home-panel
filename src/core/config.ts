@@ -297,7 +297,12 @@ export const panelConfig = block({
   // the Network tab (spec 27): the devices the house depends on, each an entity id (a UniFi tracker, or a binary sensor of the household's own), listed on the Devices card with whether it is online;
   // `map.hide` (spec 54) leaves devices out of the connection map: a device registry id or a display name each, one or a list
   network: optional(
-    block({watch: optional(oneOrList(string())), map: optional(block({hide: optional(oneOrList(string()))}))}),
+    block({
+      watch: optional(oneOrList(string())),
+      map: optional(block({hide: optional(oneOrList(string()))})),
+      // the border routers the Thread RSSI integration can only give as an address (spec 56): the last 16 hex digits of the address, a name each
+      thread: optional(block({names: optional(dictionary(string()))})),
+    }),
   ),
   // sensors pinned as figure tiles on Home or in a room (spec 31): a list of `{entity, room?, name?, icon?}`
   pins: optional(oneOrList(pin)),
@@ -424,8 +429,11 @@ export interface ResolvedConfig {
   };
   /** The pinned sensors in the order the config lists them; empty without the block (spec 31). */
   pins: PinSpec[];
-  /** The Network tab's settings (spec 27): the watched devices' entity ids in the config's order, each once; and the devices the connection map leaves out (spec 54, `network.map.hide`), device ids or display names, each once; both empty without the block. */
-  network: {watch: string[]; hide: string[]};
+  /**
+   * The Network tab's settings (spec 27): the watched devices' entity ids in the config's order, each once; and the devices the connection map leaves out (spec 54, `network.map.hide`), device ids or display names, each once; both empty without the block.
+   * `thread.names` (spec 56) is the name of each border router the integration only knows by its address, by the last 16 hex digits of it, lower case (`threadAddress`); an entry with no name or no address is dropped.
+   */
+  network: {watch: string[]; hide: string[]; thread: {names: Record<string, string>}};
   /** Home Assistant's own health (spec 49): on by default, the days a backup may go without a success (7), and the integrations whose updates count (`UPKEEP_PLATFORMS`). */
   upkeep: {enabled: boolean; backupOverdueDays: number; updatePlatforms: string[]};
 }
@@ -765,6 +773,25 @@ export function pruneConfig(raw: unknown): PanelConfig {
 
 // ---------- the resolver ----------
 
+/**
+ * The last 16 hex digits of a Thread address as the config keys them (lower case, with no colons or dashes); null when the text holds fewer than 16. The Thread RSSI integration names an
+ * address it cannot name `? 3a1f...` with the 16 digits of an extended address, so a name the household gives is looked up by the same 16.
+ */
+export function threadAddress(text: string): string | null {
+  const hex = text.toLowerCase().replace(/[^0-9a-f]/g, '');
+  return hex.length >= 16 ? hex.slice(-16) : null;
+}
+
+/** `network.thread.names` as the resolver keeps it: each key reduced to its 16 digits, each name trimmed; an entry that has neither is left out. */
+function threadNames(raw: Record<string, string> | undefined): Record<string, string> {
+  const names: Record<string, string> = {};
+  for (const [key, name] of Object.entries(raw ?? {})) {
+    const address = threadAddress(key);
+    if (address && name.trim()) names[address] = name.trim();
+  }
+  return names;
+}
+
 // a room: its thermostat, and the sensors that hold its temperature, setpoint and heating power history
 // (by default the thermostat's own name plus _temperature / _target_temperature / _power, which is how Hilo names them)
 function roomSpec(r: Infer<typeof room>, states: ConfigStates): RoomSpec {
@@ -995,6 +1022,7 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
             .filter(Boolean),
         ),
       ],
+      thread: {names: threadNames(cfg.network?.thread?.names)},
     },
     car: {
       name: cfg.car?.name || null,

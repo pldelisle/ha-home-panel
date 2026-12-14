@@ -1,5 +1,5 @@
-// readNetwork: the UniFi network of the house, its health bridge and its watched devices, read into the inputs the model takes.
-// Pattern: a composition of readers (ADR 0025): the UniFi provider (`unifi`), the health bridge's provider (`health`) and the watched devices (`watch`), so the feature knows no integration's naming and the model reads one shape.
+// readNetwork: the UniFi network of the house, its health bridge, its watched devices and its Thread signal, read into the inputs the model takes.
+// Pattern: a composition of readers (ADR 0025): the UniFi provider (`unifi`), the health bridge's provider (`health`), the watched devices (`watch`) and the Thread RSSI provider (`thread`, spec 56), so the feature knows no integration's naming and the model reads one shape.
 // Must not: rate or word anything, read the clock, or touch the DOM or `hass`.
 import type {ResolvedConfig} from '../../core/config.ts';
 import type {HassEntities, Registries} from '../../core/hass.ts';
@@ -7,6 +7,7 @@ import type {Names} from '../../core/i18n/names.ts';
 import {registriesOf} from '../../core/registry.ts';
 import type {PanelStore} from '../../core/store.ts';
 import {homeHealth, type HealthInputs} from '../../providers/home-health.ts';
+import {threadRssi, type ThreadInputs} from '../../providers/thread-rssi.ts';
 import {unifiNetwork, type UnifiInputs} from '../../providers/unifi-network.ts';
 import {watchList, type WatchedDevice} from './rules.ts';
 
@@ -17,6 +18,8 @@ export interface NetworkInputs {
   health: HealthInputs | null;
   /** The devices the config's `network.watch` names, each online or not (`watchList`); empty without the option. */
   watch: WatchedDevice[];
+  /** The Thread RSSI integration's devices, their links and signal sensors (spec 56); null for a house without the integration. */
+  thread: ThreadInputs | null;
 }
 
 /** The inputs of the house at these states, with the watched devices the config names (`network.watch`) and the bridge's sensors where its `entities` put them. */
@@ -31,6 +34,7 @@ export function readNetwork(
     unifi,
     health: homeHealth(states, config),
     watch: watchList(config.network.watch, states, names, unifi, registries),
+    thread: threadRssi(states, registries, names, config),
   };
 }
 
