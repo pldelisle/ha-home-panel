@@ -19,20 +19,23 @@ export interface RowOptions {
   open: (event: Event) => void;
 }
 
-/** The row as a button; its name is the model's `aria`, so the bars and the figures need no names of their own. */
+/**
+ * The row as a button; its name is the model's `aria`, said once in a line only a screen reader hears, so the bars and the figures need no names of their own, and the visible words (which axe's label-in-name rule
+ * would hold to an `aria-label`) are read from that line.
+ */
 export function threadRow(row: ThreadRow, {via, words, open}: RowOptions) {
   return html`<button
     type="button"
     class="th-row ${via ? 'via' : ''} ${row.silent ? 'silent' : ''}"
     data-key=${row.key}
     data-rating=${row.silent ? 'silent' : row.rating}
-    aria-label=${row.aria}
     @click=${open}
   >
-    <span class="th-who"><b>${row.name}</b><small>${row.sub}</small></span>
+    <span class="sr">${row.aria}</span>
+    <span class="th-who" aria-hidden="true"><b>${row.name}</b><small>${row.sub}</small></span>
     ${
       via
-        ? html`<span class="th-via"
+        ? html`<span class="th-via" aria-hidden="true"
             >${
               row.silent
                 ? row.lastHeard
@@ -47,11 +50,11 @@ export function threadRow(row: ThreadRow, {via, words, open}: RowOptions) {
     }
     ${
       row.silent
-        ? html`<span class="th-state"><i class="th-dot"></i>${words.silent}</span>`
-        : html`<span class="th-sig"
+        ? html`<span class="th-state" aria-hidden="true"><i class="th-dot"></i>${words.silent}</span>`
+        : html`<span class="th-sig" aria-hidden="true"
               ><hp-signal-bars .rating=${row.rating}></hp-signal-bars
               ><span class="th-dbm num">${row.heard}<small>/</small>${row.heardBy}</span></span
-            ><span class="th-err num ${row.errorHigh ? 'hi' : ''}">${row.error ?? ''}</span>`
+            ><span class="th-err num ${row.errorHigh ? 'hi' : ''}" aria-hidden="true">${row.error ?? ''}</span>`
     }
   </button>`;
 }

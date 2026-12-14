@@ -482,6 +482,27 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'network.connections', 'hp-connection-map hp-sheet .sheet');
     });
 
+    test.describe('with the Thread signal', () => {
+      test.use({houseOpts: {house: 'thread', lang}});
+
+      test('the Thread sheet has no serious or critical finding', async ({house}) => {
+        await openTab(house, 'network');
+        await house
+          .root()
+          .locator('#pane-network hp-thread-card button.abtn', {hasText: /^(See all|Voir les)/})
+          .click();
+        await expect(house.root().locator('hp-thread-sheet section.th-group').first()).toBeVisible();
+        await scanDialog(house, 'network.thread', 'hp-thread-sheet hp-sheet .sheet');
+      });
+
+      test('the Thread device sheet has no serious or critical finding', async ({house}) => {
+        await openTab(house, 'network');
+        await house.root().locator('#pane-network hp-thread-card button.th-row').nth(1).click();
+        await expect(house.root().locator('hp-thread-device hp-chart .apexcharts-canvas')).toBeVisible();
+        await scanDialog(house, 'network.thread.device', 'hp-thread-device hp-sheet .sheet');
+      });
+    });
+
     test('the Water heater sheet has no serious or critical finding', async ({house}) => {
       await openTab(house, 'energy');
       await house.root().locator('hp-energy-item[data-key="energy:load:wh"] hp-device-tile button.tap').click();
