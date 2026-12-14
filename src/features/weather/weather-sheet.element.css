@@ -71,8 +71,9 @@
   border-radius: var(--shape-pill);
   font-size: calc(17px * var(--tx, 1));
 }
+/* a day gone by is the quieter ink of the day letters: --fg3 is for decoration and misses 4.5:1 on the sheet (axe failed once the forecast's days fell in the past) */
 .day.past .dn {
-  color: var(--fg3);
+  color: var(--fg2);
 }
 .day.today .dn {
   color: var(--wx-acc);
