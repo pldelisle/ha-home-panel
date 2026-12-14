@@ -1,7 +1,7 @@
 // The Québec grid as Hydro-Québec's open data gives it: the demand, the production by source, the exchanges with the neighbours and the three feeds' rows, read into inputs with their times as instants.
 // Pattern: an adapter below the features, the anti-corruption layer of Evans (ADR 0025): the only module that names the package's sensors (examples/packages/quebec-grid.yaml fixes the ids) and the feeds' French keys (`demandeTotal`,
 // `hydraulique`, `Exportations`), so a feature draws megawatts by source and by neighbour and knows no feed. The feeds' times are Québec local time with no offset: they become instants through the house's zone, which the formatters carry
-// (`zonedInstant`, from `hass.config.time_zone`), never the browser's, so a tablet abroad draws them right; a wall time the zone repeats in the autumn is the second pass of the hour, and one it skips in the spring is read as the hour after.
+// (`zonedInstant`, from `hass.config.time_zone`), never the browser's, so a tablet abroad draws them right; a wall time the zone repeats in the autumn is the second pass of the hour, and one it skips in the spring is no time (its row is dropped).
 // Signs: an exchange is `+` out of Québec (export) and `-` into Québec (import), as the package keeps it. A row not yet published is dropped (a demand row has no `demandeTotal`, a production row no `hydraulique`, an exchange row no net), so a
 // series ends where the data does and a chart never draws a fall to zero.
 // Must not: word anything a person reads, read the clock or the browser's zone, or guess a figure the feeds do not give (a missing value is null, never 0).
@@ -118,9 +118,16 @@ const figure = (value: unknown): number | null => (typeof value === 'number' && 
 
 const record = (value: unknown): Record<string, unknown> => (isRecord(value) ? value : {});
 
+/** The wall time a feed's text names, to the minute, as the formatters write it (`2026-12-13 23:15`); null for a text that names an offset or no time. */
+const wallOf = (text: string): string | null => {
+  const match = /^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d)(:\d\d(\.\d+)?)?$/.exec(text);
+  return match ? `${match[1]} ${match[2]}` : null;
+};
+
 /**
  * The instants of a feed's local times, oldest first, in step with `dates`: a time the zone reads once is that instant; the hour the zone repeats in the autumn (its times come twice, the clock having gone back) is its second pass for
- * the times that follow the first; a text that is no time is null. The rows are in the feed's order, so a time at or before the last one means the clock went back, and the shift (one hour) lasts until the zone's own reading passes the row before.
+ * the times that follow the first; a time the zone skips in the spring (no instant reads it) and a text that is no time are null. The rows are in the feed's order, so a time at or before the last one means the clock went back, and the
+ * shift (one hour) lasts until the zone's own reading passes the row before; a skipped time is left out of that reckoning, so a feed that writes the lost hour does not push every row after it an hour late.
  */
 export function feedInstants(dates: readonly unknown[], clock: GridClock): (number | null)[] {
   let shift = 0;
@@ -128,6 +135,9 @@ export function feedInstants(dates: readonly unknown[], clock: GridClock): (numb
   return dates.map(date => {
     const raw = typeof date === 'string' ? zonedInstant(date, clock) : null;
     if (raw === null) return null;
+    // a wall time the zone never reads (02:30 on the morning the clocks go forward) is no instant
+    const wall = typeof date === 'string' ? wallOf(date) : null;
+    if (wall !== null && `${clock.isoDay(raw)} ${clock.time24(raw)}` !== wall) return null;
     if (shift > 0 && raw > last) shift = 0;
     else if (shift === 0 && raw <= last) shift = HOUR_MS;
     last = raw + shift;

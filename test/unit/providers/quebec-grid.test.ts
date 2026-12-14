@@ -130,6 +130,23 @@ describe('the zone across a daylight-saving change', () => {
     ]);
   });
 
+  test('spring: a feed that writes the skipped hour has those rows dropped, and the rows after it keep their own time', () => {
+    const dates = [
+      '2027-03-14T01:45:00',
+      '2027-03-14T02:00:00',
+      '2027-03-14T02:45:00',
+      '2027-03-14T03:00:00',
+      '2027-03-14T04:00:00',
+    ];
+    expect(feedInstants(dates, QUEBEC)).toEqual([
+      Date.parse('2027-03-14T06:45:00Z'),
+      null,
+      null,
+      Date.parse('2027-03-14T07:00:00Z'),
+      Date.parse('2027-03-14T08:00:00Z'),
+    ]);
+  });
+
   test('autumn: the hour the clocks repeat is read twice, its second pass an hour after the first, and the time after it is back to the zone`s own reading', () => {
     const dates = [
       '2026-11-01T00:45:00',
