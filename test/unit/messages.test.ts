@@ -239,6 +239,12 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'review.fig.cop',
   'review.fig.cycles',
   'welcome.found.climate',
+  // the Québec grid (spec 55): a source line, a percent, two place names and a chart's name that are the same words in Québec French
+  'quebec.sub.plain',
+  'quebec.percent',
+  'quebec.neighbour.newYork',
+  'quebec.neighbour.ontario',
+  'quebec.chart.label',
 ];
 
 describe('the parity check itself', () => {

@@ -1,0 +1,41 @@
+/*
+ * The Québec grid's legends, written once and adopted by `<hp-quebec-chart>` (under each chart) and `<hp-quebec-item>` (what comes in, on the Neighbours card) through `forShadow`: a key and a name each, side by side as far as the width goes.
+ * A key is a short line (solid or dashed) or a swatch in the series' token (`--k`), so colour is never the only key: the name is beside it.
+ */
+.qg-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg2);
+  font-family: var(--f-body);
+  font-size: calc(12px * var(--tx));
+  font-weight: 600;
+}
+.qg-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.qg-key {
+  flex: none;
+  display: inline-block;
+  width: 14px;
+}
+.qg-key-line {
+  height: 3px;
+  border-radius: var(--shape-bar);
+  background: var(--k);
+}
+.qg-key-dash {
+  height: 0;
+  border-top: 3px dashed var(--k);
+}
+.qg-key-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--shape-icon-sm);
+  background: var(--k);
+}

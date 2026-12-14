@@ -33,6 +33,17 @@ describe('the icons', () => {
   });
 });
 
+describe('the Québec grid subject', () => {
+  test('has its own four, a transmission tower, a leaf, two opposed arrows and four bars, each drawn and none another icon', () => {
+    const own = ['tower', 'leaf', 'swap', 'bars'] as const;
+    for (const name of own) {
+      expect(ico(name, 22).values).toEqual([22, 22, ICONS[name]]);
+      const others = Object.entries(ICONS).filter(([other]) => other !== name);
+      expect(others.filter(([, icon]) => icon === ICONS[name]).map(([other]) => other)).toEqual([]);
+    }
+  });
+});
+
 describe('the icons a custom page can take', () => {
   test('are drawn icons of the kit, each once, and none of the controls the panel draws for itself', () => {
     expect(new Set(PAGE_ICONS).size).toBe(PAGE_ICONS.length);

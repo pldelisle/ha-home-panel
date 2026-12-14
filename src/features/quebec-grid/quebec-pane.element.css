@@ -1,0 +1,19 @@
+/*
+ * <hp-quebec-pane>'s own rules: the element holds the dashboard's one sheet, which is fixed to the screen, and the source line at the foot of the page; it takes no box of its own, and the line is a block after the grid.
+ */
+:host {
+  display: contents;
+}
+/* the sheet's icon art takes no box of its own, so the badge centres the drawing */
+[slot='icon'] {
+  display: contents;
+}
+/* the licence asks for the credit on the page: a quiet line, centred under the last card */
+.qg-source {
+  margin: 16px 0 8px;
+  text-align: center;
+  color: var(--fg2);
+  font-family: var(--f-body);
+  font-size: calc(12.5px * var(--tx));
+  font-weight: 600;
+}

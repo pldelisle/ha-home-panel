@@ -1,0 +1,285 @@
+/*
+ * <hp-quebec-item>'s own rules (spec 55, spec 44): its host, a block that is a cell of the page grid (each card is as tall as its content, `data-fit`), and the glass card: a title row (a badge, the name, the period under it, a chevron when the card opens a sheet), the
+ * content, and the whole card one button when it does. The figures, the pills, the mix's rows, the neighbours' bars and the imports' stack are plain boxes; their colours are the tokens each row names (`--k`), never a value.
+ * Colour never says up or down: a bar's side and the words do.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+.qg-card {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 16px;
+  overflow: hidden;
+  border-radius: var(--shape-card);
+  color: var(--fg);
+  font-family: var(--f-body);
+  container-type: inline-size;
+}
+:host([glass]) .qg-card {
+  border-radius: var(--glass-radius-card, var(--shape-card));
+}
+:host([design='material']) .qg-card {
+  background: var(--card);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.qg-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.qg-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  aspect-ratio: 1;
+  border-radius: var(--shape-tile-badge);
+  background: color-mix(in srgb, var(--c-home) 22%, transparent);
+}
+:host([design='material']) .qg-badge {
+  background: var(--control);
+  color: var(--on-control);
+}
+.qg-titles {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.qg-name {
+  font-weight: 800;
+  font-size: calc(17px * var(--tx));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:host([design='material']) .qg-name {
+  font-weight: 500;
+}
+.qg-sub {
+  color: var(--fg2);
+  font-size: calc(12.5px * var(--tx));
+  font-weight: 600;
+}
+.qg-chev {
+  flex: none;
+  color: var(--fg3);
+}
+/* the figure: the big number, and its unit or caption beside it */
+.qg-figure {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.qg-big {
+  font-family: var(--f-num);
+  font-weight: var(--num-w);
+  font-size: calc(46px * var(--tx));
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.qg-unit {
+  color: var(--fg2);
+  font-size: calc(18px * var(--tx));
+  font-weight: 700;
+}
+.qg-line {
+  margin: 0;
+  color: var(--fg2);
+  font-size: calc(14px * var(--tx));
+  font-weight: 600;
+}
+/* the three pills of the demand now */
+.qg-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.qg-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--shape-well);
+  background: var(--glass-well-fill);
+}
+.qg-pill-label {
+  color: var(--fg2);
+  font-size: calc(12px * var(--tx));
+  font-weight: 600;
+}
+.qg-pill-value {
+  font-family: var(--f-num);
+  font-weight: var(--num-w);
+  font-size: calc(16px * var(--tx));
+}
+/* where it comes from: the stack and, beside it on a wide card, the latest hour */
+.qg-mix {
+  display: grid;
+  gap: 16px;
+}
+.qg-mix-chart,
+.qg-mix-side {
+  min-width: 0;
+}
+@container (min-width: 640px) {
+  .qg-mix {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.qg-rows,
+.qg-ties {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.qg-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: calc(14px * var(--tx));
+  font-weight: 600;
+}
+.qg-row-icon {
+  display: grid;
+  place-items: center;
+  color: var(--k);
+}
+.qg-row-mw {
+  font-family: var(--f-num);
+  font-weight: var(--num-w);
+  text-align: end;
+}
+.qg-row-share {
+  min-width: 3.4em;
+  color: var(--fg2);
+  font-family: var(--f-num);
+  font-weight: var(--num-w);
+  text-align: end;
+}
+/* a thin bar under a row, from the left to its share */
+.qg-row .qg-track {
+  grid-column: 1 / -1;
+}
+.qg-track {
+  position: relative;
+  display: block;
+  height: 6px;
+  border-radius: var(--shape-track);
+  background: var(--glass-well-fill);
+  overflow: hidden;
+}
+.qg-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: var(--shape-track);
+  background: var(--k);
+}
+/* the neighbours: the word over a diverging bar around the centre line, and what it says at the right */
+.qg-axis-words {
+  display: flex;
+  justify-content: space-between;
+  color: var(--fg3);
+  font-size: calc(11.5px * var(--tx));
+  font-weight: 600;
+}
+.qg-tie {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 0.9fr);
+  align-items: center;
+  gap: 10px;
+  font-size: calc(14px * var(--tx));
+  font-weight: 600;
+}
+.qg-tie-text {
+  font-family: var(--f-num);
+  font-weight: var(--num-w);
+  text-align: end;
+}
+.qg-diverge {
+  position: relative;
+  display: block;
+  height: 10px;
+  border-radius: var(--shape-track);
+  background: var(--glass-well-fill);
+  overflow: hidden;
+}
+.qg-diverge .qg-fill {
+  left: auto;
+}
+.qg-centre {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--fg3);
+  z-index: 1;
+}
+/* what comes in: one stacked bar of the sources and its legend */
+.qg-imports {
+  display: grid;
+  gap: 8px;
+}
+.qg-imports-title {
+  font-weight: 800;
+  font-size: calc(14px * var(--tx));
+}
+.qg-stack {
+  display: flex;
+  height: 12px;
+  gap: 2px;
+  border-radius: var(--shape-track);
+  overflow: hidden;
+}
+.qg-stack i {
+  display: block;
+  min-width: 2px;
+}
+/* the whole card is one button when it opens a sheet; its name is the card's, and the content stays readable under it */
+.qg-tap {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.qg-tap:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .qg-card {
+    transition: transform var(--motion-press-ms) var(--motion-standard);
+  }
+  .qg-card:has(.qg-tap:active) {
+    transform: scale(var(--press-scale-tile));
+  }
+}

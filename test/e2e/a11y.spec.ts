@@ -1256,3 +1256,23 @@ test.describe('the section tabs keyboard pattern', () => {
     });
   });
 });
+
+// the Québec grid has a tab only in a house with the package's sensors (spec 55): its own house, the clock at the feeds' end, the page and its chart sheet
+test.describe('the Québec grid house', () => {
+  test.use({houseOpts: {house: 'quebec-grid', time: '2026-12-13T23:20:00-05:00', frozen: true}});
+
+  test('the Québec grid page has no serious or critical finding', async ({house}) => {
+    await openTab(house, 'quebec');
+    await expect(
+      house.root().locator('#pane-quebec hp-quebec-item[data-key="quebec:day"] svg[role="img"]'),
+    ).toBeVisible();
+    await scan(house, 'quebec');
+  });
+
+  test('the Québec grid chart sheet has no serious or critical finding', async ({house}) => {
+    await openTab(house, 'quebec');
+    await house.root().locator('#pane-quebec hp-quebec-item[data-key="quebec:mix"] button.qg-tap').click();
+    await expect(house.root().locator('hp-quebec-pane hp-quebec-chart svg[role="img"]')).toBeVisible();
+    await scanDialog(house, 'quebec.chart', 'hp-quebec-pane hp-sheet .sheet');
+  });
+});

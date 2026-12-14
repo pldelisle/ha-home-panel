@@ -39,6 +39,11 @@ export const ICONS = {
   dns: svg`<path d="M12 3v18M12 5.5H6.5l-2.5 2.75L6.5 11H12M12 12.5h5.5l2.5 2.75L17.5 18H12"/>`,
   download: svg`<path d="M12 4v10M7.5 10 12 14.5l4.5-4.5M5 19h14"/>`,
   wind: svg`<path d="M4 17c2-6 14-6 16 0M7 13l-1-3M12 12V8M17 13l1-3"/>`,
+  // the Québec grid subject (spec 55): a transmission tower, a leaf (the other renewables), two opposed arrows (the neighbours' exchanges) and four bars of different heights (the demand)
+  tower: svg`<path d="M8 21 12 3l4 18M9.5 14h5M10.5 9.5h3M4 7h16M6 7l-1 3M18 7l1 3"/>`,
+  leaf: svg`<path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14zM5 19l7-7"/>`,
+  swap: svg`<path d="M4 8h14l-3-3M20 16H6l3 3"/>`,
+  bars: svg`<path d="M5 20V11M10 20V6M15 20v-7M20 20V9"/>`,
   minus: svg`<path d="M6.5 12h11" stroke-width="3"/>`,
   // the dock's + button in edit mode (a page of the house's own)
   plus: svg`<path d="M12 5.5v13M5.5 12h13" stroke-width="2.6"/>`,
