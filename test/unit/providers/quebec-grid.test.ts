@@ -1,4 +1,4 @@
-// quebecGrid: the package's sensors and the three feeds' rows read into inputs, with the feeds' offset-less Montréal times as instants in the house's zone.
+// quebecGrid: the package's sensors and the three feeds' rows read into inputs, with the feeds' offset-less Québec local times as instants in the house's zone.
 // Pattern: example-based tests over literal states (Meszaros, xUnit Test Patterns), the rules each in one test: the zone (never the browser's) across both daylight-saving changes, unpublished rows dropped, the sign of the exchanges, the import mix summed, a missing or
 // unavailable sensor read as no value; the ids are checked against the package that defines them (examples/packages/quebec-grid.yaml).
 import {readFileSync} from 'node:fs';
@@ -15,8 +15,8 @@ import {
 } from '../../../src/providers/quebec-grid.ts';
 import {entity} from '../fake-hass.ts';
 
-const MONTREAL = createFormatters(englishLocale('America/Toronto'));
-// a house far from Montréal reads the same local times to other instants: the zone decides, never the browser's
+const QUEBEC = createFormatters(englishLocale('America/Toronto'));
+// a house far from Québec reads the same local times to other instants: the zone decides, never the browser's
 const PARIS = createFormatters(englishLocale('Europe/Paris'));
 
 const states = (...list: ReturnType<typeof entity>[]) => Object.fromEntries(list.map(s => [s.entity_id, s]));
@@ -27,13 +27,13 @@ describe('the subject is the package, present with its demand sensor', () => {
   test('a house with no demand sensor has no grid, whatever else it has', () => {
     const house = states(entity('sensor.quebec_grid_production', '23433'));
     expect(hasQuebecGrid(house)).toBe(false);
-    expect(readQuebecGrid(house, MONTREAL)).toBeNull();
-    expect(readQuebecGrid({}, MONTREAL)).toBeNull();
+    expect(readQuebecGrid(house, QUEBEC)).toBeNull();
+    expect(readQuebecGrid({}, QUEBEC)).toBeNull();
     expect(hasQuebecGrid(undefined)).toBe(false);
   });
 
   test('the demand sensor alone is a grid with no figure but the demand and no feed', () => {
-    const grid = readQuebecGrid(states(demand), MONTREAL)!;
+    const grid = readQuebecGrid(states(demand), QUEBEC)!;
     expect(hasQuebecGrid(states(demand))).toBe(true);
     expect(grid.reading.demand).toBe(21271);
     expect(grid.reading.production).toBeNull();
@@ -59,7 +59,7 @@ describe('the subject is the package, present with its demand sensor', () => {
         entity('sensor.quebec_grid_exchange_ontario', '-1279'),
         entity('sensor.quebec_grid_exchange_new_brunswick', 'unavailable'),
       ),
-      MONTREAL,
+      QUEBEC,
     )!;
     expect(grid.reading).toEqual({
       demand: 21271,
@@ -83,8 +83,8 @@ describe('the demand feed', () => {
     'garbage',
   ];
 
-  test('has the published rows, oldest first, their local times as instants in the house zone (Montréal is UTC-5 in December)', () => {
-    const grid = readQuebecGrid(states(demand, feed('sensor.quebec_grid_demand_feed', details)), MONTREAL)!;
+  test('has the published rows, oldest first, their local times as instants in the house zone (Québec is UTC-5 in December)', () => {
+    const grid = readQuebecGrid(states(demand, feed('sensor.quebec_grid_demand_feed', details)), QUEBEC)!;
     expect(grid.feeds.demand).toEqual([
       {at: Date.parse('2026-12-14T04:00:00Z'), mw: 21500},
       {at: Date.parse('2026-12-14T04:15:00Z'), mw: 21271},
@@ -107,20 +107,20 @@ describe('the demand feed', () => {
       [{date: '2026-12-13T23:30:00', valeurs: {}}],
       [{date: 'x', valeurs: {demandeTotal: 3}}],
     ]) {
-      const grid = readQuebecGrid(states(demand, feed('sensor.quebec_grid_demand_feed', bad)), MONTREAL)!;
+      const grid = readQuebecGrid(states(demand, feed('sensor.quebec_grid_demand_feed', bad)), QUEBEC)!;
       expect(grid.feeds.demand, JSON.stringify(bad)).toBeNull();
     }
     const unavailable = entity('sensor.quebec_grid_demand_feed', 'unavailable', {});
-    expect(readQuebecGrid(states(demand, unavailable), MONTREAL)!.feeds.demand).toBeNull();
+    expect(readQuebecGrid(states(demand, unavailable), QUEBEC)!.feeds.demand).toBeNull();
   });
 });
 
 describe('the zone across a daylight-saving change', () => {
-  const clockText = (at: number | null) => (at === null ? null : `${MONTREAL.isoDay(at)} ${MONTREAL.time24(at)}`);
+  const clockText = (at: number | null) => (at === null ? null : `${QUEBEC.isoDay(at)} ${QUEBEC.time24(at)}`);
 
   test('spring: the hour the clocks skip has no time, the rows after it are an hour later in real time', () => {
     const dates = ['2027-03-14T01:45:00', '2027-03-14T03:00:00', '2027-03-14T03:15:00'];
-    const at = feedInstants(dates, MONTREAL);
+    const at = feedInstants(dates, QUEBEC);
     expect(at.map(clockText)).toEqual(['2027-03-14 01:45', '2027-03-14 03:00', '2027-03-14 03:15']);
     // 01:45 EST is 06:45Z and 03:00 EDT is 07:00Z: a quarter of an hour apart in real time
     expect(at).toEqual([
@@ -142,7 +142,7 @@ describe('the zone across a daylight-saving change', () => {
       '2026-11-01T02:00:00',
       '2026-11-01T02:15:00',
     ];
-    const at = feedInstants(dates, MONTREAL);
+    const at = feedInstants(dates, QUEBEC);
     expect(at).toEqual(
       [
         '2026-11-01T04:45:00Z', // 00:45 EDT
@@ -160,7 +160,7 @@ describe('the zone across a daylight-saving change', () => {
   });
 
   test('a text that is no time is null and does not move the rows after it', () => {
-    expect(feedInstants(['2026-12-13T10:00:00', 'soon', 12, null, '2026-12-13T11:00:00'], MONTREAL)).toEqual([
+    expect(feedInstants(['2026-12-13T10:00:00', 'soon', 12, null, '2026-12-13T11:00:00'], QUEBEC)).toEqual([
       Date.parse('2026-12-13T15:00:00Z'),
       null,
       null,
@@ -184,7 +184,7 @@ describe('the production feed', () => {
   ];
 
   test('has the published hours by source, an unpublished hour dropped and a source not yet reported at 0', () => {
-    const grid = readQuebecGrid(states(demand, feed('sensor.quebec_grid_production_feed', details)), MONTREAL)!;
+    const grid = readQuebecGrid(states(demand, feed('sensor.quebec_grid_production_feed', details)), QUEBEC)!;
     expect(grid.feeds.production).toEqual([
       {
         at: Date.parse('2026-12-13T23:30:00Z'),
@@ -211,7 +211,7 @@ describe('the production feed', () => {
   test('is none when every hour is unpublished', () => {
     const grid = readQuebecGrid(
       states(demand, feed('sensor.quebec_grid_production_feed', [{date: '2026-12-13T20:30:00', valeurs: {total: 0}}])),
-      MONTREAL,
+      QUEBEC,
     )!;
     expect(grid.feeds.production).toBeNull();
   });
@@ -246,7 +246,7 @@ describe('the exchange feed', () => {
   ];
 
   test('has the complete hours with the sign as published, a neighbour with no number null and the import mix summed over the neighbours', () => {
-    const grid = readQuebecGrid(states(demand, feed('sensor.quebec_grid_exchange_feed', details)), MONTREAL)!;
+    const grid = readQuebecGrid(states(demand, feed('sensor.quebec_grid_exchange_feed', details)), QUEBEC)!;
     expect(grid.feeds.exchanges).toEqual([
       {
         at: Date.parse('2026-12-14T02:00:00Z'),
@@ -260,7 +260,7 @@ describe('the exchange feed', () => {
   test('a row with no import records has an empty mix', () => {
     const grid = readQuebecGrid(
       states(demand, feed('sensor.quebec_grid_exchange_feed', [exchange('2026-12-13T21:00:00', {solde_net_total: 5})])),
-      MONTREAL,
+      QUEBEC,
     )!;
     expect(grid.feeds.exchanges![0]).toMatchObject({
       net: 5,

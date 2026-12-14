@@ -1,6 +1,6 @@
 # Québec grid - Hydro-Québec open data for the Home panel's "Québec grid" pane (package), 2026-12-14.
 #
-# The pane is modelled on https://electricite-quebec.info (HEC Montréal), which reads the same
+# The pane is modelled on https://electricite-quebec.info, which reads the same
 # three public Hydro-Québec feeds. Licence: CC BY-NC 4.0, credit Hydro-Québec (the pane shows it).
 #
 #   Demand        every 15 min, rolling 48 h, almost live
@@ -13,7 +13,7 @@
 #                 what the imports are made of (gas, nuclear, hydro, wind...).
 #                 https://donnees.solutions.hydroquebec.com/donnees-ouvertes/data/json/importexport.json
 #
-# Times in the feeds are Montréal local time without an offset (e.g. "2026-12-13T23:15:00").
+# Times in the feeds are Québec local time without an offset (e.g. "2026-12-13T23:15:00").
 #
 # Two kinds of sensors:
 #   1. Value sensors (MW, state_class measurement): the latest published value. HA keeps their
@@ -58,7 +58,7 @@ rest:
       - name: Québec grid demand feed
         unique_id: quebec_grid_demand_feed
         icon: mdi:transmission-tower
-        value_template: "{{ value_json.recentHour }}"
+        value_template: '{{ value_json.recentHour }}'
         json_attributes:
           - details
 
@@ -122,7 +122,7 @@ rest:
       - name: Québec grid production feed
         unique_id: quebec_grid_production_feed
         icon: mdi:transmission-tower-export
-        value_template: "{{ value_json.recentHour }}"
+        value_template: '{{ value_json.recentHour }}'
         json_attributes:
           - details
 

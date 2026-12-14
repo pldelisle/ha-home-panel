@@ -1,6 +1,6 @@
 // The Québec grid as Hydro-Québec's open data gives it: the demand, the production by source, the exchanges with the neighbours and the three feeds' rows, read into inputs with their times as instants.
 // Pattern: an adapter below the features, the anti-corruption layer of Evans (ADR 0025): the only module that names the package's sensors (examples/packages/quebec-grid.yaml fixes the ids) and the feeds' French keys (`demandeTotal`,
-// `hydraulique`, `Exportations`), so a feature draws megawatts by source and by neighbour and knows no feed. The feeds' times are Montréal local time with no offset: they become instants through the house's zone, which the formatters carry
+// `hydraulique`, `Exportations`), so a feature draws megawatts by source and by neighbour and knows no feed. The feeds' times are Québec local time with no offset: they become instants through the house's zone, which the formatters carry
 // (`zonedInstant`, from `hass.config.time_zone`), never the browser's, so a tablet abroad draws them right; a wall time the zone repeats in the autumn is the second pass of the hour, and one it skips in the spring is read as the hour after.
 // Signs: an exchange is `+` out of Québec (export) and `-` into Québec (import), as the package keeps it. A row not yet published is dropped (a demand row has no `demandeTotal`, a production row no `hydraulique`, an exchange row no net), so a
 // series ends where the data does and a chart never draws a fall to zero.
