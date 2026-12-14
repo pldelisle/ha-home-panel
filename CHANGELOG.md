@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.11.0
+
+- Car: a Charge now action on the actions row, for houses with `input_boolean.ev_charge_now` (or `entities.ev_charge_now`). It takes the place of Pause charging, which stays in the charger's card, and asks first while a Hilo challenge is running.
+- The Connection map in Québec French and in its partial states. Every word of the map is checked in French (the Open button of a device says "Voir la lumière", not "Ouvrir la lumière"). While Home Assistant is still sending its devices the sheet says "Reading the devices…" instead of drawing an empty map, and a house with no network equipment, one link type or every device offline draws what it has. A new option, `network.map.hide`, leaves devices off the map by name or id (House settings, under Devices); the network equipment is always drawn.
+- A new Québec grid section shows how much electricity Québec is using right now, where it comes from, what flows to and from its neighbours and how the day compares with yesterday, from Hydro-Québec's open data. It appears when Home Assistant has the Québec grid package's demand sensor.
+- Weather: the past days in a weather sheet's day strip now meet 4.5:1 contrast.
+
 ## 3.10.0
 
 - On a phone the Connection map is an outline: Home Assistant first, then a collapsible group for each branch (Thread, Gateway and equipment with its clients, Zigbee, Bluetooth, the clients whose path is not known, Cloud) with its count, a row for each device with its link and state, and under the row tapped a card with its path to Home Assistant as a vertical chain, with Open and "In Home Assistant". The same search and a scrolling row of filter chips, with Offline beside the search. In English and French.
