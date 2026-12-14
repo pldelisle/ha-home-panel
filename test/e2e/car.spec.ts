@@ -1319,3 +1319,31 @@ test.describe('with nothing saved', () => {
     await expect(itemOf(house, 'session')).toHaveCount(0);
   });
 });
+
+// Charge now (the EV charging package's helper): a switch on the page, not a door to a sheet (owner, 2026-12-14); turning it on during a Hilo challenge asks first
+test.describe('Charge now', () => {
+  const CFG = {...FULL_CFG, entities: {...FULL_CFG.entities, ev_charge_now: 'input_boolean.ev_charge_now'}};
+  test.use({houseOpts: {cfg: CFG, sysdata: {}}});
+
+  test('a tap turns it on, and no sheet opens', async ({house}) => {
+    await house.setState('input_boolean.ev_charge_now', {state: 'off'});
+    await house.tab('car');
+    await tapOf(house, 'chargeNow').scrollIntoViewIfNeeded();
+    await tapOf(house, 'chargeNow').click();
+    await expectCall(house, /^input_boolean\.turn_on \{"entity_id":"input_boolean\.ev_charge_now"\}$/);
+    await expect(pane(house).locator('hp-sheet .sheet:visible')).toHaveCount(0);
+  });
+
+  test('during a Hilo challenge it asks first, then turns it on', async ({house}) => {
+    await house.setState('input_boolean.ev_charge_now', {state: 'off'});
+    await house.setState('sensor.hilo_gateway_defi_hilo', {state: 'reduction', attributes: {next_events: []}});
+    await house.tab('car');
+    await tapOf(house, 'chargeNow').scrollIntoViewIfNeeded();
+    await tapOf(house, 'chargeNow').click();
+    const ask = itemOf(house, 'chargeNow').locator('hp-dialog[data-ask="chargeNow"]');
+    await expect(ask.getByRole('button', {name: 'Charge now'})).toBeVisible();
+    expect(house.calls.some(call => call.startsWith('input_boolean.'))).toBe(false);
+    await ask.getByRole('button', {name: 'Charge now'}).click();
+    await expectCall(house, /^input_boolean\.turn_on \{"entity_id":"input_boolean\.ev_charge_now"\}$/);
+  });
+});
