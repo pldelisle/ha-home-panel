@@ -8,7 +8,7 @@
  * and are in `PageId` beside them. A subject added to `FeatureKey` (`src/ui/feature.ts`) is added here too; `src/shell/dashboard-pane.ts` checks it at compile time.
  */
 export type SubjectPageId =
-  'climate' | 'weather' | 'car' | 'energy' | 'review' | 'air' | 'media' | 'cams' | 'network' | 'auto';
+  'climate' | 'weather' | 'car' | 'energy' | 'quebec' | 'review' | 'air' | 'media' | 'cams' | 'network' | 'auto';
 
 /** A page: `home`, a subject (`lights`, `devices`, `climate`, `car`, ...), a room by its area id (`room:<area_id>`), or a custom page by its id (`page:<id>`, the custom pages' own namespace). */
 export type PageId = 'home' | 'lights' | 'devices' | SubjectPageId | `room:${string}` | `page:${string}`;
