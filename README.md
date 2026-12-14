@@ -36,10 +36,14 @@ Every section is optional. A section shows only when its entities exist, so a ho
 | Car         | the [FordPass](https://github.com/itchannel/fordpass-ha) integration                                                                                                                                      |
 | Air         | Mila purifiers and air sensors                                                                                                                                                                            |
 | Security    | door, window and motion sensors, UniFi Protect cameras                                                                                                                                                    |
-| Network     | the [UniFi Network](https://www.home-assistant.io/integrations/unifi/) integration                                                                                                                        |
+| Network     | the [UniFi Network](https://www.home-assistant.io/integrations/unifi/) integration; for the Thread signal, the [Thread RSSI](https://github.com/thomaswitt/ha-thread-rssi) integration (below)            |
 | Québec grid | the [Québec grid package](examples/packages/quebec-grid.yaml), from Hydro-Québec's open data                                                                                                              |
 | Media       | TVs (Wake-on-LAN), speakers                                                                                                                                                                               |
 | Automations | your automations' own traces, drawn as flow charts                                                                                                                                                        |
+
+### The Thread signal
+
+The Network page's Thread tile, card and sheets, and the Thread lines of the connection map, read the [Thread RSSI](https://github.com/thomaswitt/ha-thread-rssi) integration, which needs Home Assistant's Matter integration. If HACS does not list it, add it once as a custom repository, as Home panel is ([With HACS](#with-hacs), step 1, with `https://github.com/thomaswitt/ha-thread-rssi` and the type **Integration**), install **Thread RSSI**, restart Home Assistant, then add it in Settings > Devices & services > **Add integration**. The Thread signal shows after its first poll (10 minutes by default).
 
 ## Install
 
