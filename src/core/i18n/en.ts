@@ -426,6 +426,7 @@ export const en = {
   'network.connections.filter.all': 'All',
   'network.connections.filter.offline': 'Offline only',
   'network.connections.empty': 'No device matches',
+  'network.connections.loading': 'Reading the devices…',
   'network.connections.zoom.in': 'Zoom in',
   'network.connections.zoom.out': 'Zoom out',
   'network.connections.zoom.fit': 'Fit to the screen',
@@ -3263,6 +3264,12 @@ export const en = {
   'houseSettings.network.watch.label': 'Watched devices',
   'houseSettings.network.watch.help':
     "The devices the house depends on, listed with whether each is online on the Network tab's Devices card. Left out, none is listed.",
+  'houseSettings.network.map.hide.label': 'Devices left off the connection map',
+  'houseSettings.network.map.hide.help':
+    "The devices the Network tab's connection map does not draw, however they connect. Left out, every device it can place is drawn.",
+  'houseSettings.network.map.hide.item.label': 'Device',
+  'houseSettings.network.map.hide.item.help':
+    "A device's id in Home Assistant, or its name as the panel shows it. The network equipment is always drawn.",
   'houseSettings.door_cameras.label': 'Door cameras',
   'houseSettings.door_cameras.help':
     "A door paired with a camera: when the door opens, Home's Security card plays the camera live. Left out, no door shows a camera.",

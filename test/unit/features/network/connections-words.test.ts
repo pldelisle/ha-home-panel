@@ -49,7 +49,7 @@ describe.each<[Language]>([['en'], ['fr']])('words in %s', language => {
   test('Home Assistant and its sub-line', () => {
     expect(nodeWords(node({role: 'home', name: null, link: null}), t)).toEqual({
       title: 'Home Assistant',
-      sub: fr ? 'Tous les chemins aboutissent ici' : 'Every path ends here',
+      sub: fr ? 'Où tout aboutit' : 'Every path ends here',
     });
   });
 
@@ -71,7 +71,7 @@ describe.each<[Language]>([['en'], ['fr']])('words in %s', language => {
       sub: fr ? '7 appareils' : '7 devices',
     });
     expect(nodeWords(node({role: 'group', name: null, link: null, branch: 'thread', devices: 2}), t)).toEqual({
-      title: fr ? 'Groupe Thread' : 'Thread group',
+      title: fr ? 'Thread' : 'Thread group',
       sub: fr ? 'Chemin inconnu' : 'Path unknown',
     });
     expect(nodeWords(node({role: 'group', name: null, link: null, branch: 'cloud', devices: 4}), t)).toEqual({

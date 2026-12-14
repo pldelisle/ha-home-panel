@@ -607,10 +607,22 @@ describe('the network block (spec 27, Network 7)', () => {
     ]);
     expect(resolveConfig({network: {watch: ['device_tracker.printer', 7]}}).network).toEqual({
       watch: ['device_tracker.printer'],
+      hide: [],
     });
     expect(checkConfig({network: {watch: 'device_tracker.printer', extra: 1}})).toMatchObject([
       {path: 'network.extra'},
     ]);
+  });
+
+  test('map.hide (spec 54) is a name or a list of them, and what is not text is a wrong type, where it is written, and is dropped', () => {
+    expect(checkConfig({network: {map: {hide: 'Den speaker'}}})).toEqual([]);
+    expect(checkConfig({network: {map: {hide: ['Den speaker', 'abc123']}}})).toEqual([]);
+    expect(checkConfig({network: {map: {}}})).toEqual([]);
+    expect(checkConfig({network: {map: {hide: ['Den speaker', 7]}}})).toMatchObject([
+      {path: 'network.map.hide[1]', key: 'config.wrongType'},
+    ]);
+    expect(resolveConfig({network: {map: {hide: ['Den speaker', 7]}}}).network.hide).toEqual(['Den speaker']);
+    expect(checkConfig({network: {map: {hide: 'Den speaker', extra: 1}}})).toMatchObject([{path: 'network.map.extra'}]);
   });
 
   test('checkHouse names a watched id the house does not have, by its place in the list', () => {

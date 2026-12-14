@@ -366,6 +366,15 @@ The **Devices** card says how many devices are connected and lists the devices t
           - binary_sensor.energy_gateway_ping
 ```
 
+The **Whole house** button on the equipment map opens the Connection map: every device of the house and how it reaches Home Assistant (over Ethernet, Wi-Fi, Thread, Zigbee, Z-Wave, Bluetooth or the cloud), a path for each device you tap and a search. A device it should not draw can be left off with `network.map.hide`, a device id or the name the panel shows, one or a list, or in House settings, under Devices. The network equipment itself is always drawn.
+
+```yaml
+      network:
+        map:
+          hide:
+            - Guest phone
+```
+
 ### Home Assistant's own health
 
 For an admin, the Status checks (behind the attention pill) also say when Home Assistant itself needs a look, and nothing else: **repairs waiting** (red when one is critical; one you ignored in Settings, Repairs does not count), **updates to install** (naming up to three) and **Backup overdue** or **Last backup failed**. When all is well, they say "Home Assistant up to date" and "Backups up to date". Only Home Assistant's own software counts: Home Assistant Core, Operating System, Supervisor, the apps and the Marketplace's projects; a device's firmware never does. A house with no automatic backup set up is told nothing about backups. Nobody who is not an admin sees any of it, and the panel never asks Home Assistant for the repairs for them. The panel switches nothing: it never installs, fixes or backs up.

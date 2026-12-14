@@ -316,6 +316,7 @@ export class ConnectionDrawingElement extends LitElement {
       .filter(Boolean)
       .join(' ');
     return svg`<g class=${classes} data-id=${box.id} data-link=${node.link ?? node.branch ?? ''}>
+      <title>${words.sub ? `${words.title}, ${words.sub}` : words.title}</title>
       <rect class="box" x=${box.x} y=${box.y} width=${box.width} height=${box.height} rx=${box.leaf ? 12 : 14} />
       <g
         class="gl"

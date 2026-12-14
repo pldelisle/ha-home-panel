@@ -268,9 +268,18 @@ describe('the descriptors', () => {
       'pins',
       'door_cameras',
       'network.watch',
+      'network.map.hide',
     ]);
     // the Network tab's watched devices (spec 27) are a list of entities, trackers and binary sensors, and sit among the devices too
     expect(find('network.watch')).toMatchObject({kind: 'entities', domains: ['device_tracker', 'binary_sensor']});
+    // and so are the devices the connection map leaves out (spec 54, `network.map.hide`, ADR 0055): a list of names, each a device's id or display name, so a line of text and not an entity
+    expect(find('network.map.hide')).toMatchObject({
+      kind: 'list',
+      section: 'devices',
+      label: 'houseSettings.network.map.hide.label',
+      help: 'houseSettings.network.map.hide.help',
+      of: {path: 'network.map.hide[]', kind: 'text', label: 'houseSettings.network.map.hide.item.label'},
+    });
     expect(find('door_cameras')).toMatchObject({
       kind: 'list',
       of: [

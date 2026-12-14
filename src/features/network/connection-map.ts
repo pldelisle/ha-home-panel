@@ -4,6 +4,7 @@
 // listens to no entity (the access point's sheet is drawn the same way). One store controller on its own ids (`connectionIds`, ADR 0012): one device's change redraws this sheet and nothing else. The manifests come through the API client once for each panel (`manifestLoaderFor`).
 // What the household chose (the chips, the search, the devices of a hub shown, the groups of the outline opened or closed, the device whose path is lit) is this element's own state, kept while the sheet is open: counts are the house's, so a chip keeps its number under a filter, and a path is read on the whole tree, so a device a count node hides has one.
 // The outline is a real list (ul and li, a button for each group and row with its open state), which the drawing's one-sentence image cannot be: the drawing lives in a shadow root of its own, so it cannot point to the list by id, and a screen reader on a tablet has the sentence.
+// The partial states are `sheetStateOf`'s (`states.ts`): until the registries have arrived the sheet says the devices are being read and draws no picture; while the manifests are on their way the picture is drawn from the tables with the same line; a house with no equipment layer or no device says so under the picture.
 // Must not: read an entity but through `source.ts` (the model's tree), place or draw a box (the layout and <hp-connection-drawing> do), send a command (this map is for monitoring), import another feature (a device's own sheet is asked for through the usual sheet event, with the ids `open.ts` names), or hold a string the household reads.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, svg, unsafeCSS, type TemplateResult} from 'lit';
@@ -29,6 +30,7 @@ import {connectionLayout} from './connections/layout.ts';
 import {keptFor, outlineOf, type OutlineGroup, type OutlineRow} from './connections/outline.ts';
 import {connectionView, searchOf, type ConnectionModel, type EdgeKind} from './connections/model.ts';
 import {connectionIds, connectionTreeOf, manifestLoaderFor, type ManifestLoader} from './connections/source.ts';
+import {sheetStateOf, type SheetState} from './connections/states.ts';
 import {stripOf, type StripView} from './connections/strip.ts';
 import {captionWord, connectionSentence, linkWord, nodeWords, type NodeWords} from './connections/words.ts';
 import {pathOf} from './connections/model.ts';
@@ -107,6 +109,7 @@ export class ConnectionMapElement extends LitElement {
   private tree: ConnectionModel | null = null;
   private view: ConnectionModel | null = null;
   private found: string[] = [];
+  private state: SheetState = {reading: true, settling: false, equipmentUnknown: false, empty: false};
 
   constructor() {
     super();
@@ -124,12 +127,13 @@ export class ConnectionMapElement extends LitElement {
 
   protected override willUpdate(): void {
     const {store} = this.storeController;
-    const manifests = this.loader?.get(this) ?? null;
-    this.tree = connectionTreeOf(store, manifests);
+    const answer = this.loader?.get(this);
+    this.tree = connectionTreeOf(store, answer ?? null);
+    this.state = sheetStateOf(store.hass ? registriesOf(store.hass) : {}, answer, this.tree);
     this.view = null;
     this.found = [];
     const {tree} = this;
-    if (!tree) return;
+    if (!tree || this.state.reading) return;
     this.found = searchOf(tree, this.query);
     // a match a count node hides is shown: the hubs above each match are opened; the outline folds nothing, its groups are what close
     const open = new Set(this.phone ? tree.nodes.map(({id}) => id) : this.shown);
@@ -191,9 +195,11 @@ export class ConnectionMapElement extends LitElement {
   };
 
   protected override render() {
-    const {tree, view} = this;
-    if (!tree || !view) return nothing;
+    const {tree, view, state} = this;
     const {t} = this.storeController.store;
+    // one sheet for every state, so the one that said "Reading the devices…" is the one the picture fills: a second sheet would come in again and lose the opener the focus goes back to.
+    // Until the registries are here it says so and draws no picture (never Home Assistant alone)
+    const ready = tree && view && !state.reading;
     return html`<hp-sheet
       .open=${true}
       .icon=${'map'}
@@ -202,8 +208,14 @@ export class ConnectionMapElement extends LitElement {
       .closeLabel=${t('network.close')}
       @sheet-close=${this.dismiss}
     >
-      <div slot="sub">${summaryOf(tree.counts, t)}</div>
-      <div class="body">${this.phone ? this.outline(tree, view) : this.drawing(tree, view)}</div>
+      ${ready ? html`<div slot="sub">${summaryOf(tree.counts, t)}</div>` : nothing}
+      <div class="body">
+        ${
+          ready
+            ? html`${this.phone ? this.outline(tree, view) : this.drawing(tree, view)} ${this.notes(state)}`
+            : html`<p class="reading" role="status">${t('network.connections.loading')}</p>`
+        }
+      </div>
     </hp-sheet>`;
   }
 
@@ -238,9 +250,7 @@ export class ConnectionMapElement extends LitElement {
         ></hp-connection-drawing>
         ${lit && !lit.size ? html`<p class="none" role="status">${t('network.connections.empty')}</p>` : nothing}
       </div>
-      ${this.strip(tree)}
-      ${tree.equipment ? nothing : html`<p class="unknown-note">${t('network.connections.equipmentUnknown')}</p>`}
-      ${this.legend(tree)}`;
+      ${this.strip(tree)} ${this.legend(tree)}`;
   }
 
   // a phone: the search with Offline beside it, a scrolling row of the link chips, and the outline
@@ -272,8 +282,15 @@ export class ConnectionMapElement extends LitElement {
         </li>
         ${outline.groups.map(group => this.group(group, filtering || !!keep, strip, tree))}
       </ul>
-      ${keep && !keep.size ? html`<p class="ol-none" role="status">${t('network.connections.empty')}</p>` : nothing}
-      ${tree.equipment ? nothing : html`<p class="unknown-note">${t('network.connections.equipmentUnknown')}</p>`}`;
+      ${keep && !keep.size ? html`<p class="ol-none" role="status">${t('network.connections.empty')}</p>` : nothing}`;
+  }
+
+  // the partial states, in one place for both shapes (spec 54): no equipment layer, no device to draw, the rest still on its way
+  private notes(state: SheetState) {
+    const {t} = this.storeController.store;
+    return html`${state.empty ? html`<p class="unknown-note">${t('network.connections.sentence.none')}</p>` : nothing}${
+      state.equipmentUnknown ? html`<p class="unknown-note">${t('network.connections.equipmentUnknown')}</p>` : nothing
+    }${state.settling ? html`<p class="reading" role="status">${t('network.connections.loading')}</p>` : nothing}`;
   }
 
   // a group: its head is a button that opens and closes it (a search or a filter opens the groups it keeps, until the household closes one)
