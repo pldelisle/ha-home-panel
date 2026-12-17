@@ -1322,7 +1322,14 @@ test.describe('with nothing saved', () => {
 
 // Charge now (the EV charging package's helper): a switch on the page, not a door to a sheet (owner, 2026-12-14); turning it on during a Hilo challenge asks first
 test.describe('Charge now', () => {
-  const CFG = {...FULL_CFG, entities: {...FULL_CFG.entities, ev_charge_now: 'input_boolean.ev_charge_now'}};
+  const CFG = {
+    ...FULL_CFG,
+    entities: {
+      ...FULL_CFG.entities,
+      ev_charge_now: 'input_boolean.ev_charge_now',
+      ev_night_charge: 'input_boolean.ev_night_charge',
+    },
+  };
   test.use({houseOpts: {cfg: CFG, sysdata: {}}});
 
   test('a tap turns it on, and no sheet opens', async ({house}) => {
@@ -1345,5 +1352,19 @@ test.describe('Charge now', () => {
     expect(house.calls.some(call => call.startsWith('input_boolean.'))).toBe(false);
     await ask.getByRole('button', {name: 'Charge now'}).click();
     await expectCall(house, /^input_boolean\.turn_on \{"entity_id":"input_boolean\.ev_charge_now"\}$/);
+  });
+
+  // the car charging in the night window read Off (owner, 2026-12-17): the window lights it, and a tap stops tonight's charge
+  test('in the night window it is on, and a tap stops tonight’s charge', async ({house}) => {
+    await house.setState('input_boolean.ev_charge_now', {state: 'off'});
+    await house.setState('input_boolean.ev_night_charge', {state: 'on'});
+    await house.tab('car');
+    await tapOf(house, 'chargeNow').scrollIntoViewIfNeeded();
+    await expect(itemOf(house, 'chargeNow')).toContainText('Night charging');
+    await tapOf(house, 'chargeNow').click();
+    await expectCall(
+      house,
+      /^input_boolean\.turn_off \{"entity_id":\["input_boolean\.ev_charge_now","input_boolean\.ev_night_charge"\]\}$/,
+    );
   });
 });

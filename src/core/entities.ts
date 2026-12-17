@@ -56,6 +56,8 @@ export const DEFAULT_ENTITIES = {
   wbLock: null,
   // the helper that makes the charger charge now, whatever the schedule or a Hilo challenge says; unset = input_boolean.ev_charge_now when it exists
   wbChargeNow: null,
+  // the EV charging package's night window: on from 23:00 until the car is unplugged; unset = input_boolean.ev_night_charge when it exists
+  wbNight: null,
   wbPrice: null,
   // Hilo (Hydro-Québec's demand-response service) and Hydro-Québec's own integration
   rate: 'sensor.hilo_gateway_hilo_rate_current',
@@ -169,6 +171,7 @@ export const ENTITY_ALIAS: Record<string, EntityKey> = {
   ev_charger_pause: 'wbPause',
   ev_charger_lock: 'wbLock',
   ev_charge_now: 'wbChargeNow',
+  ev_night_charge: 'wbNight',
   ev_charger_price: 'wbPrice',
   hilo_rate: 'rate',
   hilo_rate_low: 'rateLow',

@@ -9,6 +9,8 @@ import {
   toggleChargerLock,
   toggleHeater,
   togglePause,
+  chargeNowTap,
+  stopCharging,
   toggleChargeNow,
   unlockCar,
 } from '../../../../src/features/car/commands.ts';
@@ -37,6 +39,26 @@ describe('the charger', () => {
       done: {key: 'car.chargeNowOn'},
     });
     expect(toggleChargeNow({id: 'input_boolean.ev_charge_now'}, false)).toMatchObject({service: 'turn_off'});
+  });
+
+  test('stopCharging turns Charge now and the night window off in one call, holding both', () => {
+    expect(stopCharging({id: 'input_boolean.ev_charge_now'}, {id: 'input_boolean.ev_night_charge'})).toEqual({
+      domain: 'input_boolean',
+      service: 'turn_off',
+      data: {entity_id: ['input_boolean.ev_charge_now', 'input_boolean.ev_night_charge']},
+      holds: ['input_boolean.ev_charge_now:charge-now', 'input_boolean.ev_night_charge:night-charge'],
+      done: {key: 'car.chargingStopped'},
+    });
+  });
+
+  test('a tap on Charge now: on turns it on, off stops the night too while it is open', () => {
+    const id = 'input_boolean.ev_charge_now';
+    expect(chargeNowTap({id, on: false, night: null})).toMatchObject({service: 'turn_on', data: {entity_id: id}});
+    expect(chargeNowTap({id, on: true, night: null})).toMatchObject({service: 'turn_off', data: {entity_id: id}});
+    expect(chargeNowTap({id, on: true, night: 'input_boolean.ev_night_charge'})).toMatchObject({
+      service: 'turn_off',
+      data: {entity_id: [id, 'input_boolean.ev_night_charge']},
+    });
   });
 
   test('togglePause is the provider’s, which the live pill runs too: one definition', () => {

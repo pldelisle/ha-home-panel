@@ -2028,14 +2028,17 @@ export const en = {
   'car.action.chargeNow': 'Charge now',
   'car.chargeNow.on': 'On',
   'car.chargeNow.off': 'Off',
-  'car.action.chargeNowStop': 'Stop charge now',
+  'car.action.chargeNowStop': 'Stop charging',
   'car.action.chargeNowOff': 'Waits for 23:00',
   'car.action.chargeNowOn': 'Until unplugged',
+  'car.action.chargeNowNight': 'Night charging',
+  'car.action.chargeNowHilo': 'Held for the Hilo challenge',
   'car.action.chargeNowTitle': 'Charge during the Hilo challenge?',
   'car.action.chargeNowLine':
     'The car will charge through the challenge, which lowers your Hilo reward. It stops when you unplug.',
   'car.chargeNowOn': 'Charging now, until you unplug',
   'car.chargeNowOff': 'Charge now stopped',
+  'car.chargingStopped': 'Charging stopped until 23:00',
   'car.ampsSet': 'Wallbox limit set to {n} A',
   'car.chargerLocked': 'Charger locked',
   'car.chargerUnlocked': 'Charger unlocked',
@@ -3535,6 +3538,9 @@ export const en = {
   'houseSettings.entities.ev_charge_now.label': 'Charge now',
   'houseSettings.entities.ev_charge_now.help':
     'The helper that makes the car charge at once. Left out, input_boolean.ev_charge_now is used when it exists.',
+  'houseSettings.entities.ev_night_charge.label': 'Night charging',
+  'houseSettings.entities.ev_night_charge.help':
+    'The helper that is on while the car may charge for the night. Left out, input_boolean.ev_night_charge is used when it exists.',
   'houseSettings.entities.ev_charger_price.label': 'Charger price',
   'houseSettings.entities.ev_charger_price.help':
     'The price of the energy at the car charger. Left out, what needs it stays hidden.',

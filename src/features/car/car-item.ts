@@ -34,7 +34,7 @@ import {forShadow} from '../../ui/styles/host.ts';
 import {carArt, carTop} from './car-art.ts';
 import itemOwn from './car-item.element.css?inline';
 import './car-map.ts'; // defines <hp-car-map>
-import {lockCar, setAmps, toggleChargeNow, togglePause, unlockCar} from './commands.ts';
+import {chargeNowTap, lockCar, setAmps, toggleChargeNow, togglePause, unlockCar} from './commands.ts';
 import {carActions, chargerControls, type ActionsView, type ChargerView} from './controls.ts';
 import {partOf, type CarPart} from './dashboard.ts';
 import {carIds} from './ids.ts';
@@ -496,15 +496,15 @@ export class CarItemElement extends LitElement {
     );
   }
 
-  // Charge now: a switch, not a door to a sheet: a tap anywhere on the tile turns it on or off (owner, 2026-12-14); Off or On with what follows (waits for 23:00, until unplugged),
-  // and turning it on during a Hilo challenge asks first
+  // Charge now: a switch, not a door to a sheet: a tap anywhere on the tile turns it on or off (owner, 2026-12-14); On while the charger may charge, by Charge now or by the night window
+  // (owner, 2026-12-17), with what follows (until unplugged, night charging, waits for 23:00); a tap on it then stops tonight's charge, and turning it on during a Hilo challenge asks first
   private renderChargeNow() {
     const now = this.actions?.chargeNow;
     if (!now) return nothing;
     const toggle = (e: Event): void => {
       e.stopPropagation();
       if (now.confirm) this.asking = 'chargeNow';
-      else this.ask(toggleChargeNow({id: now.id}, !now.on), !now.on);
+      else this.ask(chargeNowTap(now), !now.on);
     };
     const {t} = this.storeController.store;
     return html`<hp-device-tile

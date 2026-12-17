@@ -907,6 +907,7 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
     entities.gateway = ids.find(i => /^sensor\.hilo_gateway(_\d+)?$/.test(i)) || entities.gateway;
   // the charge-now helper of the EV charging package, when the house has it
   if (has('input_boolean.ev_charge_now')) entities.wbChargeNow = 'input_boolean.ev_charge_now';
+  if (has('input_boolean.ev_night_charge')) entities.wbNight = 'input_boolean.ev_night_charge';
   Object.assign(entities, given);
   // rooms: the configured list, else every thermostat except the heat pump
   const rooms = (cfg.rooms ? asList(cfg.rooms) : ids.filter(i => i.startsWith('climate.') && i !== entities.hp).sort())

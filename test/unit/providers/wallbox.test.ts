@@ -32,6 +32,7 @@ describe('the test house', () => {
       pause: {id: 'switch.charger_pause', on: true, available: true},
       lock: {id: 'lock.charger_lock', on: false, available: true},
       chargeNow: {id: null, on: false, available: false},
+      night: {id: null, on: false, available: false},
       price: null,
       statusSince: Date.parse('2026-11-07T18:00:00.000Z'),
     });

@@ -7,7 +7,16 @@
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import ownCss from './car-actions.element.css?inline';
-import {honk, lockCar, remoteStart, toggleChargeNow, toggleHeater, togglePause, unlockCar} from './commands.ts';
+import {
+  chargeNowTap,
+  honk,
+  lockCar,
+  remoteStart,
+  toggleChargeNow,
+  toggleHeater,
+  togglePause,
+  unlockCar,
+} from './commands.ts';
 import {carActions, type ActionsView} from './controls.ts';
 import dialogCss from './dialog.css?inline';
 import type {CarFeatureInputs} from './inputs.ts';
@@ -84,9 +93,7 @@ export class CarActions extends LitElement {
         ${
           chargeNow
             ? this.renderAction('bolt', chargeNow, () =>
-                chargeNow.confirm
-                  ? (this.asking = 'chargeNow')
-                  : this.ask(toggleChargeNow({id: chargeNow.id}, !chargeNow.on), !chargeNow.on),
+                chargeNow.confirm ? (this.asking = 'chargeNow') : this.ask(chargeNowTap(chargeNow), !chargeNow.on),
               )
             : nothing
         }

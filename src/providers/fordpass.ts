@@ -23,6 +23,16 @@ const SENSOR_PREFIX = 'sensor.';
 const SOC_SUFFIX = '_soc';
 /** What Ford calls the vehicle's picture entity, which the car's own name is read from. */
 const PICTURE_SUFFIX = /\s*Vehicle Picture$/i;
+/** A vehicle identification number (17 letters and digits, never I, O or Q), with the "VIN:" label FordPass names a device by: never shown on a dashboard (owner, 2026-10-28). */
+const VIN = /(?:\bVIN\s*:?\s*)?\b[A-HJ-NPR-Z0-9]{17}\b/gi;
+
+/** The picture entity's name without "Vehicle Picture" and without any VIN, `''` when nothing else is left. */
+export const carNameOf = (pictureName: string): string =>
+  pictureName
+    .replace(PICTURE_SUFFIX, '')
+    .replace(VIN, '')
+    .replace(/^[\s:·-]+|[\s:·-]+$/g, '')
+    .trim();
 
 /** A place on the map, in degrees, with the tracker's accuracy in metres. */
 export interface CarPosition {
@@ -402,7 +412,7 @@ export function readCar(
   const chargeState = textOf(states, charging);
   const windows = textOf(states, sensor('windowposition'));
   const autoUpdates = textOf(states, ref.id('switch', 'autosoftwareupdates'));
-  const pictureName = names.name(ref.id('image', 'vehicleimage'), '').replace(PICTURE_SUFFIX, '');
+  const pictureName = carNameOf(names.name(ref.id('image', 'vehicleimage'), ''));
   return {
     name: config.car.name || pictureName,
     picture: textAttributeOf(states, ref.id('image', 'vehicleimage'), 'entity_picture') || null,

@@ -16,6 +16,7 @@ export function carIds({config}: Pick<PanelStore, 'config'>, ref: CarRef | null)
     entities.wbPause,
     entities.wbLock,
     entities.wbChargeNow,
+    entities.wbNight,
     entities.defi,
     entities.wbPrice,
   ];
