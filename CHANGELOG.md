@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.12.2
+
+- Car: Charge now reads On while the night window lets the car charge (from 23:00 until it is unplugged), with "Night charging" under its name, and a tap then stops tonight's charge until the next 23:00. During a Hilo reduction it reads Off, "Held for the Hilo challenge". The car card's title no longer shows the VIN that FordPass puts in its picture entity's name.
+
 ## 3.12.1
 
 - Car: the Charge now tile is a switch: a tap anywhere on it turns Charge now on or off (asking first during a Hilo challenge) instead of opening the car's sheet.
