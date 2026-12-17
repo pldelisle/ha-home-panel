@@ -45,6 +45,22 @@ export const toggleChargeNow = (helper: Target, on: boolean): Command => ({
   done: {key: on ? 'car.chargeNowOn' : 'car.chargeNowOff'},
 });
 
+/**
+ * Stops tonight's charging: turns off Charge now and the night window together, shown at once; Home Assistant's package then pauses the charger
+ * and opens the window again at 23:00.
+ */
+export const stopCharging = (helper: Target, night: Target): Command => ({
+  domain: 'input_boolean',
+  service: 'turn_off',
+  data: {entity_id: [helper.id, night.id]},
+  holds: [K.chargeNow(helper.id), K.night(night.id)],
+  done: {key: 'car.chargingStopped'},
+});
+
+/** What a tap on Charge now sends: on, Charge now; off, Charge now alone, or with the night window while it is open (tonight's charge stops). */
+export const chargeNowTap = ({id, on, night}: {id: string; on: boolean; night: string | null}): Command =>
+  on && night !== null ? stopCharging({id}, {id: night}) : toggleChargeNow({id}, !on);
+
 /** Locks or unlocks the charger, shown at once. */
 export const toggleChargerLock = (lock: Target, on: boolean): Command => ({
   domain: 'lock',

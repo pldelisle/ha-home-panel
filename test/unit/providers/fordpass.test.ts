@@ -213,6 +213,13 @@ describe('the name and the picture', () => {
     expect(read().name).toBe('');
   });
 
+  // FordPass names a device "VIN: …": the car's title read the VIN (owner, 2026-12-17), which a dashboard never shows
+  test('a VIN in the picture entity’s name is never the car’s name', () => {
+    expect(read([image('VIN: 1FTEST0000AB12345 Vehicle Picture')]).name).toBe('');
+    expect(read([image('VIN: 1FTEST0000AB12345')]).name).toBe('');
+    expect(read([image('1FTEST0000AB12345 Mach-E Vehicle Picture')]).name).toBe('Mach-E');
+  });
+
   test('the picture is the entity’s entity_picture, or null', () => {
     expect(read([image('Car', '/api/image_proxy/image.fordpass_test_vehicleimage?token=x')]).picture).toBe(
       '/api/image_proxy/image.fordpass_test_vehicleimage?token=x',

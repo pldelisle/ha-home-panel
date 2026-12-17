@@ -11,6 +11,8 @@ export const K = {
   chargerLock: overlayKey('charger-lock'),
   /** The "Charge now" helper, by its id. */
   chargeNow: overlayKey('charge-now'),
+  /** The night charging window's helper, by its id. */
+  night: overlayKey('night-charge'),
   /** The car's door lock, by its id. */
   doorLock: overlayKey('door-lock'),
   /** The remote start's switch (the ignition), by its id. */

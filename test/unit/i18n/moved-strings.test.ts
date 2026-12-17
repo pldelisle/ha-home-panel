@@ -525,6 +525,10 @@ describe.each([
       'car.action.chargeNowLine',
       'car.chargeNowOn',
       'car.chargeNowOff',
+      // the night window lights Charge now (owner, 2026-12-17)
+      'car.action.chargeNowNight',
+      'car.action.chargeNowHilo',
+      'car.chargingStopped',
     ],
   ],
   [

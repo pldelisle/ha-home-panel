@@ -26,10 +26,12 @@ const NOTHING: CarFeatureInputs = {
     pause: {id: null, on: false, available: false},
     lock: {id: null, on: false, available: false},
     chargeNow: {id: null, on: false, available: false},
+    night: {id: null, on: false, available: false},
     price: null,
     statusSince: null,
   },
   challengeRunning: false,
+  challengeHolds: false,
   charging: null,
 };
 

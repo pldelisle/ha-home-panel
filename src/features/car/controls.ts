@@ -90,7 +90,18 @@ export interface ActionsView {
     seats: string;
   } | null;
   /** Charge now or stop it, when the house has the helper (it replaces Pause: Home Assistant's automation owns pausing); turning it on during a Hilo challenge asks first. Null without the helper. */
-  chargeNow: {id: string; label: string; line: string; on: boolean; confirm: ConfirmView | null} | null;
+  /**
+   * Charge now, on while the charger may charge: Charge now itself or the night window; `night` is the window's helper while it is open (a tap then turns
+   * both off, stopping tonight's charge), else null.
+   */
+  chargeNow: {
+    id: string;
+    label: string;
+    line: string;
+    on: boolean;
+    night: string | null;
+    confirm: ConfirmView | null;
+  } | null;
   /** Pause or resume the Wallbox; null while the charger does not answer, and while Charge now takes its place. */
   pause: {id: string; label: string; line: string; paused: boolean} | null;
   /** The car's button that honks and flashes; null when it has none. */
@@ -119,6 +130,10 @@ export function carActions(inputs: CarFeatureInputs, {t, fmt, overlay}: Controls
   const charging = pause.id === null ? pause.on : overlay(pauseHold(pause.id), pause.on);
   const {chargeNow} = charger;
   const now = chargeNow.id === null ? chargeNow.on : overlay(K.chargeNow(chargeNow.id), chargeNow.on);
+  const {night} = charger;
+  const nightOn = night.id !== null && night.available && overlay(K.night(night.id), night.on);
+  // the package holds the night window during a Hilo reduction (not its pre-heat): the charger may not charge then, so the switch is off and Charge now asks first
+  const allowed = now || (nightOn && !inputs.challengeHolds);
   const cancel = t('car.action.cancel');
   return {
     lock: !car.lockAvailable
@@ -165,11 +180,20 @@ export function carActions(inputs: CarFeatureInputs, {t, fmt, overlay}: Controls
         ? null
         : {
             id: chargeNow.id,
-            label: t(now ? 'car.action.chargeNowStop' : 'car.action.chargeNow'),
-            line: t(now ? 'car.action.chargeNowOn' : 'car.action.chargeNowOff'),
-            on: now,
+            label: t(allowed ? 'car.action.chargeNowStop' : 'car.action.chargeNow'),
+            line: t(
+              now
+                ? 'car.action.chargeNowOn'
+                : nightOn
+                  ? inputs.challengeHolds
+                    ? 'car.action.chargeNowHilo'
+                    : 'car.action.chargeNowNight'
+                  : 'car.action.chargeNowOff',
+            ),
+            on: allowed,
+            night: nightOn && allowed ? night.id : null,
             confirm:
-              !now && inputs.challengeRunning
+              !allowed && inputs.challengeRunning
                 ? {
                     title: t('car.action.chargeNowTitle'),
                     line: t('car.action.chargeNowLine'),

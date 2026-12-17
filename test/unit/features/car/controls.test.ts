@@ -326,6 +326,7 @@ describe('the actions row, Charge now', () => {
       label: 'Charge now',
       line: 'Waits for 23:00',
       on: false,
+      night: null,
       confirm: null,
     });
   });
@@ -356,7 +357,77 @@ describe('the actions row, Charge now', () => {
       'input_boolean.ev_charge_now': helper('on'),
       'sensor.hilo_gateway_defi_hilo': challenge('reduction'),
     });
-    expect(view?.chargeNow).toMatchObject({label: 'Stop charge now', line: 'Until unplugged', on: true, confirm: null});
+    expect(view?.chargeNow).toMatchObject({label: 'Stop charging', line: 'Until unplugged', on: true, confirm: null});
+  });
+
+  // the car charging in the night window read Off / Waits for 23:00 (owner, 2026-12-17)
+  describe('the night window', () => {
+    const night = (state: string) => entity('input_boolean.ev_night_charge', state);
+
+    test('open, it is on: night charging until unplugged, and a tap stops tonight’s charge', () => {
+      const view = rowOf({
+        'input_boolean.ev_charge_now': helper('off'),
+        'input_boolean.ev_night_charge': night('on'),
+        'sensor.hilo_gateway_defi_hilo': challenge('off'),
+      });
+      expect(view?.chargeNow).toEqual({
+        id: 'input_boolean.ev_charge_now',
+        label: 'Stop charging',
+        line: 'Night charging',
+        on: true,
+        night: 'input_boolean.ev_night_charge',
+        confirm: null,
+      });
+    });
+
+    test('closed, it waits for 23:00', () => {
+      const view = rowOf({'input_boolean.ev_charge_now': helper('off'), 'input_boolean.ev_night_charge': night('off')});
+      expect(view?.chargeNow).toMatchObject({line: 'Waits for 23:00', on: false, night: null});
+    });
+
+    test('with Charge now on too, it says until unplugged and a tap turns both off', () => {
+      const view = rowOf({'input_boolean.ev_charge_now': helper('on'), 'input_boolean.ev_night_charge': night('on')});
+      expect(view?.chargeNow).toMatchObject({
+        line: 'Until unplugged',
+        on: true,
+        night: 'input_boolean.ev_night_charge',
+      });
+    });
+
+    test.each(['reduction', 'on'])('a challenge %s holds it: off, says so, and Charge now asks first', state => {
+      const view = rowOf({
+        'input_boolean.ev_charge_now': helper('off'),
+        'input_boolean.ev_night_charge': night('on'),
+        'sensor.hilo_gateway_defi_hilo': challenge(state),
+      });
+      expect(view?.chargeNow).toMatchObject({
+        label: 'Charge now',
+        line: 'Held for the Hilo challenge',
+        on: false,
+        night: null,
+      });
+      expect(view?.chargeNow?.confirm).not.toBeNull();
+    });
+
+    test('its pre-heat does not hold it', () => {
+      const view = rowOf({
+        'input_boolean.ev_charge_now': helper('off'),
+        'input_boolean.ev_night_charge': night('on'),
+        'sensor.hilo_gateway_defi_hilo': challenge('pre_heat'),
+      });
+      expect(view?.chargeNow).toMatchObject({line: 'Night charging', on: true});
+    });
+
+    test('in French', () => {
+      const view = rowOf(
+        {'input_boolean.ev_charge_now': helper('off'), 'input_boolean.ev_night_charge': night('on')},
+        'fr',
+      );
+      expect(view?.chargeNow).toMatchObject({
+        line: 'Recharge de nuit',
+        label: 'Arrêter la recharge',
+      });
+    });
   });
 
   test('a held tap shows at once, and the French words are French’s', () => {

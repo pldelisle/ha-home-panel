@@ -12,6 +12,8 @@ import {wallbox, type WallboxInputs} from '../../providers/wallbox.ts';
 
 /** The challenge sensor's states in which the grid is being asked to use less: the pre-heat, the reduction itself and `on`. */
 const CHALLENGE_RUNNING: ReadonlySet<string> = new Set(['pre_heat', 'reduction', 'on']);
+/** The challenge's states that hold the night charge (the EV charging package's rule): its reduction, not its pre-heat. */
+const CHALLENGE_HOLDS: ReadonlySet<string> = new Set(['reduction', 'on']);
 
 export interface CarFeatureInputs {
   /** The car's entities, which the commands name; null when the house has no FordPass car. */
@@ -20,6 +22,8 @@ export interface CarFeatureInputs {
   charger: WallboxInputs;
   /** A Hilo challenge is running (its sensor reads `pre_heat`, `reduction` or `on`): turning Charge now on then asks first. */
   challengeRunning: boolean;
+  /** The challenge holds the night charge (its sensor reads `reduction` or `on`): the night window is open but the charger may not charge. */
+  challengeHolds: boolean;
   /** The charger's power sensor when it is in the states, which the Ask catalog offers as the car's charging energy: what the history sheet's Ask about names (spec 36). */
   charging: string | null;
 }
@@ -32,6 +36,7 @@ export function readCarFeature(states: HassEntities, config: ResolvedConfig, nam
     car: ref ? readCar(states, config, names, ref) : null,
     charger: wallbox(states, config),
     challengeRunning: CHALLENGE_RUNNING.has(hiloChallenge(states, config)?.state ?? ''),
+    challengeHolds: CHALLENGE_HOLDS.has(hiloChallenge(states, config)?.state ?? ''),
     charging: config.entities.evP && states[config.entities.evP] ? config.entities.evP : null,
   };
 }
