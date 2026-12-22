@@ -13,7 +13,7 @@ import {readLeaks, type LeakInputs} from '../../devices/leaks.ts';
 import {doorMotionSensors, type SensorInputs} from '../../providers/door-motion.ts';
 import {warningCount} from '../../providers/environment-canada.ts';
 import {findCar, readCar, type CarInputs} from '../../providers/fordpass.ts';
-import {heatPump, type HeatPumpInputs} from '../../providers/heat-pump.ts';
+import {heatPumps, type HeatPumpInputs} from '../../providers/heat-pump.ts';
 import {homeHealth, type HealthInputs} from '../../providers/home-health.ts';
 import {
   hiloChallenge,
@@ -46,7 +46,7 @@ export interface LiveInputs {
   /** Null where the house has no Hydro-Québec integration. */
   hydroQuebec: HydroQuebecInputs | null;
   /** Null where the config names no heat pump. */
-  heatPump: HeatPumpInputs | null;
+  heatPumps: readonly HeatPumpInputs[];
   /** Environment Canada's warnings count; null where the sensor is unset or reads no number. */
   weatherWarnings: number | null;
   /** Null where the house has no FordPass car. */
@@ -131,7 +131,7 @@ export function readLive(
       gateway: hiloGateway(states, config),
     },
     hydroQuebec: hydroQuebec(states, config),
-    heatPump: heatPump(states, registries, config),
+    heatPumps: heatPumps(states, registries, config),
     weatherWarnings: warningCount(states, config),
     car: car ? readCar(states, config, names, car) : null,
     wallbox: wallbox(states, config),

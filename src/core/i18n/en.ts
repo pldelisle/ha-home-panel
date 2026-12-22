@@ -22,6 +22,8 @@ export const en = {
   'charts.failed': 'Charts library failed to load',
   // a room whose thermostat is "Chambre de <Name>" (the Hilo naming), read in English
   'room.bedroomOf': "{name}'s bedroom",
+  // one heat pump of several, by the room it sits in (heat-pump-name.ts)
+  'room.heatPump': '{name} heat pump',
   // the ten subjects, in rail order: the rail's label, the pane's heading and the More list
   'home.title': 'Home',
   'arrange.item.stack': 'Smart stack',
@@ -1663,7 +1665,8 @@ export const en = {
   // device's, so `{brand}` is a name; its action is Home Assistant's own word, worded here for the eight the legacy layer translated: three actions and the modes that stand in for a missing one
   'climate.wholeHouse': 'Whole house',
   'climate.roomsHeating': '{n, plural, =0 {# rooms} one {# room} other {# rooms}} heating',
-  'climate.heatPumpPlusRooms': 'Heat pump + {n, plural, =0 {# rooms} one {# room} other {# rooms}} heating',
+  'climate.heatPumpPlusRooms':
+    '{pumps, plural, one {Heat pump} other {# heat pumps}} + {n, plural, =0 {# rooms} one {# room} other {# rooms}} heating',
   'climate.unavailable': 'Unavailable',
   'climate.heatingKw': 'Heating · {power}',
   'climate.holding': 'Holding {n}°',
@@ -1687,6 +1690,8 @@ export const en = {
   'climate.glance.line': 'Inside · {heating}',
   'climate.glance.lineHp': 'Inside · {heating} · {hp}',
   'climate.glance.hp': '{kind, select, off {heat pump off} offline {heat pump offline} other {heat pump {action}}}',
+  'climate.glance.hps':
+    '{kind, select, offline {{n, plural, one {# heat pump offline} other {# heat pumps offline}}} other {{n, plural, =0 {no heat pump running} one {# heat pump running} other {# heat pumps running}}}}',
   // the Climate model's words (src/features/climate/model.ts): the summary, the detail's head, tiles and note, the dial and the gauge, and the heat pump's settings
   'climate.averageInside': '{n}° average inside',
   'climate.outsideTemp': '{n}° outside',
@@ -1695,6 +1700,7 @@ export const en = {
   'climate.summaryHpOff': 'heat pump off',
   'climate.summaryHpAction': 'heat pump {action}',
   'climate.summaryHpActionTo': 'heat pump {action} to {n}°',
+  'climate.summaryHpNamed': '{name}: {state}',
   'climate.fujitsuThrough': 'Fujitsu, through the FGLair integration',
   'climate.averageOf': 'Average of {n, plural, =0 {# rooms} one {# room} other {# rooms}}',
   'climate.hiloThermostat': 'Hilo thermostat',
@@ -2070,11 +2076,11 @@ export const en = {
   'live.hqStaleLine':
     'Billing and peak data are unavailable. Check the Hydro-Québec integration, it may need your password again.',
   'live.hqUpdating': 'Hydro-Québec updating',
-  'live.heatPumpOffline': 'Heat pump offline',
+  'live.heatPumpOffline': '{name} offline',
   'live.heatPumpOfflineLine': 'The {brand} unit shows as unavailable in Home Assistant.',
   // the line when the unit's device names no maker, as the legacy panel wrote it
   'live.heatPumpOfflineLineNoMaker': 'The Heat pump unit shows as unavailable in Home Assistant.',
-  'live.heatPumpOnline': 'Heat pump online',
+  'live.heatPumpOnline': '{n, plural, one {Heat pump} other {Heat pumps}} online',
   'live.gatewayOffline': 'Hilo gateway offline',
   'live.gatewayOfflineLine': 'Thermostats and the meter may stop reporting.',
   'live.gatewayOnline': 'Hilo gateway online',
@@ -3576,9 +3582,9 @@ export const en = {
   'houseSettings.entities.hydro_quebec_bill.label': 'Bill so far',
   'houseSettings.entities.hydro_quebec_bill.help':
     'What the current billing period has cost so far, under the projected bill. Left out, the projected bill is shown alone.',
-  'houseSettings.entities.heat_pump.label': 'Heat pump',
+  'houseSettings.entities.heat_pump.label': 'Heat pumps',
   'houseSettings.entities.heat_pump.help':
-    'A heat pump or air conditioner shown beside the rooms. Left out, what needs it stays hidden.',
+    'The heat pumps or air conditioners shown beside the rooms, each with its own card. Left out, what needs it stays hidden.',
   'houseSettings.entities.away_mode.label': 'Away mode',
   'houseSettings.entities.away_mode.help':
     'An input boolean that is on while the house is in Away mode; the idle clock shows a card for it. Left out, what needs it stays hidden.',
@@ -3942,7 +3948,7 @@ export const en = {
   'welcome.found.lights':
     '{lights, plural, one {# light} other {# lights}}{rooms, plural, =0 {} one { in # room} other { in # rooms}}',
   'welcome.found.climate': '{n, plural, one {# thermostat} other {# thermostats}}',
-  'welcome.found.heatPump': 'A heat pump',
+  'welcome.found.heatPump': '{n, plural, one {A heat pump} other {# heat pumps}}',
   'welcome.found.weather': 'The weather',
   'welcome.found.car': 'A car',
   'welcome.found.energy': 'The grid power sensor',

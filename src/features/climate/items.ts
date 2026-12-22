@@ -6,6 +6,7 @@ import {withSuffix} from '../../core/figures.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
 import {power, temperatureFigure, type Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
+import {heatPumpName} from '../../core/i18n/heat-pump-name.ts';
 import {roomName, type RoomNameDeps} from '../../core/i18n/room-name.ts';
 import type {HeatPumpInputs} from '../../providers/heat-pump.ts';
 import type {TileMark} from '../../ui/device-tile-view.ts';
@@ -52,8 +53,10 @@ export interface ClimateTarget {
 }
 
 export interface ClimateItem extends Pick<Reading, 'value' | 'missing'> {
-  /** `house`, `hp`, or the room's key. */
+  /** `house`, a heat pump's key (`hp`, `hp:<entity>`), or the room's key. */
   id: string;
+  /** The item is a heat pump: its tile draws one. Absent for the house and a room. */
+  heatPump?: true;
   /** The glyph's name: the room's own, `house` for the whole house, `fan` for the heat pump. */
   icon: IconName;
   name: string;
@@ -106,6 +109,9 @@ export function averageTemperature(rooms: readonly RoomPower[]): number | null {
 
 /** How many rooms are heating. */
 export const heatingCount = (rooms: readonly RoomPower[]): number => rooms.filter(room => room.heating).length;
+
+/** How many heat pumps are heating or cooling. */
+export const runningCount = (pumps: readonly HeatPumpInputs[]): number => pumps.filter(pump => pump.on).length;
 
 /** A room's status line, the legacy `climItems()`'s order of questions: unavailable, heating, holding a setpoint above the frost guard, else off. */
 function roomStatus(room: RoomPower, {t, fmt}: ClimateItemsDeps): string {
@@ -176,21 +182,24 @@ function airLine(humidity: number | null, {t, fmt}: ClimateItemsDeps) {
   return t('climate.percent', {n: fmt.integer(Math.round(humidity))});
 }
 
-/** The items in list order: the whole house, each room, then the heat pump when the house has one. */
+/** The items in list order: the whole house, each room, then each heat pump. */
 export function climateItems(inputs: ClimateInputs, deps: ClimateItemsDeps): ClimateItem[] {
-  const {rooms, heatPump, heatPumpOn, readings} = inputs;
+  const {rooms, heatPumps, readings} = inputs;
   const {t, fmt} = deps;
   const marks = deps.marks ? climateMarks(inputs) : undefined;
   const average = averageTemperature(rooms);
   const heating = heatingCount(rooms);
-  const items: ClimateItem[] = [
+  const running = runningCount(heatPumps);
+  return [
     {
       id: 'house',
       icon: 'house',
       name: t('climate.wholeHouse'),
-      sub: t(heatPumpOn ? 'climate.heatPumpPlusRooms' : 'climate.roomsHeating', {n: heating}),
+      sub: running
+        ? t('climate.heatPumpPlusRooms', {pumps: running, n: heating})
+        : t('climate.roomsHeating', {n: heating}),
       ...bareReading(t, degreesOf(fmt, average)),
-      tone: heating || heatPumpOn ? 'on' : '',
+      tone: heating || running ? 'on' : '',
       active: null,
     },
     ...rooms.map((room): ClimateItem => {
@@ -219,20 +228,18 @@ export function climateItems(inputs: ClimateInputs, deps: ClimateItemsDeps): Cli
         ...(line === undefined ? {} : {line}),
       };
     }),
-  ];
-  if (heatPump) {
-    items.push({
-      id: 'hp',
+    ...heatPumps.map((heatPump): ClimateItem => ({
+      id: heatPump.key,
+      heatPump: true,
       icon: 'fan',
-      name: t('climate.heatPump'),
+      name: heatPumpName(heatPump, heatPumps, deps),
       sub: heatPumpStatus(heatPump, heatPump.brand ?? t('climate.heatPump'), deps),
       ...bareReading(t, heatPump.available ? degreesOf(fmt, heatPump.temperature) : null),
-      tone: !heatPump.available ? 'bad' : heatPumpOn ? 'on' : '',
+      tone: !heatPump.available ? 'bad' : heatPump.on ? 'on' : '',
       active: heatPump.present && heatPump.available && heatPump.mode !== 'off',
       cool: heatPump.available && onCoolingSide(heatPump.action, heatPump.mode) ? true : undefined,
       cooling: heatPump.available && heatPump.action === 'cooling' ? true : undefined,
       target: heatPumpTarget(heatPump, t),
-    });
-  }
-  return items;
+    })),
+  ];
 }

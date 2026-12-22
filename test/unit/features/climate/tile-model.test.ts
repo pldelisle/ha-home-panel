@@ -81,8 +81,8 @@ describe('the picture of a heating tile', () => {
   const room = (over: Partial<ClimateItem> = {}) => literal({central: false, ...over});
 
   test('the heat pump is its indoor unit, whatever the house chose', () => {
-    expect(heaterObject(literal({id: 'hp'}), {})).toBe('heatPump');
-    expect(heaterObject(literal({id: 'hp'}), {hp: 'convector'})).toBe('heatPump');
+    expect(heaterObject(literal({id: 'hp', heatPump: true}), {})).toBe('heatPump');
+    expect(heaterObject(literal({id: 'hp', heatPump: true}), {hp: 'convector'})).toBe('heatPump');
   });
 
   test('central heating is the thermostat: the whole house, and a room whose thermostat offers cool or heat_cool', () => {
@@ -110,13 +110,13 @@ describe('the picture of a heating tile', () => {
   test('the tile model carries it, and draws a baseboard with no choice given', () => {
     expect(climateTileModel(room()).object).toBe('baseboard');
     expect(climateTileModel(room({central: true}), {den: 'radiator'}).object).toBe('thermostat');
-    expect(climateTileModel(literal({id: 'hp'}), {}).object).toBe('heatPump');
+    expect(climateTileModel(literal({id: 'hp', heatPump: true}), {}).object).toBe('heatPump');
   });
 });
 
 describe('a tile that cools', () => {
   const pump = (over: Partial<ClimateItem>) =>
-    literal({id: 'hp', icon: 'fan', name: 'Heat pump', tone: 'on', active: true, ...over});
+    literal({id: 'hp', heatPump: true, icon: 'fan', name: 'Heat pump', tone: 'on', active: true, ...over});
 
   test('heating keeps the heat tone and is lit; idle in heat mode keeps it, unlit', () => {
     expect(climateTileModel(pump({}))).toMatchObject({tone: 'heat', active: true});
@@ -171,6 +171,7 @@ describe('the house and the heat pump', () => {
   test('the heat pump is drawn as one, and lit while it runs', () => {
     const pump = literal({
       id: 'hp',
+      heatPump: true,
       icon: 'fan',
       name: 'Heat pump',
       sub: 'Fujitsu heating to 22°',
@@ -202,6 +203,7 @@ describe('the tile is the setpoint (Liquid Glass)', () => {
   const pump = (over: Partial<ClimateItem> = {}) =>
     literal({
       id: 'hp',
+      heatPump: true,
       icon: 'fan',
       name: 'Heat pump',
       sub: 'Daikin · heating to 22°',

@@ -8,6 +8,7 @@ import {capitalWords, DASH} from '../../core/figures.ts';
 import type {HeaterPicture} from '../../core/ha.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
 import {degrees, fixedOr, powerParts, temperature, temperatureFigure, whole} from '../../core/i18n/format.ts';
+import {heatPumpName} from '../../core/i18n/heat-pump-name.ts';
 import {roomName} from '../../core/i18n/room-name.ts';
 import {HEATER_PICTURES} from '../../core/system-data.ts';
 import {FUJITSU_BRAND, NO_TARGET_MODES, type HeatPumpInputs} from '../../providers/heat-pump.ts';
@@ -35,7 +36,7 @@ import {settingWord} from './setting-words.ts';
 import {roomPicture, type HeaterPictures} from './tile-model.ts';
 import {climateTone, type ClimateTone} from './tone.ts';
 
-/** What the detail shows: `house`, `hp` or a room's key. A key that names nothing the house has shows the house. */
+/** What the detail shows: `house`, a heat pump's key (`hp`, `hp:<entity>`) or a room's key. A key that names nothing the house has shows the house. */
 export type ClimateSelection = string;
 
 /**
@@ -355,9 +356,8 @@ function directedSwingLabel(value: string, deps: ClimateModelDeps): string {
   return at ? deps.t('climate.swing.positionAt', {n: at[1] ?? ''}) : swingLabel(value, deps);
 }
 
-/** What the heat pump says in the summary: nothing without one, else offline, off, or what it is doing, to its target. */
-function heatPumpSummary(heatPump: HeatPumpInputs | null, {t, fmt}: ClimateModelDeps): string {
-  if (!heatPump) return '';
+/** What a house's only heat pump says in the summary: offline, off, or what it is doing, to its target. */
+function heatPumpSummary(heatPump: HeatPumpInputs, {t, fmt}: ClimateModelDeps): string {
   if (!heatPump.available) return t('climate.summaryHpOffline');
   if (heatPump.mode === 'off') return t('climate.summaryHpOff');
   const action = actionWord(heatPump.action || heatPump.mode, t);
@@ -366,8 +366,19 @@ function heatPumpSummary(heatPump: HeatPumpInputs | null, {t, fmt}: ClimateModel
     : t('climate.summaryHpActionTo', {action, n: fmt.number(heatPump.target, 2)});
 }
 
+/** What the heat pumps say in the summary: nothing without one; of several, each by its name, in its pill's words. */
+function heatPumpsSummary(heatPumps: readonly HeatPumpInputs[], deps: ClimateModelDeps): string[] {
+  if (heatPumps.length === 1) return [heatPumpSummary(heatPumps[0], deps)];
+  return heatPumps.map(pump =>
+    deps.t('climate.summaryHpNamed', {
+      name: heatPumpName(pump, heatPumps, deps),
+      state: heatPumpPill(pump, pump.mode, deps),
+    }),
+  );
+}
+
 /** The pane's sub-line, short on purpose: the room list sits right under it. */
-function summaryOf({rooms, heatPump, outside}: ClimateInputs, deps: ClimateModelDeps): string {
+function summaryOf({rooms, heatPumps, outside}: ClimateInputs, deps: ClimateModelDeps): string {
   const {t, fmt} = deps;
   const average = averageTemperature(rooms);
   const heating = heatingCount(rooms);
@@ -375,7 +386,7 @@ function summaryOf({rooms, heatPump, outside}: ClimateInputs, deps: ClimateModel
     average === null ? '' : t('climate.averageInside', {n: temperatureFigure(fmt, average)}),
     outside === null ? '' : t('climate.outsideTemp', {n: temperatureFigure(fmt, outside)}),
     heating ? t('climate.roomsHeating', {n: heating}) : t('climate.noRoomsHeating'),
-    heatPumpSummary(heatPump, deps),
+    ...heatPumpsSummary(heatPumps, deps),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -605,9 +616,9 @@ function heatPumpHead(
   const mode = overlay(K.hp.mode(hp.id), hp.mode);
   const idle = !hp.available || NO_TARGET_MODES.has(mode);
   return {
-    title: t('climate.heatPump'),
+    title: heatPumpName(hp, inputs.heatPumps, deps),
     sub: hp.brand === FUJITSU_BRAND ? t('climate.fujitsuThrough') : (hp.brand ?? t('climate.heatPump')),
-    pill: {text: heatPumpPill(hp, mode, deps), tone: toneOf(inputs.heatPumpOn, !hp.available)},
+    pill: {text: heatPumpPill(hp, mode, deps), tone: toneOf(hp.on, !hp.available)},
     temperature: hp.temperature,
     mark: hp.available && mode !== 'off' ? hp.target : null,
     dial: {
@@ -767,7 +778,7 @@ function figuresOf(
   return {
     span: values.length ? {lo: Math.min(...values), hi: Math.max(...values)} : null,
     kwh: selectedKwh(history, selection),
-    hpFrom: selection === 'hp' ? lateHeatPumpStart(history) : null,
+    hpFrom: lateHeatPumpStart(history, selection),
     heating: heating.steps.length ? heating.unit : null,
   };
 }
@@ -852,10 +863,10 @@ export function climateModel(
   deps: ClimateModelDeps,
 ): ClimateViewModel {
   const items = climateItems(inputs, deps);
-  const {heatPump, rooms, outside} = inputs;
+  const {heatPumps, rooms, outside} = inputs;
   const room = rooms.find(candidate => candidate.key === sel);
-  const pump = sel === 'hp' ? heatPump : null;
-  const selection = pump ? 'hp' : (room?.key ?? 'house');
+  const pump = heatPumps.find(candidate => candidate.key === sel) ?? null;
+  const selection = pump?.key ?? room?.key ?? 'house';
   const range = deps.range ?? DEFAULT_RANGE;
   const figures = figuresOf(history, range, selection, rooms);
   const head = headOf(pump, room, inputs, deps, items, figures);

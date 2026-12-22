@@ -77,8 +77,6 @@ export interface PowerNow {
   heat: number;
   /** What is left of the grid once the water heater, the EV and the heating are taken off, never below zero; null without a grid reading. */
   rest: number | null;
-  /** The heat pump or air conditioner; null when the config has none or its entity is missing. */
-  heatPump: {available: boolean; on: boolean} | null;
 }
 
 /** The thermostat lists `cool` or `heat_cool` among its `hvac_modes`: a central system's, which a heater of one room does not offer. */
@@ -152,9 +150,6 @@ export function powerNow(states: HassEntities, config: Pick<ResolvedConfig, 'ent
   const ev = kilowattsOf(states, entities.evP);
   const rooms = config.rooms.map(room => roomPower(states, room));
   const heat = rooms.reduce((total, room) => total + (room.power ?? 0), 0);
-  const pump = entities.hp ? states[entities.hp] : undefined;
-  const pumpAvailable = isAvailable(pump);
-  const pumpAction = textAttributeOf(states, entities.hp, 'hvac_action');
   return {
     grid,
     waterHeater,
@@ -162,12 +157,6 @@ export function powerNow(states: HassEntities, config: Pick<ResolvedConfig, 'ent
     rooms,
     heat,
     rest: grid === null ? null : Math.max(0, grid - (waterHeater ?? 0) - (ev ?? 0) - heat),
-    heatPump: pump
-      ? {
-          available: pumpAvailable,
-          on: pumpAvailable && (pumpAction === 'heating' || pumpAction === 'cooling'),
-        }
-      : null,
   };
 }
 

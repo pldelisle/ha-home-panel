@@ -25,14 +25,22 @@ import {
   type Failure,
   type Infer,
 } from 'superstruct';
-import {DEFAULT_ENTITIES, EC_SUFFIX, ENTITY_ALIAS, ENTITY_KEYS, type EntityKey, type EntityMap} from './entities.ts';
+import {
+  DEFAULT_ENTITIES,
+  EC_SUFFIX,
+  ENTITY_ALIAS,
+  ENTITY_KEYS,
+  HEAT_PUMP_KEYS,
+  type EntityKey,
+  type EntityMap,
+} from './entities.ts';
 import type {MessageKey} from './i18n/en.ts';
 import {editDistance} from './levenshtein.ts';
 import {guessIcon, ROOM_ICONS, type RoomIcon} from './room-icons.ts';
 import {decimalHour} from './timing.ts';
 
 // the tables the schema and the resolver read live beside this module; the core's config surface stays one import
-export {DEFAULT_ENTITIES, ENTITY_ALIAS, type EntityKey, type EntityMap} from './entities.ts';
+export {DEFAULT_ENTITIES, ENTITY_ALIAS, HEAT_PUMP_KEYS, type EntityKey, type EntityMap} from './entities.ts';
 export {guessIcon, ROOM_ICONS, type RoomIcon} from './room-icons.ts';
 
 // ---------- the schema: examples/configuration.yaml, in full ----------
@@ -218,8 +226,8 @@ export const panelConfig = block({
   anomaly_notes: optional(boolean()),
   car: optional(block({name: optional(string()), color: optional(string()), battery_kwh: optional(number())})),
   // the snake_case names (ENTITY_ALIAS) or the camelCase keys (DEFAULT_ENTITIES) to an entity id; empty or null clears
-  // the default. Which keys are valid is checked beside the schema, against those two lists
-  entities: optional(dictionary(nullable(string()))),
+  // the default; `heat_pump` alone takes a list. Which keys are valid, and which take a list, is checked beside the schema, against those lists
+  entities: optional(dictionary(oneOrList(nullable(string())))),
   rooms: optional(oneOrList(room)),
   scenes: optional(oneOrList(string())),
   modes: optional(oneOrList(string())),
@@ -334,6 +342,12 @@ export interface RoomSpec {
   target: string;
   power: string;
 }
+/** One heat pump or air conditioner of the config's `heat_pump`. */
+export interface HeatPumpSpec {
+  /** What a saved layout, a selection and the history know it by: `hp` for the first, `hp:<entity>` for each one after it, so a house that adds a second keeps its page. */
+  key: string;
+  climate: string;
+}
 export interface LightLink {
   /** Two entries (a pair is the only shape that gets here); the type cannot say so. */
   keys: string[];
@@ -359,6 +373,8 @@ export interface PinSpec {
 }
 export interface ResolvedConfig {
   entities: EntityMap;
+  /** The config's `heat_pump`, in its order; empty without one. */
+  heatPumps: HeatPumpSpec[];
   rooms: RoomSpec[];
   people: string[];
   scenes: string[];
@@ -608,10 +624,13 @@ function findProblems(raw: Record<string, unknown>): ProblemAt[] {
     if (typeof at === 'string' && TIME_OF_DAY.test(at) && decimalHour(at) === null)
       problems.push(problemAt(['lights_key', 'scenes', i, 'at'], 'config.notATime', {got: at}));
   });
-  // the entity keys are a list of names, not a schema: both spellings are accepted, nothing else
+  // the entity keys are a list of names, not a schema: both spellings are accepted, nothing else, and only the heat pumps are a list
   if (isRecord(raw.entities))
-    for (const key of Object.keys(raw.entities))
+    for (const [key, value] of Object.entries(raw.entities)) {
       if (!ENTITY_KEYS.includes(key)) problems.push(unknownKey(['entities', key], ENTITY_KEYS, 'config.unknownEntity'));
+      else if (Array.isArray(value) && !HEAT_PUMP_KEYS.includes(key))
+        problems.push(problemAt(['entities', key], 'config.wrongType', {expected: 'text', got: 'list'}));
+    }
   return problems;
 }
 
@@ -886,10 +905,13 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
     has = (id: string) => !!all[id];
   const entities: EntityMap = {...DEFAULT_ENTITIES};
   const given: Record<string, string | null> = {};
+  const pumps = new Set<string>();
   for (const [k, v] of Object.entries(cfg.entities ?? {})) {
+    if (HEAT_PUMP_KEYS.includes(k)) for (const id of asList(v)) if (id) pumps.add(id);
     const key = ENTITY_ALIAS[k] || k;
-    if (key in entities) given[key] = v || null;
+    if (key in entities && !Array.isArray(v)) given[key] = v || null;
   }
+  const heatPumps = [...pumps].map((climate, i): HeatPumpSpec => ({key: i === 0 ? 'hp' : `hp:${climate}`, climate}));
   // weather: the configured entity, else the first weather entity (forecast entities first)
   entities.weather =
     given.weather !== undefined
@@ -909,8 +931,8 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
   if (has('input_boolean.ev_charge_now')) entities.wbChargeNow = 'input_boolean.ev_charge_now';
   if (has('input_boolean.ev_night_charge')) entities.wbNight = 'input_boolean.ev_night_charge';
   Object.assign(entities, given);
-  // rooms: the configured list, else every thermostat except the heat pump
-  const rooms = (cfg.rooms ? asList(cfg.rooms) : ids.filter(i => i.startsWith('climate.') && i !== entities.hp).sort())
+  // rooms: the configured list, else every thermostat except the heat pumps
+  const rooms = (cfg.rooms ? asList(cfg.rooms) : ids.filter(i => i.startsWith('climate.') && !pumps.has(i)).sort())
     .filter(Boolean)
     .map(r => roomSpec(r, all));
   // people shown in who's home: the configured first names, else each person entity's first name
@@ -930,6 +952,7 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
   const kwh = cfg.car?.battery_kwh ?? 0;
   return {
     entities,
+    heatPumps,
     rooms,
     people,
     scenes: asList(cfg.scenes), // scene order; scenes not listed follow alphabetically

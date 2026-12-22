@@ -20,7 +20,6 @@ const CONFIG_KEYS = [
   'whP',
   'whT',
   'evP',
-  'hp',
   'rate',
   'rateLow',
   'rateMed',
@@ -62,6 +61,7 @@ export function liveIds({hass, config, names}: Pick<PanelStore, 'hass' | 'config
   const registries = registriesOf(hass);
   const ids = [
     ...CONFIG_KEYS.map(key => config.entities[key]),
+    ...config.heatPumps.map(pump => pump.climate),
     ...config.rooms.flatMap(room => [room.climate, room.power, room.temp]),
     ...(car ? carEntityIds(car) : []),
     ...doorMotionSensors(hass.states, registries, names).flatMap(sensor => [sensor.id, sensor.batteryId]),

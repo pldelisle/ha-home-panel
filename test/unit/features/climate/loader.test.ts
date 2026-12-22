@@ -18,7 +18,8 @@ const row = (start: number, mean: number): StatisticRow => ({
   max: mean + 1,
 });
 const config = {
-  entities: {...DEFAULT_ENTITIES, outT: 'sensor.out', hp: 'climate.pump'},
+  entities: {...DEFAULT_ENTITIES, outT: 'sensor.out'},
+  heatPumps: [{key: 'hp', climate: 'climate.pump'}],
   rooms: [{k: 'den', temp: 'sensor.den_t', target: 'sensor.den_sp', power: 'sensor.den_p'}],
 };
 
@@ -106,7 +107,7 @@ describe('ClimateHistory', () => {
     const data = history.data('day', world.generation);
     expect(data?.at).toBe(NOW);
     expect(data?.rooms.den).toHaveLength(1);
-    expect(data?.hp).toEqual([[NOW - HOUR, 19]]);
+    expect(data?.pumps.hp.line).toEqual([[NOW - HOUR, 19]]);
     expect(history.failed('day', world.generation)).toBe(false);
     expect(host.requestUpdate).toHaveBeenCalledTimes(1);
   });
@@ -136,6 +137,17 @@ describe('ClimateHistory', () => {
     await settle();
     expect(calls.statistics).toHaveLength(2);
     expect(history.data('day', 1)?.at).toBe(NOW + HISTORY_TTL_MS);
+  });
+
+  test('several heat pumps are read in one history request, each with its own line', async () => {
+    const heatPumps = [...config.heatPumps, {key: 'hp:climate.attic', climate: 'climate.attic'}];
+    const {history, calls} = setup({config: {...config, heatPumps}});
+    history.hostConnected();
+    await settle();
+    expect(calls.history).toEqual([['climate.pump', 'climate.attic']]);
+    const pumps = history.data('day', 1)?.pumps;
+    expect(pumps?.hp.line).toEqual([[NOW - HOUR, 19]]);
+    expect(pumps?.['hp:climate.attic'].line).toEqual([]);
   });
 
   test('a range loads once: another range asks for its own, and the first redraws from memory when it is chosen again', async () => {
@@ -221,7 +233,8 @@ describe('ClimateHistory', () => {
 
   test('asks the cache for the sensors a house has: a room missing one, or an unset outside sensor, sends no empty id', async () => {
     const missing = {
-      entities: {...DEFAULT_ENTITIES, outT: null, hp: null},
+      entities: {...DEFAULT_ENTITIES, outT: null},
+      heatPumps: [],
       rooms: [{k: 'den', temp: 'sensor.den_t', target: null, power: undefined}],
     };
     const {history, calls} = setup({config: missing});
@@ -280,7 +293,7 @@ describe('ClimateHistory', () => {
     state.history = () => Promise.reject(new Error('no history'));
     history.hostConnected();
     await settle();
-    expect(history.data('day', 1)?.hp).toEqual([]);
+    expect(history.data('day', 1)?.pumps.hp.line).toEqual([]);
     expect(history.data('day', 1)?.rooms.den).toHaveLength(1);
     state.history = () => Promise.reject(new StaleReply());
     await vi.advanceTimersByTimeAsync(HISTORY_TTL_MS);
@@ -293,14 +306,14 @@ describe('ClimateHistory', () => {
   });
 
   test('a house without a heat pump asks for no history, and one with no sensor at all asks for no statistics', async () => {
-    const bare = {entities: {...DEFAULT_ENTITIES, hp: null, outT: null}, rooms: []};
+    const bare = {entities: {...DEFAULT_ENTITIES, outT: null}, heatPumps: [], rooms: []};
     const {history, calls} = setup({config: bare});
     history.hostConnected();
     await settle();
     expect(calls.history).toEqual([]);
     expect(calls.statistics).toEqual([]);
-    expect(history.data('day', 1)).toMatchObject({rooms: {}, out: [], hp: []});
-    const withoutPump = setup({config: {...config, entities: {...config.entities, hp: null}}});
+    expect(history.data('day', 1)).toMatchObject({rooms: {}, out: [], pumps: {}});
+    const withoutPump = setup({config: {...config, heatPumps: []}});
     withoutPump.history.hostConnected();
     await settle();
     expect(withoutPump.calls.history).toEqual([]);

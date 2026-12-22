@@ -35,10 +35,7 @@ const history = (over: Partial<ClimateHistoryData> = {}): ClimateHistoryData => 
     [AT - 2 * HOUR, -3, -5, 1],
     [AT - HOUR, -2, -4, 2],
   ],
-  hp: [[AT - HOUR, 19]],
-  hpSp: [[AT - HOUR, 22]],
-  hpFrom: AT - HOUR,
-  hpHeat: [],
+  pumps: {hp: {line: [[AT - HOUR, 19]], target: [[AT - HOUR, 22]], from: AT - HOUR, heat: []}},
   ...over,
 });
 

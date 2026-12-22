@@ -20,10 +20,9 @@ import type {FeatureDescriptor, FeatureEnv} from '../../ui/feature.ts';
 // what the page reads before Home Assistant has answered: no room, no unit, no outside reading
 const NOTHING: ClimateInputs = {
   rooms: [],
-  heatPump: null,
+  heatPumps: [],
   outside: null,
   heat: 0,
-  heatPumpOn: false,
   readings: new Map(),
   unit: '°C',
   comfort: comfortRanges(
@@ -52,7 +51,7 @@ export const climateFeature: FeatureDescriptor = {
     const inputs = climateOf(store);
     if (!inputs) return null;
     if (inputs.rooms.length) return store.t('welcome.found.climate', {n: inputs.rooms.length});
-    return inputs.heatPump ? store.t('welcome.found.heatPump') : null;
+    return inputs.heatPumps.length ? store.t('welcome.found.heatPump', {n: inputs.heatPumps.length}) : null;
   },
   // a house with no thermostat and no heat pump has nothing to show; until the first states arrive the tab is shown
   available: ({store}) => !store.hass || hasClimate(store.hass.states, store.config),

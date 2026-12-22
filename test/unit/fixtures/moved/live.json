@@ -15,6 +15,12 @@
     },
     {
       "key": "live.heatPumpOffline",
+      "values": {
+        "name": "Heat pump"
+      },
+      "fr": {
+        "name": "Thermopompe"
+      },
       "was": "Thermopompe hors ligne",
       "after": "Heat pump hors ligne"
     },
@@ -31,6 +37,9 @@
     },
     {
       "key": "live.heatPumpOnline",
+      "values": {
+        "n": 1
+      },
       "was": "Thermopompe en ligne"
     },
     {

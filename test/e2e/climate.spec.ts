@@ -24,8 +24,8 @@ const itemKeys = (house: House) =>
     .locator(`${GRID} > hp-climate-item`)
     .evaluateAll(els => els.map(el => el.getAttribute('data-key')));
 const itemOf = (house: House, key: string) => page(house).locator(`hp-climate-item[data-key="${key}"]`);
-// the key of an item for the id the old tests used: a room's key, `hp` for the heat pump and `house` for the whole house
-const keyOf = (id: string) => (id === 'house' ? 'climate:house' : id === 'hp' ? 'climate:hp' : `thermostat:${id}`);
+// the key of an item for the id the old tests used: a room's key, `hp` for the heat pump (`hp:<entity>` for each one after the first) and `house` for the whole house
+const keyOf = (id: string) => (id === 'house' || /^hp(:|$)/.test(id) ? `climate:${id}` : `thermostat:${id}`);
 const detail = (house: House) => pane(house).locator('hp-climate-detail');
 const sheet = (house: House) => pane(house).locator('hp-sheet');
 // the controls are the detail's own element; the charts are `<hp-chart>`s, the detail's under its tiles and the history's in its first block
@@ -748,6 +748,64 @@ test.describe('with a heat pump, on a tablet', () => {
     await house.page.keyboard.press('ArrowUp');
     await expect(dial).toHaveAttribute('aria-valuenow', '22.5');
     await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.heat_pump","temperature":22\.5\}$/);
+  });
+});
+
+// a house may have any number of heat pumps: each is a card of its own, with its own detail and controls
+test.describe('with two heat pumps', () => {
+  test.use({
+    houseOpts: {
+      cfg: {
+        ...FULL_CFG,
+        entities: {...FULL_CFG.entities, heat_pump: ['climate.heat_pump', 'climate.upstairs']},
+        names: {
+          'climate.heat_pump': {en: 'Living room heat pump'},
+          'climate.upstairs': {en: 'Upstairs heat pump'},
+        },
+      },
+      time: AFTERNOON,
+      frozen: true,
+    },
+  });
+  const UPSTAIRS = 'hp:climate.upstairs';
+  const unit = (attributes: Record<string, unknown>) => ({
+    min_temp: 16,
+    max_temp: 30,
+    hvac_modes: ['off', 'heat', 'cool'],
+    fan_modes: ['quiet', 'auto'],
+    fan_mode: 'auto',
+    ...attributes,
+  });
+
+  test.beforeEach(async ({house}) => {
+    await house.setState('climate.heat_pump', {
+      state: 'heat',
+      attributes: unit({hvac_action: 'heating', current_temperature: 20.8, temperature: 21.5}),
+    });
+    await house.setState('climate.upstairs', {
+      state: 'cool',
+      attributes: unit({hvac_action: 'idle', current_temperature: 22, temperature: 24}),
+    });
+    await house.tab('climate');
+  });
+
+  test('each has its card, lit by what it does itself, and opens its own detail', async ({house}) => {
+    const keys = await itemKeys(house);
+    expect(keys.filter(key => key?.startsWith('climate:hp'))).toEqual(['climate:hp', `climate:${UPSTAIRS}`]);
+    await expect(tile(house, 'hp')).toHaveAccessibleName(/^Living room heat pump, 20\.8°, setpoint 21\.5°, /);
+    await expect(tile(house, UPSTAIRS)).toHaveAccessibleName(/^Upstairs heat pump, 22\.0°, setpoint 24°, /);
+    await expect(tileHost(house, 'hp')).toHaveAttribute('tone', 'heat');
+    await expect(tileHost(house, UPSTAIRS)).toHaveAttribute('tone', 'cool');
+    await item(house, UPSTAIRS).click(CORNER);
+    await expect(detail(house).locator('h3')).toHaveText('Upstairs heat pump');
+    await expect(controls(house).locator('hp-seg [role="radio"][aria-checked="true"]').first()).toHaveText('Cool');
+  });
+
+  test('a mode set in one’s detail goes to that unit alone', async ({house}) => {
+    await item(house, UPSTAIRS).click(CORNER);
+    await controls(house).locator('hp-seg').first().getByRole('radio', {name: 'Heat'}).click();
+    await expectCall(house, /^climate\.set_hvac_mode \{"entity_id":"climate\.upstairs","hvac_mode":"heat"\}$/);
+    expect(house.calls.filter(call => call.includes('climate.heat_pump'))).toEqual([]);
   });
 });
 

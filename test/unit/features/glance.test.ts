@@ -125,6 +125,24 @@ describe('Climate', () => {
     expect(climateGlance(full({}, withHp))?.line).toBe('Inside · 2 rooms heating · heat pump offline');
   });
 
+  test('of several heat pumps, says how many run, or how many are offline', () => {
+    const cfg = {...FULL_CFG, entities: {...FULL_CFG.entities, heat_pump: ['climate.heat_pump', 'climate.attic']}};
+    const line = (first: string, second: string) =>
+      climateGlance(
+        full(
+          {
+            'climate.heat_pump': {state: first === 'unavailable' ? first : 'heat', attributes: {hvac_action: first}},
+            'climate.attic': {state: 'heat', attributes: {hvac_action: second}},
+          },
+          cfg,
+        ),
+      )?.line;
+    expect(line('heating', 'heating')).toBe('Inside · 2 rooms heating · 2 heat pumps running');
+    expect(line('idle', 'heating')).toBe('Inside · 2 rooms heating · 1 heat pump running');
+    expect(line('idle', 'idle')).toBe('Inside · 2 rooms heating · no heat pump running');
+    expect(line('unavailable', 'heating')).toBe('Inside · 2 rooms heating · 1 heat pump offline');
+  });
+
   test('in French, the heat pump and its action', () => {
     const french = climateGlance(
       full({'climate.heat_pump': {state: 'heat', attributes: {hvac_action: 'heating'}}}, withHp, 'fr'),

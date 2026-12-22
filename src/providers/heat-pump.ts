@@ -1,11 +1,13 @@
-// The heat pump (or air conditioner) of the house, read into the inputs the Climate feature takes, and its state history into a line.
+// The heat pumps (or air conditioners) of the house, each read into the inputs the Climate feature takes, and a unit's state history into a line.
 // Pattern: an adapter below the features (ADR 0025), the rules of the legacy `hpBrand()` (deleted in #244) and `hpSeries()` (deleted in #246) and of the heat pump's readings and controls (deleted in #248);
-// the maker comes from the device registry (Fujitsu through FGLair, else the manufacturer), the entity from the config's `heat_pump`.
+// the maker comes from the device registry (Fujitsu through FGLair, else the manufacturer), the entities from the config's `heat_pump`, one or a list.
 // Must not: word anything a person reads (a maker the registry does not give is `null`, for the model to word; a maker's name, `Fujitsu`, is data,
 // as the registry's manufacturer is), or read the clock or the DOM.
-import type {ResolvedConfig} from '../core/config.ts';
+import type {HeatPumpSpec, ResolvedConfig} from '../core/config.ts';
 import type {HassEntities, Registries} from '../core/hass.ts';
 import type {HistoryPoint} from '../core/ha.ts';
+import type {HeatPumpNameInputs} from '../core/i18n/heat-pump-name.ts';
+import {areaOf} from '../core/registry.ts';
 import {attributeOf, isAvailable, numberAttributeOf, textAttributeOf} from '../core/states.ts';
 import {stepOf} from './power.ts';
 
@@ -22,9 +24,9 @@ const FUJITSU = /fujitsu/i;
 /** The maker's name the provider gives such a unit: data, for the model to compare, not a word. */
 export const FUJITSU_BRAND = 'Fujitsu';
 
-export interface HeatPumpInputs {
-  /** The config's `heat_pump` entity. */
-  id: string;
+export interface HeatPumpInputs extends HeatPumpNameInputs {
+  /** What the page, the selection and the history know the unit by (`HeatPumpSpec.key`): `hp` for the first, `hp:<entity>` for the others. */
+  key: string;
   /** The entity has a state at all; false when the config names an entity Home Assistant does not know. */
   present: boolean;
   /** `Fujitsu` when the platform is FGLair or the manufacturer says so, else the manufacturer; null when the registry gives none. */
@@ -35,6 +37,8 @@ export interface HeatPumpInputs {
   mode: string;
   /** `hvac_action`: what the unit is doing now; null when it says nothing. */
   action: string | null;
+  /** It is heating or cooling now. */
+  on: boolean;
   /** `current_temperature`. */
   temperature: number | null;
   /** The unit's own setpoint (`temperature`). */
@@ -74,26 +78,25 @@ function brandOf(id: string, {entities, devices}: Registries): string | null {
     : manufacturer || null;
 }
 
-/** The heat pump at these states; null when the config has none. */
-export function heatPump(
-  states: HassEntities,
-  registries: Registries,
-  config: Pick<ResolvedConfig, 'entities'>,
-): HeatPumpInputs | null {
-  const id = config.entities.hp;
-  if (!id) return null;
+/** One heat pump at these states. */
+function heatPump(states: HassEntities, registries: Registries, {key, climate: id}: HeatPumpSpec): HeatPumpInputs {
   const unit = states[id];
   const available = isAvailable(unit);
   // an unavailable unit keeps no attributes the panel trusts: its range and settings are the defaults
   const read: HassEntities = available ? states : {};
   const stamp = unit ? Date.parse(unit.last_updated) : NaN;
+  const action = textAttributeOf(read, id, 'hvac_action');
   return {
+    key,
     id,
+    friendlyName: textAttributeOf(states, id, 'friendly_name') ?? '',
+    areaId: areaOf(id, registries),
     present: unit !== undefined,
     brand: brandOf(id, registries),
     available,
     mode: unit?.state ?? 'unavailable',
-    action: textAttributeOf(read, id, 'hvac_action'),
+    action,
+    on: action === 'heating' || action === 'cooling',
     temperature: numberAttributeOf(read, id, 'current_temperature'),
     target: numberAttributeOf(read, id, 'temperature'),
     minTemp: numberAttributeOf(read, id, 'min_temp') ?? DEFAULT_MIN,
@@ -111,6 +114,13 @@ export function heatPump(
     lastUpdated: Number.isNaN(stamp) ? null : stamp,
   };
 }
+
+/** The house's heat pumps at these states, in the config's order; empty when it has none. */
+export const heatPumps = (
+  states: HassEntities,
+  registries: Registries,
+  config: Pick<ResolvedConfig, 'heatPumps'>,
+): HeatPumpInputs[] => config.heatPumps.map(spec => heatPump(states, registries, spec));
 
 /**
  * The unit's state history as a line of `[time, value]`: `pick` reads a value from a point's attributes and state. A point

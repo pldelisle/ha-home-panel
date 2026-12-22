@@ -74,7 +74,7 @@ describe('climateWindow', () => {
       {temp: 'sensor.a_t', target: 'sensor.a_sp', power: 'sensor.a_p'},
       {temp: 'sensor.b_t', target: 'sensor.b_sp', power: 'sensor.b_p'},
     ],
-  } as unknown as Pick<ResolvedConfig, 'entities' | 'rooms'>;
+  } as unknown as Pick<ResolvedConfig, 'entities' | 'heatPumps' | 'rooms'>;
 
   test('asks every room temperatures, setpoints and powers and the outside, mean low and high, over the range at the top of the hour', () => {
     const window = climateWindow('week', config, local(10, 12, 41));
@@ -613,12 +613,13 @@ describe('the heating steps', () => {
 
   test('deriveClimateHistory and selectedSeries: a room’s steps match its line point for point, the house’s sum matches the house line, and the heat pump has its share', () => {
     const config = {
-      entities: {outT: null, hp: 'climate.pump'},
+      entities: {outT: null},
+      heatPumps: [{key: 'hp', climate: 'climate.pump'}],
       rooms: [
         {k: 'den', temp: 'sensor.den_t', target: null, power: 'sensor.den_p'},
         {k: 'loft', temp: 'sensor.loft_t', target: null, power: 'sensor.loft_p'},
       ],
-    } as unknown as Pick<ResolvedConfig, 'entities' | 'rooms'>;
+    } as unknown as Pick<ResolvedConfig, 'entities' | 'heatPumps' | 'rooms'>;
     const statistics = {
       'sensor.den_t': [row(start, 20), row(start + HOUR, 20), row(start + 2 * HOUR, 20)],
       'sensor.loft_t': [row(start, 19), row(start + 2 * HOUR, 19)],
@@ -659,13 +660,13 @@ describe('the heating steps', () => {
       ],
     });
     expect(house.heating.steps).toHaveLength(house.points.length + 1);
-    expect(data.hpHeat).toEqual([
+    expect(data.pumps.hp.heat).toEqual([
       [start, 50],
       [start + HOUR, 100],
       [start + 2 * HOUR, 50],
       [at, 0],
     ]);
-    expect(selectedSeries(data, 'hp', keys).heating).toEqual({unit: 'share', steps: data.hpHeat});
+    expect(selectedSeries(data, 'hp', keys).heating).toEqual({unit: 'share', steps: data.pumps.hp.heat});
   });
 
   describe('roomChartOptions', () => {
@@ -793,12 +794,13 @@ describe('the heating steps', () => {
 
 describe('deriveClimateHistory', () => {
   const config = {
-    entities: {outT: 'sensor.out', hp: 'climate.pump'},
+    entities: {outT: 'sensor.out'},
+    heatPumps: [{key: 'hp', climate: 'climate.pump'}],
     rooms: [
       {k: 'den', temp: 'sensor.den_t', target: 'sensor.den_sp', power: 'sensor.den_p'},
       {k: 'loft', temp: 'sensor.loft_t', target: 'sensor.loft_sp', power: 'sensor.loft_p'},
     ],
-  } as unknown as Pick<ResolvedConfig, 'entities' | 'rooms'>;
+  } as unknown as Pick<ResolvedConfig, 'entities' | 'heatPumps' | 'rooms'>;
   const HOUR = 36e5;
   const start = local(10, 6);
   const statistics = {
@@ -848,39 +850,39 @@ describe('deriveClimateHistory', () => {
   });
 
   test('the heat pump’s line breaks where it was unavailable, its target is a gap in the modes that have none, and it starts at its first reading', () => {
-    expect(derived.hp).toEqual([
+    expect(derived.pumps.hp.line).toEqual([
       [start + 1_000, 19],
       [start + 2_000 - 1, 19],
       [start + 2_000, 20],
       [start + 3_000, null],
     ]);
-    expect(derived.hpSp).toEqual([
+    expect(derived.pumps.hp.target).toEqual([
       [start + 1_000, 22],
       [start + 2_000, null],
       [start + 3_000, null],
     ]);
-    expect(derived.hpFrom).toBe(start + 1_000);
+    expect(derived.pumps.hp.from).toBe(start + 1_000);
   });
 
   test('a house without a heat pump, or whose history came back empty, has no line and no start', () => {
     const none = deriveClimateHistory({statistics, history: {}}, 'week', config, at, start);
-    expect([none.hp, none.hpSp, none.hpFrom]).toEqual([[], [], null]);
-    const unset = {...config, entities: {outT: null, hp: null}} as unknown as typeof config;
+    expect(none.pumps.hp).toEqual({line: [], target: [], from: null, heat: []});
+    const unset = {...config, entities: {outT: null}, heatPumps: []} as unknown as typeof config;
     const bare = deriveClimateHistory({statistics, history}, 'week', unset, at, start);
-    expect([bare.hp, bare.out]).toEqual([[], []]);
+    expect([bare.pumps, bare.out]).toEqual([{}, []]);
   });
 
   test('an attribute that is no number is no reading', () => {
     const odd = {'climate.pump': [point(start, 'heat', {current_temperature: '19', temperature: null})]};
     const result = deriveClimateHistory({statistics, history: odd}, 'week', config, at, start);
-    expect([result.hp, result.hpSp]).toEqual([[], []]);
+    expect([result.pumps.hp.line, result.pumps.hp.target]).toEqual([[], []]);
   });
 
   test('selectedSeries: the heat pump’s lines, the mean of the rooms, or a room’s own with its setpoint; selectedKwh: the total, a room’s, or none', () => {
     const keys = ['den', 'loft'];
     expect(selectedSeries(derived, 'hp', keys)).toEqual({
-      points: derived.hp,
-      setpoints: derived.hpSp,
+      points: derived.pumps.hp.line,
+      setpoints: derived.pumps.hp.target,
       heating: {unit: 'share', steps: []},
     });
     expect(selectedSeries(derived, 'den', keys)).toEqual({
@@ -920,10 +922,14 @@ describe('deriveClimateHistory', () => {
   });
 
   test('lateHeatPumpStart: the line’s first instant when it starts over a day after the window, else nothing', () => {
-    const late = (hpFrom: number | null) => lateHeatPumpStart({...derived, hpFrom});
+    const late = (from: number | null, selection = 'hp') =>
+      lateHeatPumpStart({...derived, pumps: {hp: {...derived.pumps.hp, from}}}, selection);
     expect(late(start + 864e5 + 1)).toBe(start + 864e5 + 1);
     expect(late(start + 864e5)).toBeNull();
     expect(late(null)).toBeNull();
+    // the house and a room have no such line
+    expect(late(start + 864e5 + 1, 'house')).toBeNull();
+    expect(late(start + 864e5 + 1, 'den')).toBeNull();
   });
 });
 

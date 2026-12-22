@@ -242,7 +242,7 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Heater picture** — The drawing a room's heating tile wears, chosen house-wide by an admin in the Picture row of the room's detail (Baseboard, Convector, Radiator or Thermostat) and saved as `pictures` in the panel's system data; with no choice an electric room is a baseboard, and a room on central heating (its thermostat offers `cool` or `heat_cool`), the whole house and the heat pump are drawn as a thermostat or the heat pump's indoor unit whatever was chosen. Avoid: icon (the badge's glyph), theme.
 
-**Heat pump** — The climate entity named by `entities.heat_pump`, left out of the Climate tab's rooms by default and hidden in a house that has none.
+**Heat pump** — A climate entity named by `entities.heat_pump` (one, or a list: a house may have any number), left out of the Climate tab's rooms by default and hidden in a house that has none. Each has its own card, detail and history; one of several is called by its area ("Living room heat pump") unless `names:` names it.
 
 **Health rules** — The owner's Prometheus recording rules (`home:scope_state`, `home:attention_age_seconds`) that decide when an area of the house's network or home server is Healthy, Checking, Warning, Unknown, a Problem, Recovering or in Maintenance; the panel shows what they decide, through the bridge package, and never sets a threshold of its own (specs 27 and 28). Avoid: alerts.
 

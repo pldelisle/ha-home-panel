@@ -1,6 +1,6 @@
 // The Climate item kinds (spec 44, spec 40, "The item registry"): the whole house, a thermostat tile for each room, the heat pump, the card that sets every room, the four figures and the history, each as a kind a page of the page grid can hold.
 // Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); one element, `<hp-climate-item>`, draws them all, told which by `which` and, for a room or a figure, `sel`.
-// The rooms' list (`climate:rooms`) is the person's other view of the thermostats, never in the library. A kind is known while the house has what it shows: a house with no thermostat has none of them, one with no heat pump no heat pump tile. The thermostats are the library's Devices, by the room they sit in; the rest are Cards.
+// The rooms' list (`climate:rooms`) is the person's other view of the thermostats, never in the library. A kind is known while the house has what it shows: a house with no thermostat has none of them, one with no heat pump no heat pump tile. The first heat pump's key says it whole, as it did when a house had one; each other's names its entity. The thermostats are the library's Devices, by the room they sit in; the rest are Cards.
 // Must not: read an entity but through `inputs.ts` (`climateOf`), draw (the element does), send a command, or import the shell or another feature.
 import {html} from 'lit';
 import type {Size} from '../../core/layout.ts';
@@ -18,10 +18,13 @@ import {
   HISTORY_KEY,
   HOUSE_KEY,
   HP_KEY,
+  HP_PREFIX,
   ROOMS_KEY,
   THERMOSTAT_PREFIX,
   figureKey,
   figureOf,
+  heatPumpKey,
+  pumpOfKey,
   roomChartKey,
   roomOfKey,
   thermostatKey,
@@ -47,7 +50,7 @@ const draw = (which: ItemPart, sel: string, fit = false) =>
   };
 
 const hasRooms = (env: FeatureEnv): boolean => (climateOf(env.store)?.rooms.length ?? 0) > 0;
-const hasHeatPump = (env: FeatureEnv): boolean => climateOf(env.store)?.heatPump != null;
+const hasHeatPump = (env: FeatureEnv): boolean => (climateOf(env.store)?.heatPumps.length ?? 0) > 0;
 
 // the words an item is called by, from the model's own: a room's name, the house's, the heat pump's
 const nameOfItem = (id: string, env: FeatureEnv): string | undefined => {
@@ -79,13 +82,25 @@ export const houseKind = single(HOUSE_KEY, 'house', {sizes: ['w', 'l', 'row'], d
   env.store.t('climate.wholeHouse'),
 );
 
-export const heatPumpKind = single(
-  HP_KEY,
-  'hp',
-  {sizes: ['s', 'w'], default: 'w'},
-  hasHeatPump,
-  env => nameOfItem('hp', env) ?? env.store.t('climate.heatPump'),
-);
+/** The tile of the heat pump a key names: `climate:hp` (the first) or `climate:hp:<entity>` (each other). */
+const pumpKind = (prefix: string): ItemKind => {
+  const keys = (env: FeatureEnv) =>
+    (climateOf(env.store)?.heatPumps ?? [])
+      .map(pump => heatPumpKey(pump.key))
+      .filter(key => (prefix === HP_KEY ? key === prefix : key.startsWith(prefix)));
+  return {
+    prefix,
+    group: 'cards',
+    sizes: ['s', 'w'],
+    default: 'w',
+    keys,
+    known: (key, env) => keys(env).includes(key),
+    name: (key, env) => nameOfItem(pumpOfKey(key), env) ?? env.store.t('climate.heatPump'),
+    template: (key, size, env, ctx) => draw('hp', pumpOfKey(key))(key, size, env, ctx),
+  };
+};
+export const heatPumpKind = pumpKind(HP_KEY);
+export const otherHeatPumpKind = pumpKind(HP_PREFIX);
 
 export const allKind = single(
   ALL_KEY,
@@ -190,6 +205,7 @@ export const climateKinds: readonly ItemKind[] = [
   houseKind,
   thermostatKind,
   heatPumpKind,
+  otherHeatPumpKind,
   allKind,
   figureKind,
   historyKind,

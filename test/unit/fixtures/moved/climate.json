@@ -26,6 +26,7 @@
     {
       "key": "climate.heatPumpPlusRooms",
       "values": {
+        "pumps": 1,
         "n": 0
       },
       "was": "Thermopompe + 0 pièces chauffent",
@@ -34,6 +35,7 @@
     {
       "key": "climate.heatPumpPlusRooms",
       "values": {
+        "pumps": 1,
         "n": 1
       },
       "was": "Thermopompe + 1 pièce chauffe",
@@ -42,6 +44,7 @@
     {
       "key": "climate.heatPumpPlusRooms",
       "values": {
+        "pumps": 1,
         "n": 3
       },
       "was": "Thermopompe + 3 pièces chauffent",

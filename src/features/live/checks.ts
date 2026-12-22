@@ -10,6 +10,7 @@
 import {HOUR_MS, MINUTE_MS} from '../../core/figures.ts';
 import type {Formatters} from '../../core/i18n/format.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
+import {heatPumpName} from '../../core/i18n/heat-pump-name.ts';
 import {issueWords} from '../../core/i18n/issue-words.ts';
 import {roomName, type RoomNameDeps} from '../../core/i18n/room-name.ts';
 import {wetLeaks} from '../../devices/leaks.ts';
@@ -103,19 +104,25 @@ export const hydroQuebecStale: Check = {
   },
 };
 
+/** A heat pump that is unavailable: a red item per unit. */
 export const heatPumpOffline: Check = {
   key: 'heatPumpOffline',
-  run: ({heatPump}, {t}) => {
-    if (!heatPump?.present) return null;
-    if (heatPump.available) return {clear: t('live.heatPumpOnline')};
-    const {brand} = heatPump;
+  run: ({heatPumps}, deps) => {
+    const {t} = deps;
+    const pumps = heatPumps.filter(pump => pump.present);
+    if (!pumps.length) return null;
+    const offline = pumps.filter(pump => !pump.available);
+    if (!offline.length) return {clear: t('live.heatPumpOnline', {n: pumps.length})};
     return {
-      item: {
+      items: offline.map(pump => ({
         level: 'crit',
-        key: 'heatPumpOffline',
-        title: t('live.heatPumpOffline'),
-        line: brand === null ? t('live.heatPumpOfflineLineNoMaker') : t('live.heatPumpOfflineLine', {brand}),
-      },
+        key: `heatPumpOffline:${pump.id}`,
+        title: t('live.heatPumpOffline', {name: heatPumpName(pump, heatPumps, deps)}),
+        line:
+          pump.brand === null
+            ? t('live.heatPumpOfflineLineNoMaker')
+            : t('live.heatPumpOfflineLine', {brand: pump.brand}),
+      })),
     };
   },
 };

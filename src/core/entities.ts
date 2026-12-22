@@ -73,8 +73,6 @@ export const DEFAULT_ENTITIES = {
   // Hydro-Québec's bill for the current period: what it projects at the period's end, and what the period has cost so far
   hqProjected: null,
   hqBill: null,
-  // a heat pump or air conditioner shown beside the rooms
-  hp: null,
   // an input_boolean that is on while the house is in Away mode (the idle clock shows a card for it)
   away: null,
   // an entity (input_boolean, switch or binary_sensor) that is on while the house is in Night mode (the idle clock turns to StandBy, spec 46)
@@ -185,7 +183,6 @@ export const ENTITY_ALIAS: Record<string, EntityKey> = {
   hydro_quebec_upcoming_peak: 'hqUpcoming',
   hydro_quebec_projected_bill: 'hqProjected',
   hydro_quebec_bill: 'hqBill',
-  heat_pump: 'hp',
   away_mode: 'away',
   night_mode: 'night',
   infra_alerts: 'infraAlerts',
@@ -218,5 +215,7 @@ export const ENTITY_ALIAS: Record<string, EntityKey> = {
   network_vpn_users: 'networkVpnUsers',
   network_dhcp: 'networkDhcp',
 };
+/** The heat pumps or air conditioners shown beside the rooms, in both spellings: the one key that takes a list, so it is `ResolvedConfig.heatPumps` and not an entry of the map above. */
+export const HEAT_PUMP_KEYS: readonly string[] = ['heat_pump', 'hp'];
 /** Every key the `entities:` block accepts: both spellings. */
-export const ENTITY_KEYS = [...Object.keys(ENTITY_ALIAS), ...Object.keys(DEFAULT_ENTITIES)];
+export const ENTITY_KEYS = [...Object.keys(ENTITY_ALIAS), ...Object.keys(DEFAULT_ENTITIES), ...HEAT_PUMP_KEYS];

@@ -61,6 +61,8 @@ function schemaPaths(struct: AnyStruct = panelConfig, path = '', out = new Set<s
       if (path !== '' || key !== '_panel_custom') schemaPaths(child, path ? `${path}.${key}` : key, out);
   } else if (path === 'entities') {
     for (const name of entityNames()) out.add(`entities.${name}`);
+    // the one key that is a list
+    out.add('entities.heat_pump').add('entities.heat_pump[]');
   } else {
     out.add(path);
     // a pair is two values, each a place of its own
@@ -253,6 +255,7 @@ describe('the descriptors', () => {
 
   test('an entity key spelled two ways is found under the other too', () => {
     expect(find('entities.grid_power').also).toStrictEqual(['entities.grid']);
+    expect(find('entities.heat_pump').also).toStrictEqual(['entities.hp']);
     expect(find('entities.weather').also).toBeUndefined();
   });
 

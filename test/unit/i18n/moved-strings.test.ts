@@ -445,6 +445,9 @@ describe.each([
       'climate.rooms.temperature',
       'climate.chart.heating',
       'climate.chart.heatingTime',
+      // several heat pumps: each named in the summary, counted on Home's tile
+      'climate.summaryHpNamed',
+      'climate.glance.hps',
       // Climate at a glance (spec 48)
       'climate.headline.comfortable',
       'climate.headline.room',
@@ -767,6 +770,8 @@ describe.each([
     [],
     [
       'room.back',
+      // one heat pump of several, by its room
+      'room.heatPump',
       'room.reading.temperature',
       'room.reading.humidity',
       // the room view's category headings (ADR 0075), the shell's and Lights', which came after the move

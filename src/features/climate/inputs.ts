@@ -1,5 +1,5 @@
-// readClimate: the rooms, the heat pump and the outside temperature of the house, read into the inputs the model takes.
-// Pattern: a composition of readers (ADR 0025): the rooms from `powerNow`, their humidity and battery from `roomReadings`, the unit from the heat-pump provider, the outside from the
+// readClimate: the rooms, the heat pumps and the outside temperature of the house, read into the inputs the model takes.
+// Pattern: a composition of readers (ADR 0025): the rooms from `powerNow`, their humidity and battery from `roomReadings`, the units from the heat-pump provider, the outside from the
 // weather entity's attribute else the outside sensor (the legacy panel's rule), so the feature knows no integration's naming.
 // Must not: word anything a person reads, read the clock, or touch the DOM or `hass`.
 import {comfortRanges, unitOf, type ComfortRanges, type TemperatureUnit} from '../../core/comfort.ts';
@@ -8,21 +8,19 @@ import type {HassEntities, Registries} from '../../core/hass.ts';
 import {registriesOf} from '../../core/registry.ts';
 import {numberAttributeOf, numberOf} from '../../core/states.ts';
 import type {PanelStore} from '../../core/store.ts';
-import {heatPump, type HeatPumpInputs} from '../../providers/heat-pump.ts';
+import {heatPumps, type HeatPumpInputs} from '../../providers/heat-pump.ts';
 import {powerNow, type RoomPower} from '../../providers/power.ts';
 import {openings, type Opening} from '../../providers/openings.ts';
 import {roomReadings, type RoomReadings} from '../../providers/room-readings.ts';
 
 export interface ClimateInputs {
   rooms: RoomPower[];
-  /** Null when the config has no heat pump. */
-  heatPump: HeatPumpInputs | null;
+  /** The config's heat pumps, in its order; empty when it has none. */
+  heatPumps: HeatPumpInputs[];
   /** The weather entity's temperature, else the outside sensor's; null when neither reads. */
   outside: number | null;
   /** The rooms' power in kW. */
   heat: number;
-  /** The heat pump is heating or cooling now. */
-  heatPumpOn: boolean;
   /** Each room's humidity and thermostat battery, by room key (spec 48). */
   readings: ReadonlyMap<string, RoomReadings>;
   /** The house's temperature unit, which the comfort ranges are read in. */
@@ -35,17 +33,16 @@ export interface ClimateInputs {
 export function readClimate(
   states: HassEntities,
   registries: Registries,
-  config: Pick<ResolvedConfig, 'entities' | 'rooms' | 'comfort' | 'devices'>,
+  config: Pick<ResolvedConfig, 'entities' | 'heatPumps' | 'rooms' | 'comfort' | 'devices'>,
   unit: TemperatureUnit = '°C',
 ): ClimateInputs {
   const flow = powerNow(states, config);
   const {entities} = config;
   return {
     rooms: flow.rooms,
-    heatPump: heatPump(states, registries, config),
+    heatPumps: heatPumps(states, registries, config),
     outside: numberAttributeOf(states, entities.weather, 'temperature') ?? numberOf(states, entities.outT),
     heat: flow.heat,
-    heatPumpOn: flow.heatPump?.on ?? false,
     readings: roomReadings(states, registries, config.rooms, config.devices.batteryLow),
     unit,
     comfort: comfortRanges(config.comfort, unit),
@@ -53,11 +50,8 @@ export function readClimate(
 }
 
 /** The house has something for the Climate tab: a thermostat in its config, or a heat pump Home Assistant knows. */
-export function hasClimate(
-  states: HassEntities,
-  {entities, rooms}: Pick<ResolvedConfig, 'entities' | 'rooms'>,
-): boolean {
-  return rooms.length > 0 || (!!entities.hp && states[entities.hp] !== undefined);
+export function hasClimate(states: HassEntities, config: Pick<ResolvedConfig, 'heatPumps' | 'rooms'>): boolean {
+  return config.rooms.length > 0 || config.heatPumps.some(pump => states[pump.climate] !== undefined);
 }
 
 // the inputs last read for a hass: the page's items each ask whether the house has them, and every item of the page would read the house again for the same hass (Home Assistant hands over a new one for each change)

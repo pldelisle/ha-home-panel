@@ -26,14 +26,12 @@ export function openings(
   registries: Registries,
   names: Names,
   config: Pick<ResolvedConfig, 'comfort'>,
-  climate: {rooms: readonly RoomPower[]; heatPump: HeatPumpInputs | null},
+  climate: {rooms: readonly RoomPower[]; heatPumps: readonly HeatPumpInputs[]},
 ): Opening[] {
   // each source of heat, the area it sits in and whether it heats now
   const sources = [
     ...climate.rooms.map(room => ({area: areaOf(room.climate, registries), heating: room.heating})),
-    ...(climate.heatPump
-      ? [{area: areaOf(climate.heatPump.id, registries), heating: climate.heatPump.action === 'heating'}]
-      : []),
+    ...climate.heatPumps.map(pump => ({area: pump.areaId, heating: pump.action === 'heating'})),
   ];
   const anyHeating = sources.some(source => source.heating);
   return doorMotionSensors(states, registries, names)
