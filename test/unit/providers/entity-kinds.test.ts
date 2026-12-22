@@ -167,6 +167,14 @@ describe('the full test house', () => {
   });
 });
 
+describe('the heat pumps', () => {
+  test('each is claimed by the config, so no device tile draws one', () => {
+    const {config} = storeOf(fullHouse, {entities: {heat_pump: ['climate.hvac', 'climate.attic']}});
+    const ids = claimedIds(fullHouse.states, registriesOf(fullHouse), config, []);
+    expect([...ids]).toEqual(expect.arrayContaining(['climate.hvac', 'climate.attic']));
+  });
+});
+
 describe('the bare house', () => {
   test('gives none', () => {
     expect(idsOf(fakeHass.fromHouse(bare))).toEqual(none);

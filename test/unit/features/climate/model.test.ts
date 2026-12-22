@@ -864,27 +864,8 @@ describe('the heat pump', () => {
   });
 });
 
-describe('a house with nothing to read', () => {
-  test('dashes and no words of rooms heating that are not there', () => {
-    const vm = modelOf(houseOf([], []), 'house', {config: ROOMS, compact: true});
-    expect(vm.summary).toBe('no rooms heating');
-    expect(vm.detail.tiles.map(tile => [tile.value, tile.sub])).toEqual([
-      ['No reading', null],
-      ['No reading', null],
-      ['0', 'all thermostats'],
-      ['No reading', 'all thermostats'],
-    ]);
-    expect(vm.detail.dial).toMatchObject({big: '–', caption: ''});
-  });
-});
-
-describe('the recorded house', () => {
-  if (!recorded) {
-    test.skip('main.json is not recorded yet (the owner records it, #170): the model is tested on the test house and literal houses', () => {});
-    return;
-  }
-
-  test('several heat pumps: each has its own detail, history and controls, named by its area, and the summary says each', () => {
+describe('a house with several heat pumps', () => {
+  test('each has its own detail, history and controls, named by its area, and the summary says each', () => {
     const attic: Player = [
       'climate.attic',
       'cool',
@@ -918,8 +899,29 @@ describe('the recorded house', () => {
     expect(hp(second.detail.controls)).toMatchObject({id: 'climate.attic', mode: 'cool'});
     expect(second.detail.chart.legend[0].name).toBe('Attic heat pump');
     expect(first.summary).toBe('no rooms heating · Den heat pump: Heating to 22° · Attic heat pump: Cool to 20°');
-    expect(of('hp:climate.attic', {language: 'fr'}).detail.title).toBe('Thermopompe (Attic)');
+    expect(of('hp:climate.attic', {language: 'fr'}).detail.title).toBe('Thermopompe (Grenier)');
   });
+});
+
+describe('a house with nothing to read', () => {
+  test('dashes and no words of rooms heating that are not there', () => {
+    const vm = modelOf(houseOf([], []), 'house', {config: ROOMS, compact: true});
+    expect(vm.summary).toBe('no rooms heating');
+    expect(vm.detail.tiles.map(tile => [tile.value, tile.sub])).toEqual([
+      ['No reading', null],
+      ['No reading', null],
+      ['0', 'all thermostats'],
+      ['No reading', 'all thermostats'],
+    ]);
+    expect(vm.detail.dial).toMatchObject({big: '–', caption: ''});
+  });
+});
+
+describe('the recorded house', () => {
+  if (!recorded) {
+    test.skip('main.json is not recorded yet (the owner records it, #170): the model is tested on the test house and literal houses', () => {});
+    return;
+  }
 
   test('every selection the list offers has a detail, in both languages, on both devices', () => {
     const hass = fakeHass.fromFixture('main');
