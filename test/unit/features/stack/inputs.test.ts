@@ -178,6 +178,11 @@ describe('stackIds', () => {
     expect(ids).not.toContain('sensor.home_health_dns');
   });
 
+  test('follow every heat pump of the house', () => {
+    const config = {...FULL_CFG, entities: {heat_pump: ['climate.hvac', 'climate.attic']}};
+    expect(stackIds(storeOf(fullHouse, config))).toEqual(expect.arrayContaining(['climate.hvac', 'climate.attic']));
+  });
+
   test('lists what the rules read, once each, and nothing before Home Assistant answers', () => {
     const ids = stackIds(storeOf(fullHouse, FULL_CFG));
     for (const id of [

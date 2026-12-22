@@ -97,6 +97,11 @@ describe('liveIds', () => {
     expect(liveIds(renamed)).not.toContain('sensor.home_health_unifi');
   });
 
+  test('follow every heat pump of the house', () => {
+    const config = {...FULL_CFG, entities: {heat_pump: ['climate.hvac', 'climate.attic']}};
+    expect(liveIds(storeOf(fullHouse, config))).toEqual(expect.arrayContaining(['climate.hvac', 'climate.attic']));
+  });
+
   test('are none before the first states', () => {
     const store = storeOf(fullHouse, FULL_CFG);
     expect(liveIds({...store, hass: null})).toEqual([]);
