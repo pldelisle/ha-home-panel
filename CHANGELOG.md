@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.13.0
+
+- Climate shows any number of heat pumps. `heat_pump` takes one entity or a list, and each unit has its own card, detail, controls, history and offline warning. With several, each is named after its room, or by the name you give it under `names:`. A house with one heat pump looks the same as before.
+
 ## 3.12.2
 
 - Car: Charge now reads On while the night window lets the car charge (from 23:00 until it is unplugged), with "Night charging" under its name, and a tap then stops tonight's charge until the next 23:00. During a Hilo reduction it reads Off, "Held for the Hilo challenge". The car card's title no longer shows the VIN that FordPass puts in its picture entity's name.
