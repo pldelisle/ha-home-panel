@@ -27,7 +27,7 @@ import itemOwn from './climate-item.element.css?inline';
 import {FIGURES, type FigureId} from './dashboard.ts';
 import {climateIds} from './ids.ts';
 import {climateOf} from './inputs.ts';
-import {averageTemperature, climateItems, heatingCount} from './items.ts';
+import {averageTemperature, climateItems, heatingCount, runningCount} from './items.ts';
 import {climateKeysIn} from './room-items.ts';
 import {ClimateHistory} from './loader.ts';
 import {ClimateNotes} from './notes-loader.ts';
@@ -63,7 +63,7 @@ export class ClimateItemElement extends LitElement {
   };
   /** Which part of Climate this cell is. */
   declare which: ItemPart;
-  /** The room's key for a thermostat; the figure's id for a figure; the area for a room's chart. */
+  /** The room's key for a thermostat; the unit's for a heat pump; the figure's id for a figure; the area for a room's chart. */
   declare sel: string;
   /** The page is on screen: a hidden one listens to no entity, asks for no history and keeps what it drew. */
   declare active: boolean;
@@ -191,8 +191,7 @@ export class ClimateItemElement extends LitElement {
 
   // a thermostat's tile or the heat pump's: `<hp-climate-tile>`, the setpoint's slide and stepper, which a tap opens the detail from
   private renderTile() {
-    const id = this.which === 'hp' ? 'hp' : this.sel;
-    const item = this.items.find(candidate => candidate.id === id);
+    const item = this.items.find(candidate => candidate.id === this.sel);
     if (!item) return nothing;
     return html`<hp-climate-tile
       data-key=${item.id}
@@ -236,7 +235,7 @@ export class ClimateItemElement extends LitElement {
     return html`<hp-chart-card
       data-size=${this.size}
       .icon=${'house'}
-      .tone=${heatingCount(inputs.rooms) > 0 || inputs.heatPumpOn ? 'heat' : 'neutral'}
+      .tone=${heatingCount(inputs.rooms) > 0 || runningCount(inputs.heatPumps) > 0 ? 'heat' : 'neutral'}
       .name=${house.name}
       .figure=${average === null ? '' : temperatureFigure(fmt, average)}
       .unit=${average === null ? undefined : '°'}

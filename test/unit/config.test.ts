@@ -60,7 +60,7 @@ test('entities from the config win, in snake_case or by their short key', () => 
   expect(c.entities.outT, 'no Environment Canada sensors for weather.other').toBe(null);
   expect(c.entities.grid).toBe('sensor.meter');
   expect(c.entities.whT).toBe('sensor.tank');
-  expect(c.entities.hp).toBe('climate.heat_pump');
+  expect(c.heatPumps).toStrictEqual([{key: 'hp', climate: 'climate.heat_pump'}]);
   expect(!('bogus' in c.entities)).toBeTruthy();
 });
 
@@ -81,6 +81,21 @@ test('Charge now helper: found at input_boolean.ev_charge_now, unset without it,
   expect(resolveConfig({entities: {ev_charge_now: 'input_boolean.mine'}}, helper).entities.wbChargeNow).toBe(
     'input_boolean.mine',
   );
+});
+
+test('heat pumps: one or a list, in order, the first with the key a single one has; none, an empty one and one named twice', () => {
+  const pumps = (entities: object) => resolveConfig({entities}, states).heatPumps;
+  expect(pumps({heat_pump: ['climate.b', 'climate.a', 'climate.b', null]})).toStrictEqual([
+    {key: 'hp', climate: 'climate.b'},
+    {key: 'hp:climate.a', climate: 'climate.a'},
+  ]);
+  expect(pumps({hp: 'climate.b'})).toStrictEqual([{key: 'hp', climate: 'climate.b'}]);
+  for (const none of [{}, {heat_pump: null}, {heat_pump: ''}, {heat_pump: []}]) expect(pumps(none)).toStrictEqual([]);
+});
+
+test('rooms: every heat pump of a list is left out of the discovered ones', () => {
+  const c = resolveConfig({entities: {heat_pump: ['climate.heat_pump', 'climate.bedroom']}}, states);
+  expect(c.rooms.map(r => r.climate)).toStrictEqual(['climate.thermostat_living_room']);
 });
 
 test('rooms: discovered from thermostats except the heat pump, with Hilo-style sensor names', () => {

@@ -26,7 +26,6 @@ const power = (over: Partial<PowerNow> = {}): PowerNow => ({
   rooms: [room(false), room(false), room(false), room(false)],
   heat: 0,
   rest: 0,
-  heatPump: null,
   ...over,
 });
 

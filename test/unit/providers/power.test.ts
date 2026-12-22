@@ -21,7 +21,7 @@ const house = (...states: State[]) => houseOf([], states);
 describe('the test house', () => {
   test('its meter, its charger and its four thermostats, with the rest clamped at zero', () => {
     const flow = flowOf(fullHouse, FULL_CFG);
-    expect(flow).toMatchObject({grid: 3.24, waterHeater: 0, ev: 7.1, heat: 2.4, rest: 0, heatPump: null});
+    expect(flow).toMatchObject({grid: 3.24, waterHeater: 0, ev: 7.1, heat: 2.4, rest: 0});
     expect(
       flow.rooms.map(r => [r.key, r.thermostatName, r.power, r.temperature, r.setpoint, r.heating, r.available]),
     ).toEqual([
@@ -100,16 +100,6 @@ describe('the flow', () => {
   test('without a grid reading there is no rest, and a surplus of loads leaves none either', () => {
     expect(flowOf(house(watts('sensor.ev', 7000)), cfg)).toMatchObject({grid: null, ev: 7, rest: null});
     expect(flowOf(house(watts('sensor.grid', 1000), watts('sensor.ev', 7000)), cfg).rest).toBe(0);
-  });
-
-  test('a heat pump is there when its entity is, on while it heats or cools, and unavailable reads as off', () => {
-    const withPump = (state: string, attributes: Record<string, unknown> = {}) =>
-      flowOf(house(entity('climate.pump', state, attributes)), {entities: {heat_pump: 'climate.pump'}}).heatPump;
-    expect(withPump('heat', {hvac_action: 'heating'})).toEqual({available: true, on: true});
-    expect(withPump('cool', {hvac_action: 'cooling'})).toEqual({available: true, on: true});
-    expect(withPump('heat', {hvac_action: 'idle'})).toEqual({available: true, on: false});
-    expect(withPump('unavailable', {hvac_action: 'heating'})).toEqual({available: false, on: false});
-    expect(flowOf(house(), {entities: {heat_pump: 'climate.pump'}}).heatPump).toBeNull();
   });
 });
 

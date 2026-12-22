@@ -1,18 +1,19 @@
-// heatPump and hpSeries: the unit's reading (the brand rule three ways, the defaults, null when unset, an unavailable or missing
+// heatPumps and hpSeries: a unit's reading (the brand rule three ways, the defaults, none when unset, several in the config's order, an unavailable or missing
 // unit) and the state history as a line that a gap breaks. The houses are literal: the test house has no heat pump.
 import {describe, expect, test} from 'vitest';
 import {registriesOf} from '../../../src/core/registry.ts';
-import {heatPump, hpSeries} from '../../../src/providers/heat-pump.ts';
+import {heatPumps, hpSeries} from '../../../src/providers/heat-pump.ts';
 import {houseOf, storeOf, type Player} from '../features/media/support.ts';
 
 const ID = 'climate.pump';
 const CONFIG = {entities: {heat_pump: ID}};
 
-/** The unit read in a house of these players, with the config's `heat_pump` set unless the test says otherwise. */
-const read = (players: Player[], config: object = CONFIG) => {
+/** The units read in a house of these players, with the config's `heat_pump` set unless the test says otherwise. */
+const readAll = (players: Player[], config: object = CONFIG) => {
   const hass = houseOf(players);
-  return heatPump(hass.states, registriesOf(hass), storeOf(hass, config).config);
+  return heatPumps(hass.states, registriesOf(hass), storeOf(hass, config).config);
 };
+const read = (players: Player[], config: object = CONFIG) => readAll(players, config)[0];
 const pump = (
   state = 'heat',
   attributes: Record<string, unknown> = {},
@@ -22,28 +23,27 @@ const pump = (
 
 describe('the brand', () => {
   test('Fujitsu when the platform is FGLair, whatever the device says', () => {
-    expect(
-      read([pump('heat', {}, {platform: 'fglair', device_id: 'd'}, {id: 'd', manufacturer: 'Other'})])?.brand,
-    ).toBe('Fujitsu');
+    expect(read([pump('heat', {}, {platform: 'fglair', device_id: 'd'}, {id: 'd', manufacturer: 'Other'})]).brand).toBe(
+      'Fujitsu',
+    );
   });
 
   test('Fujitsu when the manufacturer matches, in any case', () => {
     expect(
-      read([pump('heat', {}, {platform: 'climate', device_id: 'd'}, {id: 'd', manufacturer: 'FUJITSU General'})])
-        ?.brand,
+      read([pump('heat', {}, {platform: 'climate', device_id: 'd'}, {id: 'd', manufacturer: 'FUJITSU General'})]).brand,
     ).toBe('Fujitsu');
   });
 
   test('else the manufacturer as the device gives it', () => {
     expect(
-      read([pump('heat', {}, {platform: 'climate', device_id: 'd'}, {id: 'd', manufacturer: 'Daikin'})])?.brand,
+      read([pump('heat', {}, {platform: 'climate', device_id: 'd'}, {id: 'd', manufacturer: 'Daikin'})]).brand,
     ).toBe('Daikin');
   });
 
   test('else null, for the model to word: no device, no manufacturer, or no registry row', () => {
-    expect(read([pump('heat', {}, {platform: 'climate', device_id: 'd'}, {id: 'd'})])?.brand).toBeNull();
-    expect(read([pump('heat', {}, {platform: 'climate'})])?.brand).toBeNull();
-    expect(read([pump()])?.brand).toBeNull();
+    expect(read([pump('heat', {}, {platform: 'climate', device_id: 'd'}, {id: 'd'})]).brand).toBeNull();
+    expect(read([pump('heat', {}, {platform: 'climate'})]).brand).toBeNull();
+    expect(read([pump()]).brand).toBeNull();
   });
 });
 
@@ -65,13 +65,17 @@ describe('the reading', () => {
       swing_mode: 'off',
       swing_horizontal_mode: 'Horizontal_2',
     };
-    expect(read([pump('heat', attributes)])).toEqual({
+    expect(read([pump('heat', {...attributes, friendly_name: 'Wall unit'}, {area_id: 'den'})])).toEqual({
+      key: 'hp',
       id: ID,
+      friendlyName: 'Wall unit',
+      areaId: 'den',
       present: true,
       brand: null,
       available: true,
       mode: 'heat',
       action: 'heating',
+      on: true,
       temperature: 19.5,
       target: 22,
       minTemp: 18,
@@ -119,8 +123,27 @@ describe('the reading', () => {
     });
   });
 
-  test('null when the config has no heat pump', () => {
-    expect(read([pump()], {})).toBeNull();
+  test('none when the config has no heat pump', () => {
+    expect(readAll([pump()], {})).toEqual([]);
+  });
+
+  test('several are read in the config’s order, each by its own key: the first keeps the one a single unit has', () => {
+    const units = readAll([pump('off'), ['climate.attic', 'heat', {hvac_action: 'heating'}]], {
+      entities: {heat_pump: [ID, 'climate.attic', 'climate.gone']},
+    });
+    expect(units.map(unit => [unit.key, unit.id, unit.present, unit.on])).toEqual([
+      ['hp', ID, true, false],
+      ['hp:climate.attic', 'climate.attic', true, true],
+      ['hp:climate.gone', 'climate.gone', false, false],
+    ]);
+  });
+
+  test('it is on while it heats or cools, and an unavailable one is not', () => {
+    const on = (state: string, hvac_action?: string) => read([pump(state, {hvac_action})]).on;
+    expect(on('heat', 'heating')).toBe(true);
+    expect(on('cool', 'cooling')).toBe(true);
+    expect(on('heat', 'idle')).toBe(false);
+    expect(on('unavailable', 'heating')).toBe(false);
   });
 
   test('an unavailable unit is there but not available, and reads the defaults, as the legacy panel did', () => {

@@ -26,8 +26,8 @@ export const roomPicture = (pictures: HeaterPictures | undefined, key: string): 
  * The heater a tile draws: the heat pump's indoor unit for the heat pump; the thermostat for central heating (the whole house, and a room whose thermostat
  * offers `cool` or `heat_cool`); any other room's, an electric heater in the room, the picture the house chose for it, else a baseboard.
  */
-export function heaterObject({id, central}: ClimateItem, pictures: HeaterPictures | undefined): ObjectKey {
-  if (id === 'hp') return 'heatPump';
+export function heaterObject({id, central, heatPump}: ClimateItem, pictures: HeaterPictures | undefined): ObjectKey {
+  if (heatPump) return 'heatPump';
   if (id === 'house' || central === true) return 'thermostat';
   return roomPicture(pictures, id);
 }

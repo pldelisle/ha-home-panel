@@ -5,21 +5,25 @@ import {fullHouse, readingOf, storeOf} from '../media/support.ts';
 import {entity} from '../../fake-hass.ts';
 
 const states = (...ids: string[]) => Object.fromEntries(ids.map(id => [id, entity(id, 'heat')]));
-const config = (rooms: number, hp: string | null) =>
-  ({entities: {hp}, rooms: Array.from({length: rooms}, () => ({}))}) as Parameters<typeof hasClimate>[1];
+const config = (rooms: number, ...pumps: string[]) =>
+  ({
+    heatPumps: pumps.map(climate => ({key: climate, climate})),
+    rooms: Array.from({length: rooms}, () => ({})),
+  }) as Parameters<typeof hasClimate>[1];
 
 describe('hasClimate', () => {
   test('a thermostat in the config is enough, whatever Home Assistant knows', () => {
-    expect(hasClimate({}, config(1, null))).toBe(true);
+    expect(hasClimate({}, config(1))).toBe(true);
   });
 
   test('a heat pump the house names and Home Assistant knows is enough', () => {
     expect(hasClimate(states('climate.pump'), config(0, 'climate.pump'))).toBe(true);
+    expect(hasClimate(states('climate.pump'), config(0, 'climate.gone', 'climate.pump'))).toBe(true);
   });
 
   test('a heat pump Home Assistant does not know, and one the house does not name, are not', () => {
     expect(hasClimate({}, config(0, 'climate.pump'))).toBe(false);
-    expect(hasClimate(states('climate.pump'), config(0, null))).toBe(false);
+    expect(hasClimate(states('climate.pump'), config(0))).toBe(false);
   });
 });
 

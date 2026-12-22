@@ -6,7 +6,15 @@
 // (spec 42 records the cost: a descriptor per option).
 // Must not: touch the DOM or a global, read the clock, mutate the draft it is given, check a value (`checkConfig` does, and its problems come in), or hold a word
 // of English or French (a label and a help are message keys, worded by the `t` the caller passes).
-import {isRecord, BRING_BACKS, FIGURE_HOWS, WALLPAPERS, ENTITY_ALIAS, type ConfigProblem} from './config.ts';
+import {
+  isRecord,
+  BRING_BACKS,
+  FIGURE_HOWS,
+  WALLPAPERS,
+  ENTITY_ALIAS,
+  HEAT_PUMP_KEYS,
+  type ConfigProblem,
+} from './config.ts';
 import type {MessageKey} from './i18n/en.ts';
 import type {Translate} from './i18n/messages.ts';
 
@@ -218,6 +226,8 @@ const ENTITY_ROWS: Record<GroupId, EntityRow[]> = {
   ],
 };
 
+const alsoOf = (name: string): string | undefined => ENTITY_ALIAS[name] ?? (name === 'heat_pump' ? 'hp' : undefined);
+
 const entityFields = (): Field[] =>
   (Object.entries(ENTITY_ROWS) as [GroupId, EntityRow[]][]).flatMap(([group, rows]) =>
     rows.map(([name, domains, deviceClasses]) =>
@@ -225,11 +235,12 @@ const entityFields = (): Field[] =>
         `entities.${name}`,
         'entities',
         {
-          kind: 'entity',
+          // a house may have several heat pumps; every other key is one entity
+          kind: HEAT_PUMP_KEYS.includes(name) ? 'entities' : 'entity',
           domains,
           ...(deviceClasses && {deviceClasses}),
           // the key that is not the name (`grid` for `grid_power`) is accepted too
-          ...(ENTITY_ALIAS[name] && {also: [`entities.${ENTITY_ALIAS[name]}`]}),
+          ...(alsoOf(name) && {also: [`entities.${alsoOf(name)}`]}),
         },
         group,
       ),
@@ -552,7 +563,9 @@ export function formModel(
 ): Section[] {
   const model = (field: Field, path: string): FieldModel => {
     const places = [path, ...(field.also ?? [])];
-    const value = places.map(place => getAt(draft, place)).find(v => v !== undefined);
+    const held = places.map(place => getAt(draft, place)).find(v => v !== undefined);
+    // one entity written alone where several may be is a list of one, as the resolver reads it: drawn as an empty list, adding a second would lose it
+    const value = field.kind === 'entities' && typeof held === 'string' && held ? [held] : held;
     const built: FieldModel = {
       field,
       path,

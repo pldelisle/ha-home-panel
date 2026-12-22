@@ -60,7 +60,7 @@ panel_custom:
         # the "Charge now" helper of the EV charging package; default: input_boolean.ev_charge_now when it exists. With it the Car's actions row offers Charge now in place of Pause charging
         ev_charge_now: input_boolean.ev_charge_now
         ev_charger_price: sensor.charger_energy_price
-        heat_pump: climate.heat_pump
+        heat_pump: climate.heat_pump # several: [climate.living_room_heat_pump, climate.upstairs_heat_pump], each with its own card
         hydro_quebec_balance: sensor.hydro_quebec_balance
         hydro_quebec_peak: binary_sensor.hydro_quebec_critical_peak_in_progress
         hydro_quebec_upcoming_peak: binary_sensor.hydro_quebec_upcoming_critical_peak

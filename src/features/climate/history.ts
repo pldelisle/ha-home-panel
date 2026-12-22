@@ -208,6 +208,17 @@ export interface ClimateReplies {
 /** A heat pump's line: its readings by the instant they were reported, a null breaking the line. */
 export type HeatPumpLine = [at: number, value: number | null][];
 
+/** What one heat pump's state history comes to. */
+export interface HeatPumpHistory {
+  line: HeatPumpLine;
+  /** Its target, a gap in the modes that have none (`off`, `fan_only`, `dry`). */
+  target: HeatPumpLine;
+  /** The instant its line starts; null without one. */
+  from: number | null;
+  /** The share of each bucket it spent heating, in whole percent, as steps (`heatingShare`). */
+  heat: HeatingStep[];
+}
+
 /** One range's history, derived once per load: every room's series, the outside, the heat pump's lines, and what the tiles read off them. */
 export interface ClimateHistoryData {
   range: Range;
@@ -224,13 +235,8 @@ export interface ClimateHistoryData {
   /** Each room's baseboard: its mean kW at the start of each bucket, 0 at or under `HEATING_KW`. */
   heat: Record<string, HeatingStep[]>;
   out: RangePoint[];
-  hp: HeatPumpLine;
-  /** The heat pump's target, a gap in the modes that have none (`off`, `fan_only`, `dry`). */
-  hpSp: HeatPumpLine;
-  /** The instant the heat pump's line starts; null without one. */
-  hpFrom: number | null;
-  /** The share of each bucket the heat pump spent heating, in whole percent, as steps (`heatingShare`). */
-  hpHeat: HeatingStep[];
+  /** Each heat pump's by its key (`HeatPumpSpec.key`). */
+  pumps: Record<string, HeatPumpHistory>;
 }
 
 /** A reading that is a number: an attribute the unit reports as anything else is no reading. */
@@ -240,7 +246,7 @@ const numeric = (value: unknown): number | null => (typeof value === 'number' &&
 export function deriveClimateHistory(
   replies: ClimateReplies,
   range: Range,
-  config: Pick<ResolvedConfig, 'entities' | 'rooms'>,
+  config: Pick<ResolvedConfig, 'entities' | 'heatPumps' | 'rooms'>,
   at: number,
   start: number,
 ): ClimateHistoryData {
@@ -256,8 +262,19 @@ export function deriveClimateHistory(
     kwh[room.k] = heatingKwh(statistics, room.power, period, at);
     heat[room.k] = heatingPower(statistics, room.power);
   }
-  const points = (config.entities.hp && history[config.entities.hp]) || [];
-  const hp = hpSeries(points, attributes => numeric(attributes.current_temperature));
+  const pumps: ClimateHistoryData['pumps'] = {};
+  for (const {key, climate} of config.heatPumps) {
+    const points = history[climate] ?? [];
+    const line = hpSeries(points, attributes => numeric(attributes.current_temperature));
+    pumps[key] = {
+      line,
+      target: hpSeries(points, (attributes, state) =>
+        NO_TARGET_MODES.has(state) ? null : numeric(attributes.temperature),
+      ),
+      from: line.length ? line[0][0] : null,
+      heat: heatingShare(points, start, at, RANGES[range].bucketMs),
+    };
+  }
   return {
     range,
     at,
@@ -267,12 +284,7 @@ export function deriveClimateHistory(
     kwh,
     heat,
     out: rangeSeries(statistics, config.entities.outT, range),
-    hp,
-    hpSp: hpSeries(points, (attributes, state) =>
-      NO_TARGET_MODES.has(state) ? null : numeric(attributes.temperature),
-    ),
-    hpFrom: hp.length ? hp[0][0] : null,
-    hpHeat: heatingShare(points, start, at, RANGES[range].bucketMs),
+    pumps,
   };
 }
 
@@ -285,14 +297,19 @@ export interface SelectedSeries {
   heating: {unit: 'kw' | 'share'; steps: readonly HeatingStep[]};
 }
 
-/** The line a selection draws: the heat pump's, the house's (the mean of the rooms), or a room's, with its setpoint. */
+/** The history of the heat pump a selection names; undefined for the house and a room. */
+export const pumpHistory = (data: ClimateHistoryData, selection: string): HeatPumpHistory | undefined =>
+  Object.hasOwn(data.pumps, selection) ? data.pumps[selection] : undefined;
+
+/** The line a selection draws: a heat pump's, the house's (the mean of the rooms), or a room's, with its setpoint. */
 export function selectedSeries(
   data: ClimateHistoryData,
   selection: string,
   roomKeys: readonly string[],
 ): SelectedSeries {
   const {range, at} = data;
-  if (selection === 'hp') return {points: data.hp, setpoints: data.hpSp, heating: {unit: 'share', steps: data.hpHeat}};
+  const pump = pumpHistory(data, selection);
+  if (pump) return {points: pump.line, setpoints: pump.target, heating: {unit: 'share', steps: pump.heat}};
   if (selection === 'house') {
     const points = houseSeries(
       roomKeys.map(key => data.rooms[key] ?? []),
@@ -309,15 +326,16 @@ export function selectedSeries(
   };
 }
 
-/** The heating over the range of a selection, in kWh: the house's total or a room's own; null for the heat pump, which has no power sensor. */
+/** The heating over the range of a selection, in kWh: the house's total or a room's own; null for a heat pump, which has no power sensor. */
 export function selectedKwh(data: ClimateHistoryData, selection: string): number | null {
-  if (selection === 'hp') return null;
+  if (pumpHistory(data, selection)) return null;
   return selection === 'house' ? sum(Object.values(data.kwh)) : (data.kwh[selection] ?? null);
 }
 
-/** The first instant of the heat pump's line when it starts more than a day after the range does (the recorder keeps about ten days of its history); null otherwise. */
-export function lateHeatPumpStart(data: ClimateHistoryData): number | null {
-  return data.hpFrom !== null && data.hpFrom > data.start + DAY_MS ? data.hpFrom : null;
+/** The first instant of a heat pump's line when it starts more than a day after the range does (the recorder keeps about ten days of its history); null otherwise. */
+export function lateHeatPumpStart(data: ClimateHistoryData, selection: string): number | null {
+  const from = pumpHistory(data, selection)?.from ?? null;
+  return from !== null && from > data.start + DAY_MS ? from : null;
 }
 
 // ---------- the heatmap's cells ----------

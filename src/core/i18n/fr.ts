@@ -19,6 +19,7 @@ export const fr: Record<MessageKey, string> = {
   'clock.sunset': 'Coucher {time}',
   'charts.failed': "La bibliothèque de graphiques n'a pas chargé",
   'room.bedroomOf': 'Chambre de {name}',
+  'room.heatPump': 'Thermopompe ({name})',
   'home.title': 'Maison',
   'arrange.item.stack': 'Pile intelligente',
   'arrange.item.scenes': 'Scènes',
@@ -1605,7 +1606,7 @@ export const fr: Record<MessageKey, string> = {
   // `=0` repeats `other`: the legacy wrote « 0 pièces chauffent », where CLDR's French `one` covers 0
   'climate.roomsHeating': '{n, plural, =0 {# pièces chauffent} one {# pièce chauffe} other {# pièces chauffent}}',
   'climate.heatPumpPlusRooms':
-    'Thermopompe + {n, plural, =0 {# pièces chauffent} one {# pièce chauffe} other {# pièces chauffent}}',
+    '{pumps, plural, one {Thermopompe} other {# thermopompes}} + {n, plural, =0 {# pièces chauffent} one {# pièce chauffe} other {# pièces chauffent}}',
   'climate.unavailable': 'Indisponible',
   'climate.heatingKw': 'Chauffe · {power}',
   'climate.holding': 'Maintient {n}°',
@@ -1629,6 +1630,8 @@ export const fr: Record<MessageKey, string> = {
   'climate.glance.lineHp': 'Intérieur · {heating} · {hp}',
   'climate.glance.hp':
     '{kind, select, off {thermopompe éteinte} offline {thermopompe hors ligne} other {thermopompe : {action}}}',
+  'climate.glance.hps':
+    '{kind, select, offline {{n, plural, one {# thermopompe hors ligne} other {# thermopompes hors ligne}}} other {{n, plural, =0 {aucune thermopompe en marche} one {# thermopompe en marche} other {# thermopompes en marche}}}}',
   // the Climate model's words, from the rewrite layer's entries; the English the layer left as it was is written here (the fixture says which)
   'climate.averageInside': "{n}° en moyenne à l'intérieur",
   'climate.outsideTemp': '{n}° dehors',
@@ -1637,6 +1640,7 @@ export const fr: Record<MessageKey, string> = {
   'climate.summaryHpOff': 'thermopompe éteinte',
   'climate.summaryHpAction': 'thermopompe : {action}',
   'climate.summaryHpActionTo': 'thermopompe : {action} à {n}°',
+  'climate.summaryHpNamed': '{name} : {state}',
   'climate.fujitsuThrough': "Fujitsu, par l'intégration FGLair",
   // `=0` repeats `other`, as the rooms heating do
   'climate.averageOf': 'Moyenne de {n, plural, =0 {# pièces} one {# pièce} other {# pièces}}',
@@ -2003,10 +2007,10 @@ export const fr: Record<MessageKey, string> = {
   'live.hqStaleLine':
     "Les données de facturation et de pointe sont indisponibles. Vérifiez l'intégration Hydro-Québec : elle demande peut-être à nouveau votre mot de passe.",
   'live.hqUpdating': 'Hydro-Québec à jour',
-  'live.heatPumpOffline': 'Thermopompe hors ligne',
+  'live.heatPumpOffline': '{name} hors ligne',
   'live.heatPumpOfflineLine': "L'appareil {brand} apparaît comme indisponible dans Home Assistant.",
   'live.heatPumpOfflineLineNoMaker': 'La thermopompe apparaît comme indisponible dans Home Assistant.',
-  'live.heatPumpOnline': 'Thermopompe en ligne',
+  'live.heatPumpOnline': '{n, plural, one {Thermopompe} other {Thermopompes}} en ligne',
   'live.gatewayOffline': 'Passerelle Hilo hors ligne',
   'live.gatewayOfflineLine': 'Les thermostats et le compteur pourraient cesser de transmettre.',
   'live.gatewayOnline': 'Passerelle Hilo en ligne',
@@ -3537,9 +3541,9 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.entities.hydro_quebec_bill.label': 'Facture à ce jour',
   'houseSettings.entities.hydro_quebec_bill.help':
     'Ce que la période de facturation a coûté jusqu’ici, sous la facture projetée. Sans valeur, la facture projetée est affichée seule.',
-  'houseSettings.entities.heat_pump.label': 'Thermopompe',
+  'houseSettings.entities.heat_pump.label': 'Thermopompes',
   'houseSettings.entities.heat_pump.help':
-    'Une thermopompe ou un climatiseur affiché à côté des pièces. Sans valeur, ce qui en a besoin reste masqué.',
+    'Les thermopompes ou climatiseurs affichés à côté des pièces, chacun avec sa propre carte. Sans valeur, ce qui en a besoin reste masqué.',
   'houseSettings.entities.away_mode.label': 'Mode absent',
   'houseSettings.entities.away_mode.help':
     "Un booléen d'entrée allumé pendant que la maison est en mode absent; l'horloge affiche alors une carte. Sans valeur, ce qui en a besoin reste masqué.",
@@ -3904,7 +3908,7 @@ export const fr: Record<MessageKey, string> = {
   'welcome.found.lights':
     '{lights, plural, one {# lumière} other {# lumières}}{rooms, plural, =0 {} one { dans # pièce} other { dans # pièces}}',
   'welcome.found.climate': '{n, plural, one {# thermostat} other {# thermostats}}',
-  'welcome.found.heatPump': 'Une thermopompe',
+  'welcome.found.heatPump': '{n, plural, one {Une thermopompe} other {# thermopompes}}',
   'welcome.found.weather': 'La météo',
   'welcome.found.car': 'Une voiture',
   'welcome.found.energy': 'Le capteur de puissance du réseau',

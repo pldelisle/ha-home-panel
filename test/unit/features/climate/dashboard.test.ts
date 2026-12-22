@@ -107,6 +107,25 @@ describe('climateLayout', () => {
     expect(climateLayout(inputs).find(item => item.key === 'climate:hp')?.size).toBe('w');
   });
 
+  test('several heat pumps have a tile each, in the config’s order: the first keeps the key a single one has', () => {
+    const attic: Player = ['climate.attic', 'cool', {hvac_action: 'cooling'}];
+    const {env, store} = envOf(houseOf([pump, attic], [den]), {
+      ...ROOMS,
+      entities: {heat_pump: ['climate.pump', 'climate.attic']},
+    });
+    const inputs = climateOf(store)!;
+    const pumps = climateLayout(inputs).filter(item => item.key.startsWith('climate:hp'));
+    expect(pumps).toEqual([
+      {key: 'climate:hp', size: 'w'},
+      {key: 'climate:hp:climate.attic', size: 'w'},
+    ]);
+    expect(climateBar(inputs, store).chips.map(chip => chip.text)).toContain('3 heating');
+    const kinds = climateKinds.filter(kind => kind.prefix.startsWith('climate:hp'));
+    expect(kinds.map(kind => kind.keys(env))).toEqual([['climate:hp'], ['climate:hp:climate.attic']]);
+    expect(kinds[1].known('climate:hp:climate.attic', env)).toBe(true);
+    expect(kinds[1].known('climate:hp:climate.gone', env)).toBe(false);
+  });
+
   test('a heat pump and no thermostat has its tile and the history, and none of the room cards', () => {
     const {inputs} = inputsOf(houseOf([pump]), {entities: {heat_pump: 'climate.pump'}});
     expect(climateLayout(inputs).map(item => item.key)).toEqual(['climate:hp', 'climate:history']);
@@ -166,6 +185,7 @@ describe('the kinds', () => {
       ['climate:house', 'cards'],
       ['thermostat:', 'devices'],
       ['climate:hp', 'cards'],
+      ['climate:hp:', 'cards'],
       ['climate:all', 'cards'],
       ['climate:figure:', 'cards'],
       ['climate:history', 'cards'],

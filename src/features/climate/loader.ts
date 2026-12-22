@@ -40,7 +40,7 @@ interface Failure extends Request {
   at: number;
 }
 
-/** What a failed read of the heat pump's history comes to: an empty one (the statistics are the charts'), but a StaleReply stays one, to ask again under the new config. */
+/** What a failed read of the heat pumps' history comes to: an empty one (the statistics are the charts'), but a StaleReply stays one, to ask again under the new config. */
 const optional = (error: unknown): Record<string, readonly HistoryPoint[]> => {
   if (error instanceof StaleReply) throw error;
   return {};
@@ -102,12 +102,12 @@ export class ClimateHistory implements ReactiveController {
     const asked: Request = (this.request = {range, generation});
     try {
       const window = climateWindow(range, store.config, now);
-      const hp = store.config.entities.hp;
+      const pumps = store.config.heatPumps.map(pump => pump.climate);
       const ids = window.ids.filter((id): id is string => !!id);
       const [statistics, history] = await Promise.all([
         ids.length ? cache.statistics(ids, window.period, window.start, window.types) : Promise.resolve({}),
-        hp
-          ? cache.history([hp], window.start, {minimal: false, attributes: true}).catch(optional)
+        pumps.length
+          ? cache.history(pumps, window.start, {minimal: false, attributes: true}).catch(optional)
           : Promise.resolve({}),
       ]);
       // the pane left, or another range or config was asked for meanwhile: this reply is let go

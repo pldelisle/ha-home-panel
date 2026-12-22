@@ -257,6 +257,30 @@ describe('the heat pump', () => {
   });
 });
 
+describe('several heat pumps', () => {
+  const config = {...ROOMS, entities: {heat_pump: ['climate.pump', 'climate.attic']}};
+  const attic = (attributes: Record<string, unknown> = {}): Player => ['climate.attic', 'cool', attributes];
+
+  test('each is an item of its own after the rooms, lit by what it does itself, and the house counts those that run', () => {
+    const items = itemsOf(
+      houseOf([pump('heat', {hvac_action: 'heating', temperature: 22}), attic()], [thermostat('den')]),
+      'en',
+      config,
+    );
+    expect(items.map(i => [i.id, i.heatPump, i.tone])).toEqual([
+      ['house', undefined, 'on'],
+      ['den', undefined, ''],
+      ['hp', true, 'on'],
+      ['hp:climate.attic', true, ''],
+    ]);
+    expect(items[0].sub).toBe('Heat pump + 0 rooms heating');
+    expect(items.map(i => i.target?.entity)).toEqual([undefined, undefined, 'climate.pump', 'climate.attic']);
+    const both = houseOf([pump('heat', {hvac_action: 'heating'}), attic({hvac_action: 'cooling'})]);
+    expect(itemsOf(both, 'en', config)[0].sub).toBe('2 heat pumps + 0 rooms heating');
+    expect(itemsOf(both, 'fr', config)[0].sub).toBe('2 thermopompes + 0 pièces chauffent');
+  });
+});
+
 describe('readClimate', () => {
   test('the outside is the weather entity’s temperature, else the outside sensor’s, and the heat is the rooms’ power', () => {
     const outside = (states: ReturnType<typeof entity>[], entities: object) => {
@@ -268,7 +292,7 @@ describe('readClimate', () => {
     expect(outside([], {}).outside).toBeNull();
     expect(
       outside([thermostat('den', 'heat', {hvac_action: 'heating'}), entity('sensor.den_power', '1.2')], {}),
-    ).toMatchObject({heat: 1.2, heatPumpOn: false});
+    ).toMatchObject({heat: 1.2, heatPumps: []});
   });
 });
 

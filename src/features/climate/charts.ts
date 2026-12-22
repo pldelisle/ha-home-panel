@@ -10,6 +10,7 @@ import {
   heatmapOptions,
   heatScale,
   roomChartOptions,
+  pumpHistory,
   selectedSeries,
   type ClimateHistoryData,
   type ClimateTokens,
@@ -64,7 +65,12 @@ export class ClimateCharts {
     const own = () => ({fmt: deps.fmt, t: deps.t, tokens: deps.tokens(), now: history.at, compact: deps.compact});
     this.chart = this.slot(this.chart, history, `${base}/${selection}/${name}`, () =>
       roomChartOptions(
-        {name, ...selectedSeries(history, selection, roomKeys), outside: history.out, heatPump: selection === 'hp'},
+        {
+          name,
+          ...selectedSeries(history, selection, roomKeys),
+          outside: history.out,
+          heatPump: pumpHistory(history, selection) !== undefined,
+        },
         range,
         own(),
       ),

@@ -29,7 +29,7 @@ const idle: LiveInputs = {...house, car: {...house.car!, charging: false}};
 const problem: LiveInputs = {...idle, wallbox: {...idle.wallbox, status: null}};
 const crit: LiveInputs = {
   ...problem,
-  heatPump: {...({} as NonNullable<LiveInputs['heatPump']>), present: true, available: false, brand: 'Fujitsu'},
+  heatPumps: [{...({} as LiveInputs['heatPumps'][number]), present: true, available: false, brand: 'Fujitsu'}],
 };
 const water: LiveInputs = {...house, waterHeater: {power: 4.5, temperature: 48, powerChangedAt: NOW}};
 

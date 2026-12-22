@@ -46,7 +46,7 @@ The thresholds are the legacy panel's, compared the same way: the Hydro-Québec 
 | Check                     | Applies when                                 | Item                                                      | Phrase                                         |
 | ------------------------- | -------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------- |
 | `hydroQuebecStale`        | the balance sensor is in the states          | warn, stale or unavailable                                | Hydro-Québec updating                          |
-| `heatPumpOffline`         | the heat pump is in the states               | crit, with its maker                                      | Heat pump online                               |
+| `heatPumpOffline`         | a heat pump is in the states                 | crit, one per unit, with its maker                        | Heat pump online                               |
 | `hiloGatewayOffline`      | the gateway sensor is in the states          | crit, off or disconnected                                 | Hilo gateway online                            |
 | `thermostatsNotReporting` | a room's thermostat is in the states         | warn, the rooms' names                                    |                                                |
 | `criticalPeak`            | Hydro-Québec is there                        | crit now, warn coming                                     | No critical peak (the peak sensor has a value) |

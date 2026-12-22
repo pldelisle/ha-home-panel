@@ -28,7 +28,6 @@ const CONFIG_KEYS = [
   'gridLive',
   'whP',
   'evP',
-  'hp',
   'away',
 ] as const;
 
@@ -43,6 +42,7 @@ export function stackIds({hass, config, names}: Pick<PanelStore, 'hass' | 'confi
   const people = presenceIds(hass.states, registries, config.people);
   const ids = [
     ...CONFIG_KEYS.map(key => config.entities[key]),
+    ...config.heatPumps.map(pump => pump.climate),
     ...config.rooms.flatMap(room => [room.climate, room.power, room.temp]),
     ...(car ? carEntityIds(car) : []),
     ...doorMotionSensors(hass.states, registries, names).map(sensor => sensor.id),

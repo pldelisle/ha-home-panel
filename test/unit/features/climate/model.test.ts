@@ -5,7 +5,7 @@ import {describe, expect, test} from 'vitest';
 import {registriesOf} from '../../../../src/core/registry.ts';
 import {readClimate} from '../../../../src/features/climate/inputs.ts';
 import {K} from '../../../../src/features/climate/keys.ts';
-import type {ClimateHistoryData} from '../../../../src/features/climate/history.ts';
+import type {ClimateHistoryData, HeatPumpHistory, HeatPumpLine} from '../../../../src/features/climate/history.ts';
 import {
   climateModel,
   type ClimateModelDeps,
@@ -66,11 +66,12 @@ const loaded = (over: Partial<ClimateHistoryData> = {}, range: Range = 'day'): C
   kwh: {},
   heat: {},
   out: [],
-  hp: [],
-  hpSp: [],
-  hpFrom: null,
-  hpHeat: [],
+  pumps: {},
   ...over,
+});
+/** The history of the one heat pump, with only what a test says. */
+const pumpHistory = (over: Partial<HeatPumpHistory>): ClimateHistoryData['pumps'] => ({
+  hp: {line: [], target: [], from: null, heat: [], ...over},
 });
 const points = (...values: number[]): [number, number, null, null][] =>
   values.map((value, index) => [AT - (values.length - index) * 36e5, value, null, null]);
@@ -584,12 +585,12 @@ describe('a room', () => {
 
 describe('the heat pump', () => {
   test('the heat pump’s Range tile takes the span of its line, a gap in it skipped, and it has no heating figure', () => {
-    const hp: ClimateHistoryData['hp'] = [
+    const line: HeatPumpLine = [
       [AT - 2e6, 17],
       [AT - 1e6, null],
       [AT, 24.5],
     ];
-    const detail = pumpOf(pump('heat'), {history: loaded({hp, kwh: {den: 5}})}).detail;
+    const detail = pumpOf(pump('heat'), {history: loaded({pumps: pumpHistory({line}), kwh: {den: 5}})}).detail;
     expect(detail.tiles[0]).toMatchObject({value: '17.0–24.5'});
     expect(detail.chart.legend.map(item => item.name)).toEqual(['Heat pump', 'Setpoint', 'Outside']);
   });
@@ -603,7 +604,7 @@ describe('the heat pump', () => {
     const bars = loaded({
       rooms: {bedroom: points(19, 20), garage: points(19, 20), living_room: points(19, 20), office: points(19, 20)},
       heat: {bedroom: [[AT - 2 * 36e5 - 150000, 1.2]], garage: []},
-      hpHeat: [[AT - 1e6, 40]],
+      pumps: pumpHistory({heat: [[AT - 1e6, 40]]}),
     });
     expect(names('bedroom', bars).slice(1)).toEqual(['Setpoint', 'Outside', 'Heating']);
     expect(names('house', bars)).toEqual(['House average', 'Outside', 'Heating']);
@@ -617,10 +618,10 @@ describe('the heat pump', () => {
     // the window starts 30 days back, so a line that starts on Nov 7 starts late; one that starts within a day of the window does not
     const start = Date.UTC(2026, 9, 11, 17);
     const from = Date.UTC(2026, 10, 7, 12);
-    const month = (hpFrom: number | null) =>
-      loaded({start, hp: hpFrom === null ? [] : [[hpFrom, 19]], hpFrom}, 'month');
-    const noteOf = (hpFrom: number | null, language: Language = 'en') =>
-      pumpOf(pump('heat'), {range: 'month', history: month(hpFrom), language}).detail.note;
+    const month = (from: number | null) =>
+      loaded({start, pumps: pumpHistory({line: from === null ? [] : [[from, 19]], from})}, 'month');
+    const noteOf = (late: number | null, language: Language = 'en') =>
+      pumpOf(pump('heat'), {range: 'month', history: month(late), language}).detail.note;
     const plain = noteOf(null);
     expect(plain).not.toContain('Home Assistant keeps');
     expect(noteOf(start + 36e5)).toBe(plain);
@@ -882,6 +883,43 @@ describe('the recorded house', () => {
     test.skip('main.json is not recorded yet (the owner records it, #170): the model is tested on the test house and literal houses', () => {});
     return;
   }
+
+  test('several heat pumps: each has its own detail, history and controls, named by its area, and the summary says each', () => {
+    const attic: Player = [
+      'climate.attic',
+      'cool',
+      {current_temperature: 24, temperature: 20, fan_modes: ['auto'], hvac_modes: ['off', 'cool']},
+      {area_id: 'attic'},
+    ];
+    const [id, state, attributes, row, device] = pump('heat', {hvac_action: 'heating', temperature: 22});
+    const two = houseOf([[id, state, attributes, {...row, area_id: 'den'}, device], attic], [], {
+      den: 'Den',
+      attic: 'Attic',
+    });
+    const config = {entities: {heat_pump: ['climate.pump', 'climate.attic']}, rooms: []};
+    const history = loaded({
+      pumps: {
+        ...pumpHistory({line: [[AT, 19]]}),
+        'hp:climate.attic': {line: [[AT, 24]], target: [], from: AT, heat: []},
+      },
+    });
+    const of = (sel: string, extra = {}) => modelOf(two, sel, {config, history, ...extra});
+    const first = of('hp');
+    const second = of('hp:climate.attic');
+    expect([first.selection, first.detail.title, first.detail.pill.text]).toEqual([
+      'hp',
+      'Den heat pump',
+      'Heating to 22°',
+    ]);
+    expect(first.detail.pill.tone).toBe('on');
+    expect(first.detail.tiles[0].value).toBe('19.0–19.0');
+    expect(second).toMatchObject({selection: 'hp:climate.attic', detail: {title: 'Attic heat pump', pill: {tone: ''}}});
+    expect(second.detail.tiles[0].value).toBe('24.0–24.0');
+    expect(hp(second.detail.controls)).toMatchObject({id: 'climate.attic', mode: 'cool'});
+    expect(second.detail.chart.legend[0].name).toBe('Attic heat pump');
+    expect(first.summary).toBe('no rooms heating · Den heat pump: Heating to 22° · Attic heat pump: Cool to 20°');
+    expect(of('hp:climate.attic', {language: 'fr'}).detail.title).toBe('Thermopompe (Attic)');
+  });
 
   test('every selection the list offers has a detail, in both languages, on both devices', () => {
     const hass = fakeHass.fromFixture('main');

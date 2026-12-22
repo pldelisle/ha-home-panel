@@ -119,12 +119,13 @@ export const CLAIMS: readonly Claim[] = [
   wallbox,
 ];
 
-/** What the config gives to another subject: the Home modes and scenes, the light links' switches, the Away and Night mode switches, the heat pump. */
+/** What the config gives to another subject: the Home modes and scenes, the light links' switches, the Away and Night mode switches, the heat pumps. */
 const configClaim: Claim = (_states, _registries, config) => [
   ...config.modes,
   ...config.scenes,
   ...config.lightLinks.flatMap(link => (link.sw ? [link.sw] : [])),
-  ...[config.entities.away, config.entities.night, config.entities.hp].filter((id): id is string => !!id),
+  ...[config.entities.away, config.entities.night].filter((id): id is string => !!id),
+  ...config.heatPumps.map(pump => pump.climate),
 ];
 
 /** Every id another subject reads: the union of the claims. */

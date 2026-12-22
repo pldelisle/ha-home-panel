@@ -133,21 +133,31 @@ describe('Hydro-Québec not updating', () => {
 });
 
 describe('the heat pump', () => {
-  const pump = (over: Partial<HeatPumpInputs>) => ({heatPump: {...({} as HeatPumpInputs), present: true, ...over}});
+  const unit = (over: Partial<HeatPumpInputs>): HeatPumpInputs => ({
+    ...({} as HeatPumpInputs),
+    id: 'climate.pump',
+    friendlyName: '',
+    areaId: '',
+    present: true,
+    ...over,
+  });
+  const pump = (over: Partial<HeatPumpInputs>) => ({heatPumps: [unit(over)]});
 
   test('offline is critical and names its maker, or says the heat pump when its device names none, in each language', () => {
     expect(run(heatPumpOffline, pump({available: false, brand: 'Fujitsu'}))).toEqual({
-      item: {
-        level: 'crit',
-        key: 'heatPumpOffline',
-        title: 'Heat pump offline',
-        line: 'The Fujitsu unit shows as unavailable in Home Assistant.',
-      },
+      items: [
+        {
+          level: 'crit',
+          key: 'heatPumpOffline:climate.pump',
+          title: 'Heat pump offline',
+          line: 'The Fujitsu unit shows as unavailable in Home Assistant.',
+        },
+      ],
     });
-    expect(run(heatPumpOffline, pump({available: false, brand: null}), deps)?.item?.line).toBe(
+    expect(run(heatPumpOffline, pump({available: false, brand: null}), deps)?.items?.[0].line).toBe(
       'The Heat pump unit shows as unavailable in Home Assistant.',
     );
-    expect(run(heatPumpOffline, pump({available: false, brand: null}), frDeps)?.item?.line).toBe(
+    expect(run(heatPumpOffline, pump({available: false, brand: null}), frDeps)?.items?.[0].line).toBe(
       'La thermopompe apparaît comme indisponible dans Home Assistant.',
     );
   });
@@ -155,6 +165,16 @@ describe('the heat pump', () => {
   test('online says so; a unit the config names but the states lack is no check', () => {
     expect(run(heatPumpOffline, pump({available: true}))).toEqual({clear: 'Heat pump online'});
     expect(run(heatPumpOffline, pump({present: false}))).toBeNull();
+    expect(run(heatPumpOffline, {heatPumps: []})).toBeNull();
+  });
+
+  test('of several, each one offline is an item with its own name', () => {
+    const up = unit({available: true, areaId: 'living_room'});
+    const down = unit({id: 'climate.second', available: false, areaId: 'office', brand: 'Daikin'});
+    expect(run(heatPumpOffline, {heatPumps: [up, down]})?.items?.map(item => [item.key, item.title])).toEqual([
+      ['heatPumpOffline:climate.second', 'Office heat pump offline'],
+    ]);
+    expect(run(heatPumpOffline, {heatPumps: [up, {...down, available: true}]})).toEqual({clear: 'Heat pumps online'});
   });
 });
 

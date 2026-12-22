@@ -152,6 +152,18 @@ describe('config.unknownKey and config.unknownKeyHint', () => {
     expect(checkConfig({sceenss: ['a']})[0].values).toEqual({path: 'sceenss', hint: 'scenes'});
   });
 
+  test('only the heat pumps are a list of entities', () => {
+    expect(checkConfig({entities: {heat_pump: ['climate.a', 'climate.b'], grid_power: 'sensor.x'}})).toEqual([]);
+    expect(checkConfig({entities: {grid_power: ['sensor.x', 'sensor.y']}})).toEqual([
+      {
+        path: 'entities.grid_power',
+        key: 'config.wrongType',
+        values: {path: 'entities.grid_power', expected: 'text', got: 'list'},
+      },
+    ]);
+    expect(checkConfig({entities: {heat_pump: ['climate.a', 3]}}).map(p => p.path)).toEqual(['entities.heat_pump[1]']);
+  });
+
   test('_panel_custom is accepted but never suggested: panel_custom is just unknown', () => {
     expect(checkConfig({panel_custom: {}})).toEqual([
       {path: 'panel_custom', key: 'config.unknownKey', values: {path: 'panel_custom'}},
